@@ -4,7 +4,7 @@
  *   npm run assets -- "H:\\F1_font_and_logos"        (여러 폴더를 줄 수도 있다)
  *
  * 지정한 폴더를 재귀로 훑어서 아래 이름으로 복사한다. 같은 대상이 여러 개면 연도가 높은 파일, 흰색 버전을 우선한다.
- *   fonts/display-regular|bold|wide|black.(otf|ttf)
+ *   fonts/display-regular|bold|wide|black.(otf|ttf), fonts/position-light|regular|bold.(otf|ttf) (KH Interference, 순위 숫자)
  *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
  *   brand/logo.png           (방송 로고)
  */
@@ -19,6 +19,10 @@ const FONT_RULES: [RegExp, string][] = [
   [/^formula1[-_ ]?display[-_ ]?bold\.(otf|ttf)$/i, 'display-bold'],
   [/^formula1[-_ ]?display[-_ ]?wide\.(otf|ttf)$/i, 'display-wide'],
   [/^formula1[-_ ]?display[-_ ]?black\.(otf|ttf)$/i, 'display-black'],
+  // 순위표 순위 숫자 서체 (실제 방송 버전)
+  [/^kh[-_ ]?interference(trial)?[-_ ]?light\.(otf|ttf)$/i, 'position-light'],
+  [/^kh[-_ ]?interference(trial)?[-_ ]?regular\.(otf|ttf)$/i, 'position-regular'],
+  [/^kh[-_ ]?interference(trial)?[-_ ]?bold\.(otf|ttf)$/i, 'position-bold'],
 ];
 
 // 순서 중요: racingbulls 를 redbull 보다 먼저 본다

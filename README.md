@@ -36,7 +36,7 @@ EA F1 25 (2026 Season Pack) 공식 UDP 텔레메트리로 구동하는 방송용
 npm run assets -- "H:\F1_font_and_logos"
 ```
 
-- 서체: `Formula1 Display-Regular/Bold/Wide`, `Formula1-Display-Black` (otf/ttf)
+- 서체: `Formula1 Display-Regular/Bold/Wide`, `Formula1-Display-Black` (otf/ttf), 순위 숫자용 `KH Interference` Light/Regular/Bold
 - 팀 로고: `Team Logos/<팀 이름>.png` 폴더 정리본을 우선, 없으면 파일 이름에 `logo`와 팀 이름이 들어간 png (F2 폴더 제외)
 - 방송 로고: `F1 Logo.png`
 - 다른 폴더를 바로 쓰려면 `npm start -- --assets <폴더>` (폴더 안 구조는 `fonts/`, `teams/`, `brand/`)

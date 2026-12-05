@@ -165,6 +165,8 @@ test('에셋 분류: 공식 서체·팀 로고 파일 이름 → 로컬 에셋 �
   assert.equal(classifyAsset('/x/Formula1 Display-Bold.otf')?.target, 'fonts/display-bold.otf');
   assert.equal(classifyAsset('/x/Formula1-Display-Black.otf')?.target, 'fonts/display-black.otf');
   assert.equal(classifyAsset('/x/Formula1-Display-Regular-Alt.otf'), null);
+  assert.equal(classifyAsset('/x/KHInterferenceTRIAL-Regular.otf')?.target, 'fonts/position-regular.otf');
+  assert.equal(classifyAsset('/x/KHInterferenceTRIAL-Light.otf')?.target, 'fonts/position-light.otf');
   assert.equal(classifyAsset('/x/2025racingbullslogowhite.png')?.target, 'teams/rb.png');
   assert.equal(classifyAsset('/x/2025redbullracinglogo.png')?.target, 'teams/redbull.png');
   assert.equal(classifyAsset('/x/Generic/F1 Logo.png')?.target, 'brand/logo.png');

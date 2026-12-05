@@ -3,6 +3,10 @@
 @font-face { font-family: 'Display'; font-weight: 400; src: url(/assets/fonts/display-regular.otf) format('opentype'), url(/assets/fonts/display-regular.ttf) format('truetype'), url(fonts/titillium-web-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Display'; font-weight: 700; src: url(/assets/fonts/display-bold.otf) format('opentype'), url(/assets/fonts/display-bold.ttf) format('truetype'), url(fonts/titillium-web-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Display'; font-weight: 900; src: url(/assets/fonts/display-black.otf) format('opentype'), url(/assets/fonts/display-black.ttf) format('truetype'), url(fonts/titillium-web-latin-900-normal.woff2) format('woff2'); }
+/* 순위 숫자: KH Interference (로컬 에셋). 없으면 Display 서체로 */
+@font-face { font-family: 'Position'; font-weight: 300; src: url(/assets/fonts/position-light.otf) format('opentype'), url(/assets/fonts/position-light.ttf) format('truetype'); }
+@font-face { font-family: 'Position'; font-weight: 400; src: url(/assets/fonts/position-regular.otf) format('opentype'), url(/assets/fonts/position-regular.ttf) format('truetype'); }
+@font-face { font-family: 'Position'; font-weight: 700; src: url(/assets/fonts/position-bold.otf) format('opentype'), url(/assets/fonts/position-bold.ttf) format('truetype'); }
 @font-face { font-family: 'DisplayWide'; font-weight: 400; src: url(/assets/fonts/display-wide.otf) format('opentype'), url(/assets/fonts/display-wide.ttf) format('truetype'), url(fonts/titillium-web-latin-700-normal.woff2) format('woff2'); }
 
 :root {
@@ -75,7 +79,7 @@ body.has-brand-logo .brand-fallback { display: none; }
   transition: transform var(--swap) var(--ease), width .3s var(--ease), background-color .3s, color .3s;
 }
 .tower.dense .row { font-size: 20px; }
-.row .pos { height: 100%; display: grid; place-items: center; font-size: 19px; padding-top: 2px; }
+.row .pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 21px; padding-top: 2px; }
 .row.p1 .pos { background: var(--accent); }
 .row .team { position: relative; height: 100%; display: grid; place-items: center; }
 .row .chip { width: 20px; height: 16px; transform: skewX(-18deg); border-radius: 2px; }
