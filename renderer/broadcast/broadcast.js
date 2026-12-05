@@ -114,11 +114,11 @@ class Row {
     }
     this.prevPos = r.position;
     const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
-    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
+    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
     setText(this.pos, String(r.position));
     setText(this.name, t.mode === 'names' || r.highlighted ? r.displayName.toUpperCase() : r.code);
     this.pit.hidden = !(r.inPit && !r.out);
-    const gapMode = t.mode === 'interval' || t.mode === 'leader';
+    const gapMode = t.mode === 'interval' || t.mode === 'leader' || t.mode === 'qualifying';
     renderValue(this.val, r.value, t.mode === 'names' || (r.highlighted && gapMode));
     const letter = t.mode !== 'names' && r.tyre ? r.tyre.letter : '';
     setText(this.tyre, letter);
@@ -160,8 +160,10 @@ function render(vm) {
   const rowH = dense ? 35 : 39; // 참고 템플릿: 39px, 상태 띠가 있으면 촘촘하게
 
   const lap = $('lap');
-  lap.hidden = !t.lap;
-  if (t.lap) { setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
+  lap.hidden = !t.lap && !t.clock;
+  lap.classList.toggle('clock', !!t.clock);
+  if (t.clock) { setText($('lapLabel'), t.clock.label); setText($('lapCur'), t.clock.text); setText($('lapTotal'), ''); }
+  else if (t.lap) { setText($('lapLabel'), 'LAP'); setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
 
   const statusKey = t.status ? JSON.stringify(t.status) : '';
   if (statusKey !== lastStatusKey) {
@@ -176,7 +178,13 @@ function render(vm) {
   }
 
   const rows = $('rows');
-  rows.style.height = `${t.rows.length * rowH}px`;
+  // 퀄리 탈락 구역: 경계 위에 라벨 줄을 끼우고 그 아래 행을 내린다
+  const elimAt = t.eliminationFrom; // 이 순위부터 탈락
+  const ELIM_H = 26;
+  const elim = $('elimLabel');
+  elim.hidden = !elimAt;
+  if (elimAt) elim.style.transform = `translate3d(0, ${(elimAt - 1) * rowH}px, 0)`;
+  rows.style.height = `${t.rows.length * rowH + (elimAt ? ELIM_H : 0)}px`;
   const keep = new Set();
   t.rows.forEach((r, i) => {
     let row = rowEls.get(r.carIndex);
@@ -187,11 +195,13 @@ function render(vm) {
       rows.append(row.li);
       requestAnimationFrame(() => requestAnimationFrame(() => (row.li.style.transition = '')));
     }
-    row.update(r, t, i * rowH);
+    row.update(r, t, i * rowH + (elimAt && r.position >= elimAt ? ELIM_H : 0));
     keep.add(r.carIndex);
   });
   for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
   if (vm.lapTimers) renderLapTimers(vm.lapTimers);
+  renderSectorFlag(vm.sectorFlag ?? null);
+  renderResultCard(vm.resultCard ?? null);
 }
 
 
@@ -296,6 +306,88 @@ function renderLapTimers(lt) {
     ltSlots.delete(id);
     slot.el.classList.add('leaving');
     setTimeout(() => slot.el.remove(), 200);
+  }
+}
+
+
+// ───────── 최고 섹터 플래그 ─────────
+// 등장: 얇은 보라 띠가 원근 플립으로 펴짐(하프톤 → 단색) → 2초 뒤 보라 칸이 줄며 기록이 보이고 이름 칸이 펼쳐짐
+let sfCur = null; // { id, el, parts }
+function renderSectorFlag(f) {
+  const layer = $('sectorFlag');
+  if (sfCur && (!f || f.id !== sfCur.id)) {
+    const old = sfCur.el;
+    old.classList.add('leaving');
+    setTimeout(() => old.remove(), 200);
+    sfCur = null;
+  }
+  if (!f) return;
+  if (!sfCur) {
+    const root = el('div', 'sf');
+    const sec = el('div', 'sf-sec');
+    const lbl = el('div', 'lbl', `SECTOR ${f.sector}`);
+    const t = el('div', 't', f.time);
+    sec.append(lbl, t, el('div', 'sf-led'));
+    const name = el('div', 'sf-name');
+    const nm = el('span', 'n', f.name); nm.style.color = f.teamColor;
+    const num = el('i', 'num', String(f.raceNumber)); num.style.webkitTextStrokeColor = f.teamColor;
+    name.append(num, nm);
+    root.append(name, sec);
+    layer.append(root);
+    sfCur = { id: f.id, el: root };
+  }
+  sfCur.el.classList.toggle('expanded', f.expanded);
+}
+
+// ───────── 랩 결과 카드 ─────────
+let rcCur = null;
+function renderResultCard(c) {
+  const layer = $('resultCard');
+  document.body.classList.toggle('result-card-on', !!c);
+  if (rcCur && (!c || c.id !== rcCur.id)) {
+    const old = rcCur.el;
+    old.classList.add('leaving');
+    setTimeout(() => old.remove(), 200);
+    rcCur = null;
+  }
+  if (!c) return;
+  if (!rcCur) {
+    const root = el('div', 'rc');
+    root.style.setProperty('--accent', c.teamColor);
+    const tag = el('div', 'rc-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+    const body = el('div', 'rc-body');
+    const pos = el('div', 'rc-pos');
+    const who = el('div', 'rc-who');
+    const first = el('div', 'f');
+    const last = el('div', 'l'); last.style.color = c.teamColor;
+    const team = el('div', 'tm');
+    const teamName = el('span', null, c.teamName);
+    team.append(teamName);
+    if (teamLogoOk.get(c.teamKey)) { const img = el('img'); img.src = `/assets/teams/${c.teamKey}.png`; team.append(img); }
+    who.append(first, last, team);
+    const mid = el('div', 'rc-mid');
+    const gap = el('div', 'g');
+    const note = el('div', 'nt');
+    mid.append(gap, note);
+    const tyre = el('div', 'rc-tyre');
+    body.append(pos, who, mid, tyre, el('div', 'rc-led'));
+    root.append(tag, body);
+    layer.append(root);
+    rcCur = { id: c.id, el: root, parts: { pos, first, last, gap, note, tyre } };
+  }
+  const p = rcCur.parts;
+  setText(p.pos, String(c.position));
+  setClass(p.pos, `rc-pos${c.eliminated ? ' elim' : ''}${c.position === 1 ? ' p1' : ''}`);
+  setText(p.first, c.firstName);
+  setText(p.last, c.lastName);
+  setText(p.gap, c.gap ? c.gap.text : '');
+  setClass(p.gap, `g${c.gap?.faster ? ' faster' : ''}`);
+  setText(p.note, c.note);
+  const tk = c.tyre ? c.tyre.letter : '';
+  if (p.tyre.dataset.k !== tk) {
+    p.tyre.dataset.k = tk;
+    p.tyre.textContent = '';
+    if (c.tyre) p.tyre.append(el('span', `c t-${c.tyre.letter}`, c.tyre.label), el('span', 'w', 'TYRE'));
   }
 }
 

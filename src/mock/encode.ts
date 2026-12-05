@@ -46,13 +46,14 @@ export interface SessionInput extends HeaderInput {
   pitStopWindowLatestLap?: number;
   sector2LapDistanceStart?: number;
   sector3LapDistanceStart?: number;
+  sessionTimeLeft?: number;
 }
 
 export function encodeSession(s: SessionInput): Buffer {
   const w = new BinaryWriter(size(PacketId.Session));
   writeHeader(w, PacketId.Session, s);
   w.u8(0).i8(30).i8(20).u8(s.totalLaps).u16(s.trackLength).u8(s.sessionType).i8(s.trackId).u8(0);
-  w.u16(3600).u16(7200).u8(80).u8(0).u8(0).u8(255).u8(0);
+  w.u16(s.sessionTimeLeft ?? 3600).u16(7200).u8(80).u8(0).u8(0).u8(255).u8(0);
   const zones = s.marshalZones ?? [];
   w.u8(zones.length);
   for (let i = 0; i < 21; i++) {

@@ -22,7 +22,7 @@ const MIME: Record<string, string> = {
   '.woff': 'font/woff',
 };
 
-const MODES: ReadonlySet<string> = new Set(['auto', 'interval', 'leader', 'currentTyre', 'startingTyres', 'gainedLost', 'pitStops', 'names']);
+const MODES: ReadonlySet<string> = new Set(['auto', 'interval', 'leader', 'currentTyre', 'startingTyres', 'gainedLost', 'pitStops', 'names', 'qualifying']);
 
 /** 클라이언트가 보낸 제어 메시지를 검증한다. 모르는 형식은 버린다. */
 export function parseControl(raw: string): ControlMessage | null {

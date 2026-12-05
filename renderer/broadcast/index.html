@@ -29,13 +29,16 @@
           <div class="brand-sub">RACE OVERLAY</div>
         </div>
       </header>
-      <div id="lap" class="lap" hidden>LAP <b id="lapCur"></b><span id="lapTotal" class="total"></span></div>
+      <div id="lap" class="lap" hidden><span id="lapLabel">LAP</span> <b id="lapCur"></b><span id="lapTotal" class="total"></span></div>
       <div id="status" class="status" hidden></div>
       <div id="modeTitle" class="mode-title" hidden></div>
-      <ol id="rows" class="rows"></ol>
+      <ol id="rows" class="rows"><li id="elimLabel" class="elim-label" hidden>ELIMINATION ZONE</li></ol>
     </section>
     <!-- 하단 랩 타이머 (퀄리파잉·연습). 슬롯은 broadcast.js가 만든다 -->
     <div id="lapTimers" class="lap-timers"></div>
+    <!-- 최고 섹터 플래그 (타워 오른쪽 위), 랩 결과 카드 (하단) -->
+    <div id="sectorFlag" class="sector-flag-layer"></div>
+    <div id="resultCard" class="result-card-layer"></div>
   </div>
   <div id="conn" class="conn" hidden>연결 끊김</div>
   <script src="broadcast.js"></script>

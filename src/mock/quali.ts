@@ -146,6 +146,7 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
         data: encodeSession({
           ...header(t), totalLaps: 0, trackLength: L, sessionType: 5, trackId: 31, safetyCarStatus: 0,
           marshalZones: [], sector2LapDistanceStart: s2Start, sector3LapDistanceStart: s3Start,
+          sessionTimeLeft: Math.max(0, Math.round(18 * 60 - ts)),
         }),
       };
     }

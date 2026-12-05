@@ -2,7 +2,10 @@ import { PitStatus, ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/co
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
 import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerRowVM, TowerVM } from '../viewmodel/types.ts';
-import { displaySurname, driverCode, formatGap, formatLapped, tyreLabel, tyreLetter } from './format.ts';
+import { displaySurname, driverCode, formatDelta, formatGap, formatLapTime, formatLapped, tyreLabel, tyreLetter } from './format.ts';
+import { isTimedSession } from './lapTimer.ts';
+import { bestLapRanking, eliminationCutoff, formatClock, qualiStage, sessionLabel } from './quali.ts';
+import { DriverStatus } from '../state/lapTiming.ts';
 
 export interface TowerControls {
   mode: TowerModeSetting;
@@ -20,6 +23,7 @@ const MODE_TITLES: Record<TowerMode, string | null> = {
   gainedLost: 'GAINED / LOST',
   pitStops: 'PIT STOPS',
   names: null,
+  qualifying: null,
 };
 
 const OUT_STATUSES: ReadonlySet<number> = new Set([
@@ -57,6 +61,7 @@ function isListed(car: CarState): car is CarState & { lap: NonNullable<CarState[
 /** auto 모드 규칙: 포메이션 랩에는 STARTING TYRES, 그 외에는 INTERVAL */
 export function resolveMode(state: RaceState, setting: TowerModeSetting): TowerMode {
   if (setting !== 'auto') return setting;
+  if (isTimedSession(state.session?.sessionType)) return 'qualifying';
   if (state.session?.safetyCarStatus === SafetyCarStatus.FormationLap) return 'startingTyres';
   return 'interval';
 }
@@ -139,7 +144,21 @@ function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarS
       return { kind: 'count', text: String(lap.numPitStops), count: lap.numPitStops };
     case 'names':
       return { kind: 'none' };
+    case 'qualifying':
+      return qualifyingValue(state, car);
   }
+}
+
+/** 퀄리 값: 아웃 랩이면 'Out Lap', 1위는 최고 랩, 나머지는 1위 최고 랩 대비 (중계 표기) */
+function qualifyingValue(state: RaceState, car: CarState): RowValue {
+  if (car.lap?.driverStatus === DriverStatus.OutLap) return { kind: 'text', text: 'Out Lap' };
+  const ranking = bestLapRanking(state);
+  const mine = ranking.find((r) => r.carIndex === car.index);
+  if (!mine) return { kind: 'none' };
+  const top = ranking[0]!;
+  if (top.carIndex === car.index) return { kind: 'text', text: formatLapTime(mine.lap.lapMs, 3) };
+  const gap = mine.lap.lapMs - top.lap.lapMs;
+  return { kind: 'gap', text: formatDelta(gap), seconds: gap / 1000 };
 }
 
 export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
@@ -149,6 +168,8 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
   const out = listed.filter((c) => OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
   const leader = running.find((c) => c.lap.carPosition === 1) ?? running[0] ?? null;
 
+  const timed = isTimedSession(state.session?.sessionType);
+  const cutoff = timed ? eliminationCutoff(qualiStage(state.session?.sessionType), listed.length) : null;
   const rows: TowerRowVM[] = [...running, ...out].map((car, i) => {
     const isOut = OUT_STATUSES.has(car.lap.resultStatus);
     const ahead = !isOut && i > 0 ? running[i - 1] ?? null : null;
@@ -162,8 +183,9 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
       teamKey: team.key,
       teamColor: team.color,
       value: isOut ? { kind: 'text', text: outLabel(car.lap.resultStatus) ?? '' } : rowValue(state, mode, car, leader, ahead),
-      tyre: !isOut && (mode === 'interval' || mode === 'leader') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
+      tyre: !isOut && (mode === 'interval' || mode === 'leader' || mode === 'qualifying') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
       highlighted: controls.highlightCarIndex === car.index,
+      eliminated: cutoff !== null && i + 1 > cutoff,
       inPit: car.lap.pitStatus !== PitStatus.None,
       out: isOut,
       outLabel: isOut ? outLabel(car.lap.resultStatus) : null,
@@ -175,11 +197,18 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
 
   return {
     visible: rows.length > 0,
-    lap: total > 0 && lapNum > 0 ? { current: lapNum, total, text: `LAP ${lapNum} / ${total}` } : null,
+    lap: !timed && total > 0 && lapNum > 0 ? { current: lapNum, total, text: `LAP ${lapNum} / ${total}` } : null,
     status: buildStatusBand(state),
     mode,
     modeSetting: controls.mode,
     modeTitle: MODE_TITLES[mode],
     rows,
+    clock: timed && state.session ? clockOf(state.session.sessionType, state.session.sessionTimeLeft) : null,
+    eliminationFrom: cutoff !== null && rows.length > cutoff ? cutoff + 1 : null,
   };
+}
+
+function clockOf(sessionType: number, timeLeft: number): { label: string; text: string } | null {
+  const label = sessionLabel(sessionType);
+  return label ? { label, text: formatClock(timeLeft) } : null;
 }

@@ -233,3 +233,89 @@ body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: l
 .lt-slot.leaving .lt-tag { display: none !important; }
 .lt-slot.leaving .lt-body { animation: lt-leave 170ms ease-in both; }
 @keyframes lt-leave { from { opacity: 1; filter: none; } to { opacity: 0; filter: brightness(1.8) saturate(.2); } }
+
+/* ───────── 퀄리 타워 ───────── */
+.lap.clock { text-align: left; padding-left: 16px; font-size: 19px; }
+.lap.clock #lapLabel { color: rgba(255,255,255,.75); font-weight: 700; margin-right: 4px; }
+.lap.clock b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.row.mode-qualifying .val { font-size: 18px; }
+/* 탈락 구역: 순위 칸이 짙은 빨강 사선 무늬 (중계 실측) */
+.row.elim .pos { background: #6d0f1f repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 6px); }
+.elim-label {
+  position: absolute; left: 0; top: 0; width: var(--tower-w); height: 26px; line-height: 28px;
+  padding-left: 12px; background: var(--panel); border-top: 1px solid var(--line);
+  color: #e10600; font-weight: 700; font-size: 14px; letter-spacing: .04em;
+  transition: transform var(--swap) var(--ease); will-change: transform;
+}
+.elim-label[hidden] { display: none; }
+
+/* ───────── 최고 섹터 플래그 (중계 3-3) ───────── */
+.sector-flag-layer { position: absolute; left: 384px; top: 42px; }
+.sf { position: absolute; left: 0; top: 0; width: 390px; height: 50px; --purple: #a51fd8; }
+.sf-sec {
+  position: absolute; left: 0; top: 10px; width: 390px; height: 30px; overflow: hidden;
+  background-color: var(--purple);
+  background-image: repeating-linear-gradient(-60deg, rgba(255,255,255,.07) 0 6px, transparent 6px 22px);
+  transform-origin: 0 50%;
+  animation: sf-flip 300ms cubic-bezier(.2,.8,.2,1) both;
+  transition: width 260ms cubic-bezier(.2,.8,.2,1), height 260ms cubic-bezier(.2,.8,.2,1), top 260ms cubic-bezier(.2,.8,.2,1);
+}
+@keyframes sf-flip {
+  0%   { transform: perspective(600px) rotateX(82deg) scale(.25, .4) skewX(-35deg); opacity: 0; }
+  5%   { opacity: .5; }
+  100% { transform: none; opacity: 1; }
+}
+.sf-led { position: absolute; inset: 0; background-color: var(--purple); background-image: radial-gradient(circle, rgba(255,255,255,.35) 36%, transparent 42%); background-size: 5px 5px; animation: lt-led 600ms linear both; }
+.sf-sec .lbl { position: absolute; left: 0; right: 0; top: 0; line-height: 31px; text-align: center; font-weight: 700; font-size: 19px; letter-spacing: .05em; transition: top 260ms, line-height 260ms, font-size 260ms, text-align 0s 130ms, padding 260ms; }
+.sf-sec .t { position: absolute; left: 10px; top: 20px; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(10px); transition: opacity 180ms 120ms, transform 220ms 120ms cubic-bezier(.2,.8,.2,1); }
+.sf.expanded .sf-sec { width: 135px; height: 50px; top: 0; }
+.sf.expanded .sf-sec .lbl { top: 3px; line-height: 20px; font-size: 16px; text-align: left; padding-left: 10px; }
+.sf.expanded .sf-sec .t { opacity: 1; transform: none; }
+.sf-name {
+  position: absolute; left: 135px; top: 0; width: 255px; height: 50px; overflow: hidden;
+  background: rgba(30, 30, 36, .92) linear-gradient(100deg, transparent 55%, rgba(255,255,255,.04) 55% 70%, transparent 70%);
+  clip-path: inset(0 100% 0 0); transition: clip-path 260ms cubic-bezier(.2,.8,.2,1) 80ms;
+}
+.sf.expanded .sf-name { clip-path: inset(0 0 0 0); }
+.sf-name .n { position: absolute; left: 22px; top: 0; line-height: 54px; font-weight: 700; font-size: 26px; letter-spacing: .02em; }
+.sf-name .num { position: absolute; right: 10px; top: -10px; font-style: normal; font-weight: 900; font-size: 66px; line-height: 1; color: transparent; -webkit-text-stroke: 1.5px; opacity: .45; }
+.sf.leaving { animation: lt-leave 170ms ease-in both; }
+
+/* ───────── 랩 결과 카드 (중계 3-4) ───────── */
+.result-card-layer { position: absolute; left: 570px; top: 942px; }
+.rc { position: absolute; left: 0; top: 0; width: 780px; }
+.rc-body {
+  position: relative; height: 93px; overflow: hidden;
+  display: grid; grid-template-columns: 75px minmax(190px, auto) 1fr 110px; align-items: center;
+  background-color: rgba(28, 30, 44, .93);
+  background-image: linear-gradient(105deg, transparent 62%, rgba(255,255,255,.035) 62% 74%, transparent 74%);
+  transform-origin: 50% 100%;
+  animation: lt-flip 300ms cubic-bezier(.2,.8,.2,1) both;
+}
+.rc-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: rc-led 520ms linear both; }
+@keyframes rc-led { 0%, 30% { opacity: .9; } 100% { opacity: 0; } }
+.rc-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 44px; background: rgba(255,255,255,.06);
+  animation: rc-wipe 160ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 120ms; }
+.rc-pos.elim { background: #6d0f1f repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 7px); }
+.rc-pos.p1 { background: #e10600; }
+@keyframes rc-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.rc-who { padding: 0 18px 0 14px; line-height: 1; animation: rc-wipe 200ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 160ms; white-space: nowrap; }
+.rc-who .f { font-size: 22px; font-weight: 400; color: rgba(255,255,255,.88); }
+.rc-who .l { font-size: 31px; font-weight: 700; letter-spacing: .01em; margin-top: 1px; }
+.rc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 15px; font-weight: 700; color: rgba(255,255,255,.85); }
+.rc-who .tm img { height: 15px; max-width: 26px; object-fit: contain; }
+.rc-mid { text-align: center; animation: lt-fade 200ms both; animation-delay: 200ms; }
+.rc-mid .g { font-weight: 700; font-size: 40px; color: #ffd600; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.rc-mid .g.faster { color: #2fd36b; }
+.rc-mid .g:empty { display: none; }
+.rc-mid .nt { font-size: 17px; font-weight: 400; letter-spacing: .03em; color: rgba(255,255,255,.88); }
+.rc-tyre { height: 64%; border-left: 1px solid rgba(255,255,255,.18); display: flex; flex-direction: column; justify-content: center; align-items: center; line-height: 1.05; animation: lt-fade 200ms both; animation-delay: 260ms; }
+.rc-tyre .c { font-size: 22px; font-weight: 400; }
+.rc-tyre .w { font-size: 18px; }
+.rc-tag { position: absolute; left: 6px; bottom: 100%; margin-bottom: 4px; height: 34px; padding: 6px 12px; background: rgba(18,18,22,.95); display: none; }
+.rc-tag img { height: 22px; }
+body.has-timing-sponsor .rc-tag { display: block; animation: lt-fade 250ms both; animation-delay: 850ms; }
+.rc.leaving { animation: lt-leave 170ms ease-in both; }
+/* 카드가 떠 있는 동안 하단 랩 타이머는 숨긴다 (같은 자리) */
+.lap-timers { transition: opacity 170ms; }
+body.result-card-on .lap-timers { opacity: 0; }

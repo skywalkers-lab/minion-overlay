@@ -10,7 +10,9 @@ export type TowerMode =
   | 'startingTyres'
   | 'gainedLost'
   | 'pitStops'
-  | 'names';
+  | 'names'
+  /** 퀄리·연습: 1위는 최고 랩, 나머지는 1위 대비 간격 (자동 선택) */
+  | 'qualifying';
 
 export type TowerModeSetting = 'auto' | TowerMode;
 
@@ -48,6 +50,8 @@ export interface TowerRowVM {
   /** 간격 모드(interval/leader)에서 값 옆에 붙는 현재 타이어 글자. 그 외 모드, OUT, 미수신이면 null */
   tyre: { letter: TyreLetter; estimated: boolean } | null;
   highlighted: boolean;
+  /** 퀄리 탈락 구역 안 */
+  eliminated: boolean;
   inPit: boolean;
   out: boolean;
   outLabel: string | null;
@@ -61,6 +65,10 @@ export interface TowerVM {
   modeSetting: TowerModeSetting;
   modeTitle: string | null;
   rows: TowerRowVM[];
+  /** 퀄리·연습의 세션 시계 (LAP 카운터 대신). 예: { label: 'Q1', text: '14:19' } */
+  clock: { label: string; text: string } | null;
+  /** 이 순위부터 탈락 구역 (퀄리 Q1·Q2). 없으면 null */
+  eliminationFrom: number | null;
 }
 
 /** 섹터 색: overall = 세션 최고(보라), pb = 개인 최고(초록), slower = 기록 미달(노랑) */
@@ -104,8 +112,42 @@ export interface LapTimersVM {
   slots: LapTimerSlotVM[];
 }
 
+/** 최고 섹터 플래그 (타워 오른쪽 위): 'SECTOR 1' → 기록·이름으로 펼쳐짐 */
+export interface SectorFlagVM {
+  /** 차량+랩+섹터. 바뀌면 새 플래그 */
+  id: string;
+  sector: 1 | 2 | 3;
+  /** 섹터 단독 시간 30.545 */
+  time: string;
+  name: string;
+  teamColor: string;
+  raceNumber: number;
+  /** false면 'SECTOR N'만, true면 기록·이름까지 펼친 상태 */
+  expanded: boolean;
+}
+
+/** 랩 결과 카드 (하단): 순위 · 이름 · 간격 · 타이어 */
+export interface ResultCardVM {
+  id: string;
+  position: number;
+  /** 탈락 구역이면 순위 칸이 짙은 빨강 */
+  eliminated: boolean;
+  firstName: string;
+  lastName: string;
+  teamName: string;
+  teamKey: string;
+  teamColor: string;
+  /** '+0.077s' (null이면 간격 대신 note만) */
+  gap: { text: string; faster: boolean } | null;
+  /** 'GAP TO 16TH · COLAPINTO' 또는 'PROVISIONAL P1' */
+  note: string;
+  tyre: { letter: TyreLetter; label: string } | null;
+}
+
 export interface OverlayVM {
   sessionTime: number;
   tower: TowerVM;
   lapTimers: LapTimersVM;
+  sectorFlag: SectorFlagVM | null;
+  resultCard: ResultCardVM | null;
 }
