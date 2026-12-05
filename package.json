@@ -13,7 +13,8 @@
     "record": "tsx src/main.ts record",
     "replay": "tsx src/main.ts replay",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test \"test/**/*.test.ts\""
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "assets": "tsx scripts/import-assets.ts"
   },
   "dependencies": {
     "ws": "^8.18.3"

@@ -7,6 +7,8 @@ import type { ControlMessage, OverlayEngine } from '../engine.ts';
 import type { TowerModeSetting } from '../viewmodel/types.ts';
 
 const RENDERER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../renderer');
+/** 공식 서체·로고 같은 개인용 에셋 폴더. 저장소에는 올리지 않는다(.gitignore). --assets 로 바꿀 수 있다 */
+export const DEFAULT_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/local');
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -14,6 +16,10 @@ const MIME: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.otf': 'font/otf',
+  '.ttf': 'font/ttf',
+  '.woff': 'font/woff',
 };
 
 const MODES: ReadonlySet<string> = new Set(['auto', 'interval', 'leader', 'currentTyre', 'startingTyres', 'gainedLost', 'pitStops', 'names']);
@@ -41,7 +47,8 @@ export function parseControl(raw: string): ControlMessage | null {
  * Debug Renderer 정적 파일과 View Model WebSocket(/ws)을 같은 포트로 제공한다.
  * OBS 브라우저 소스에는 http://localhost:<port>/debug/ 를 넣는다.
  */
-export function startServer(engine: OverlayEngine, port: number): http.Server {
+export function startServer(engine: OverlayEngine, port: number, assetsDir: string = DEFAULT_ASSETS_DIR): http.Server {
+  const assetsRoot = path.resolve(assetsDir);
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     let rel = decodeURIComponent(url.pathname);
@@ -50,9 +57,13 @@ export function startServer(engine: OverlayEngine, port: number): http.Server {
       res.end();
       return;
     }
+    // /assets/* 는 저장소 밖(또는 .gitignore된) 로컬 에셋 폴더에서 제공한다. 없으면 404 → 렌더러가 무료 서체·색 칩으로 대체
+    const isAsset = rel.startsWith('/assets/');
+    const root = isAsset ? assetsRoot : RENDERER_DIR;
+    if (isAsset) rel = rel.slice('/assets'.length);
     if (rel.endsWith('/')) rel += 'index.html';
-    const file = path.resolve(RENDERER_DIR, '.' + rel);
-    if (!file.startsWith(RENDERER_DIR + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    const file = path.resolve(root, '.' + rel);
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       res.writeHead(404);
       res.end('not found');
       return;

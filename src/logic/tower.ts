@@ -159,6 +159,7 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
       code: driverCode(car.participant.name),
       displayName: displaySurname(car.participant.name),
       teamName: team.name,
+      teamKey: team.key,
       teamColor: team.color,
       value: isOut ? { kind: 'text', text: outLabel(car.lap.resultStatus) ?? '' } : rowValue(state, mode, car, leader, ahead),
       tyre: !isOut && (mode === 'interval' || mode === 'leader') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,

@@ -41,6 +41,8 @@ export interface TowerRowVM {
   code: string;
   displayName: string;
   teamName: string;
+  /** 로컬 팀 로고 파일 키 (/assets/teams/<teamKey>.png). 파일이 없으면 렌더러는 teamColor 칩을 그린다 */
+  teamKey: string;
   teamColor: string;
   value: RowValue;
   /** 간격 모드(interval/leader)에서 값 옆에 붙는 현재 타이어 글자. 그 외 모드, OUT, 미수신이면 null */

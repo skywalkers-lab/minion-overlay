@@ -7,11 +7,11 @@
  *   npm run mock -- --udp           Mock 패킷을 UDP로 127.0.0.1:20777에 보낸다 (수신부까지 검증)
  *   npm run replay -- rec.f1rec [--speed 2]
  *
- * 공통 옵션: --http-port 8080, --udp-port 20777
+ * 공통 옵션: --http-port 8080, --udp-port 20777, --assets <폴더> (기본 assets/local)
  */
 import dgram from 'node:dgram';
 import { OverlayEngine } from './engine.ts';
-import { startServer } from './server/server.ts';
+import { DEFAULT_ASSETS_DIR, startServer } from './server/server.ts';
 import { startUdpReceiver } from './udp/receiver.ts';
 import { generateMockRace } from './mock/scenario.ts';
 import { playRecording, readRecording, Recorder } from './replay/recording.ts';
@@ -34,7 +34,7 @@ function startEngine(): OverlayEngine {
     if (engine.parseErrors <= 5) console.warn('[parse]', e.message);
   });
   engine.start();
-  startServer(engine, httpPort);
+  startServer(engine, httpPort, arg('assets') ?? DEFAULT_ASSETS_DIR);
   return engine;
 }
 

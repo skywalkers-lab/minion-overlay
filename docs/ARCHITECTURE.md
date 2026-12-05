@@ -39,3 +39,7 @@ src/udp    src/parser  src/state  src/logic  src/viewmodel  renderer/
 ## 녹화 포맷 `.f1rec`
 
 `"F1R1"` 매직 뒤에 패킷마다 `u32 경과 ms`, `u16 길이`, 원본 바이트 (리틀 엔디언).
+
+## 로컬 에셋
+
+`/assets/*` 요청은 `--assets` 폴더(기본 `assets/local/`)에서 읽습니다. 구조: `fonts/display-{regular,bold,wide,black}.(otf|ttf)`, `teams/<teamKey>.png`, `brand/logo.png`. `scripts/import-assets.ts`가 이 구조로 채웁니다.

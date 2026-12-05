@@ -19,7 +19,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private timer: NodeJS.Timeout | null = null;
   parseErrors = 0;
 
-  constructor(private readonly maxHz = 15) {
+  constructor(private readonly maxHz = 30) {
     super();
   }
 

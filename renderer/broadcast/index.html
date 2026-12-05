@@ -11,10 +11,13 @@
   <div id="canvas" class="canvas">
     <section id="tower" class="tower" hidden>
       <header class="brand">
-        <div class="brand-mark"><span class="slash"></span>MINION</div>
-        <div class="brand-sub">RACE OVERLAY</div>
+        <img id="brandLogo" class="brand-logo" alt="" />
+        <div class="brand-fallback">
+          <div class="brand-mark"><span class="slash"></span>MINION</div>
+          <div class="brand-sub">RACE OVERLAY</div>
+        </div>
       </header>
-      <div id="lap" class="lap" hidden></div>
+      <div id="lap" class="lap" hidden>LAP <b id="lapCur"></b><span id="lapTotal" class="total"></span></div>
       <div id="status" class="status" hidden></div>
       <div id="modeTitle" class="mode-title" hidden></div>
       <ol id="rows" class="rows"></ol>

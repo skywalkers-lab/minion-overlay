@@ -28,6 +28,24 @@ EA F1 25 (2026 Season Pack) 공식 UDP 텔레메트리로 구동하는 방송용
 
 게임 설정: Telemetry Settings → UDP Telemetry On, UDP Format **2026**(기본값, 이전 포맷 2025·2024는 미지원), 포트 20777, 주파수 20Hz 이상 권장.
 
+## 공식 서체·로고 (개인용, 선택)
+
+공식 서체와 팀 로고는 저장소에 올리지 않습니다. 가지고 있는 폴더에서 한 번 가져오면 `assets/local/`(gitignore)에 복사되고, 렌더러가 자동으로 씁니다. 없으면 무료 서체(Titillium Web)와 팀 색 칩으로 표시됩니다.
+
+```
+npm run assets -- "H:\F1_font_and_logos"
+```
+
+- 서체: `Formula1 Display-Regular/Bold/Wide`, `Formula1-Display-Black` (otf/ttf)
+- 팀 로고: `Team Logos/<팀 이름>.png` 폴더 정리본을 우선, 없으면 파일 이름에 `logo`와 팀 이름이 들어간 png (F2 폴더 제외)
+- 방송 로고: `F1 Logo.png`
+- 다른 폴더를 바로 쓰려면 `npm start -- --assets <폴더>` (폴더 안 구조는 `fonts/`, `teams/`, `brand/`)
+
+## 부드러운 화면
+
+- 게임 텔레메트리 Send Rate 60Hz, OBS 브라우저 소스 1920x1080 · 60fps 권장
+- 순위 교체는 transform 애니메이션(약 0.73초, AE 템플릿 22프레임 기준)으로 움직입니다
+
 ## 문서
 
 - [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [ROADMAP](docs/ROADMAP.md)

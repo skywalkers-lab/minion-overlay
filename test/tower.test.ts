@@ -159,3 +159,26 @@ test('간격 모드 행에는 현재 타이어 글자, 다른 모드와 OUT에�
   const p = buildTower(s, { mode: 'pitStops', highlightCarIndex: null });
   assert.equal(p.rows.every((r) => r.tyre === null), true);
 });
+
+test('에셋 분류: 공식 서체·팀 로고 파일 이름 → 로컬 에셋 경로', async () => {
+  const { classifyAsset } = await import('../scripts/import-assets.ts');
+  assert.equal(classifyAsset('/x/Formula1 Display-Bold.otf')?.target, 'fonts/display-bold.otf');
+  assert.equal(classifyAsset('/x/Formula1-Display-Black.otf')?.target, 'fonts/display-black.otf');
+  assert.equal(classifyAsset('/x/Formula1-Display-Regular-Alt.otf'), null);
+  assert.equal(classifyAsset('/x/2025racingbullslogowhite.png')?.target, 'teams/rb.png');
+  assert.equal(classifyAsset('/x/2025redbullracinglogo.png')?.target, 'teams/redbull.png');
+  assert.equal(classifyAsset('/x/Generic/F1 Logo.png')?.target, 'brand/logo.png');
+  assert.equal(classifyAsset('/x/Hamilton-2.png'), null);
+  const a = classifyAsset('/x/2026audilogowhite.png')!, b = classifyAsset('/x/2026audilogo.png')!;
+  assert.ok(a.score > b.score);
+});
+
+test('에셋 분류: Team Logos 폴더 정리본 우선, F2 제외', async () => {
+  const { classifyAsset } = await import('../scripts/import-assets.ts');
+  assert.equal(classifyAsset('/h/Team Logos/Red Bull.png')?.target, 'teams/redbull.png');
+  assert.equal(classifyAsset('/h/Team Logos/RB.png')?.target, 'teams/rb.png');
+  assert.equal(classifyAsset('/h/Team Logos/Aston Martin.png')?.target, 'teams/aston.png');
+  assert.equal(classifyAsset('/h/Team Logos/F2/Campos.png'), null);
+  assert.equal(classifyAsset('/h/Team Logos/FIA Logo.png'), null);
+  assert.ok(classifyAsset('/h/Team Logos/Audi.png')!.score > classifyAsset('/x/2026audilogowhite.png')!.score);
+});

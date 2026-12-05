@@ -1,15 +1,29 @@
 // Broadcast Renderer. View Model만 받아 그린다. 순위·간격·모드 판단은 서버 logic 계층에서 끝난다.
+// 부드러움: 행은 carIndex마다 한 번만 만들고 글자·클래스만 바꾼다. 위치는 transform으로만 움직여
+// 브라우저가 60fps로 합성한다 (레이아웃 재계산 없음).
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 if (params.has('preview')) document.body.classList.add('preview');
 
 // 창 크기에 맞춰 1920x1080 캔버스를 확대/축소 (OBS에서 1280x720 소스로 넣어도 동작)
-let scale = 1;
 function fit() {
-  scale = Math.min(innerWidth / 1920, innerHeight / 1080);
-  $('canvas').style.transform = `scale(${scale})`;
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  $('canvas').style.transform = `scale(${s})`;
 }
 addEventListener('resize', fit); fit();
+
+// 로컬 에셋(/assets/...)이 있으면 쓰고, 없으면 자체 워드마크·팀 색 칩으로 대체
+const brandImg = $('brandLogo');
+brandImg.onload = () => document.body.classList.add('has-brand-logo');
+brandImg.src = '/assets/brand/logo.png';
+const teamLogoOk = new Map(); // teamKey → true/false (한 번만 확인)
+function probeTeamLogo(key) {
+  if (teamLogoOk.has(key)) return;
+  teamLogoOk.set(key, false);
+  const img = new Image();
+  img.onload = () => { teamLogoOk.set(key, true); for (const r of rowEls.values()) if (r.teamKey === key) r.setLogo(true); };
+  img.src = `/assets/teams/${key}.png`;
+}
 
 function connect() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
@@ -19,28 +33,89 @@ function connect() {
 }
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-const est = () => el('span', 'est', '*');
+const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+const setClass = (n, c) => { if (n.className !== c) n.className = c; };
 
-function valueNode(v) {
-  const n = el('span', 'val');
-  switch (v.kind) {
-    case 'text': case 'gap': case 'lapped': case 'count': n.textContent = v.text; break;
+/** 값 칸: 같은 내용이면 DOM을 건드리지 않는다 */
+function renderValue(node, v, hide) {
+  let key, build;
+  if (hide || !v) { key = ''; build = () => {}; }
+  else switch (v.kind) {
+    case 'text': case 'gap': case 'lapped': case 'count':
+      key = `t:${v.text}`; build = () => node.append(v.text); break;
     case 'tyre':
-      n.textContent = v.label.toUpperCase();
-      n.classList.add(`t-${v.letter}`);
-      if (v.estimated) n.append(est());
+      key = `y:${v.letter}:${v.estimated}`;
+      build = () => { node.append(el('span', `t-${v.letter}`, v.label.toUpperCase())); if (v.estimated) node.append(el('span', 'est', '*')); };
       break;
-    case 'delta': {
-      const a = el('span', `arrow ${v.places > 0 ? 'up' : v.places < 0 ? 'down' : 'same'}`);
-      n.append(a, el('span', null, String(Math.abs(v.places))));
+    case 'delta':
+      key = `d:${v.places}`;
+      build = () => node.append(el('span', `arrow ${v.places > 0 ? 'up' : v.places < 0 ? 'down' : 'same'}`), el('span', null, String(Math.abs(v.places))));
       break;
-    }
-    default: break;
+    default: key = ''; build = () => {};
   }
-  return n;
+  if (node.dataset.key === key) return;
+  node.dataset.key = key;
+  node.textContent = '';
+  build();
 }
 
-function statusNode(s) {
+class Row {
+  constructor(carIndex) {
+    this.carIndex = carIndex;
+    this.li = el('li', 'row');
+    this.pos = el('span', 'pos');
+    this.team = el('span', 'team');
+    this.chip = el('span', 'chip');
+    this.logo = el('img', 'logo'); this.logo.alt = '';
+    this.team.append(this.chip, this.logo);
+    this.code = el('span', 'code');
+    this.name = el('span', 'name');
+    this.pit = el('span', 'pit', 'PIT');
+    this.code.append(this.name, this.pit);
+    this.val = el('span', 'val');
+    this.tyre = el('span', 'tyre');
+    this.li.append(this.pos, this.team, this.code, this.val, this.tyre);
+    this.y = null;
+    this.prevPos = null;
+    this.fxUntil = 0;
+    this.fxClass = '';
+  }
+  setLogo(ok) { this.li.classList.toggle('has-logo', ok); }
+  update(r, t, y) {
+    if (this.teamKey !== r.teamKey) {
+      this.teamKey = r.teamKey;
+      this.chip.style.background = r.teamColor;
+      this.logo.src = `/assets/teams/${r.teamKey}.png`;
+      probeTeamLogo(r.teamKey);
+    }
+    const now = performance.now();
+    if (this.prevPos !== null && this.prevPos !== r.position && !r.out) {
+      this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
+      this.fxUntil = now + 1400;
+    }
+    this.prevPos = r.position;
+    const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
+    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
+    setText(this.pos, String(r.position));
+    setText(this.name, t.mode === 'names' || r.highlighted ? r.displayName.toUpperCase() : r.code);
+    this.pit.hidden = !(r.inPit && !r.out);
+    const gapMode = t.mode === 'interval' || t.mode === 'leader';
+    renderValue(this.val, r.value, t.mode === 'names' || (r.highlighted && gapMode));
+    const letter = t.mode !== 'names' && r.tyre ? r.tyre.letter : '';
+    setText(this.tyre, letter);
+    setClass(this.tyre, letter ? `tyre t-${letter}` : 'tyre');
+    if (this.y !== y) {
+      this.y = y;
+      this.li.style.transform = `translate3d(0, ${y}px, 0)`;
+    }
+  }
+}
+
+const rowEls = new Map();
+let lastStatusKey = null;
+let lastTitle = null;
+
+function renderStatus(s) {
   const box = $('status');
   box.className = `status ${s.kind}${s.estimated ? ' estimated' : ''}`;
   box.innerHTML = '';
@@ -48,7 +123,6 @@ function statusNode(s) {
   if (s.kind === 'safetyCar' || s.kind === 'safetyCarEnding' || s.kind === 'vsc' || s.kind === 'vscEnding') {
     const words = s.label.split(' ');
     const stack = el('div', 'stack');
-    // "VIRTUAL SAFETY CAR" → VIRTUAL SAFETY / CAR, "SAFETY CAR" → SAFETY / CAR
     stack.append(el('div', null, words.slice(0, -1).join(' ')), el('div', null, words.at(-1)));
     main.append(el('div', 'badge', s.kind.startsWith('vsc') ? 'VSC' : 'SC'), stack);
   } else {
@@ -58,55 +132,23 @@ function statusNode(s) {
   if (s.sublabel) box.append(el('div', 'sub', s.sublabel));
 }
 
-// carIndex별 행을 유지해서 순위가 바뀌면 미끄러지듯 이동시킨다 (FLIP). 순위 자체는 VM 값 그대로다.
-const rowEls = new Map();
-const lastPos = new Map();
-const effects = new Map(); // carIndex → { cls: 'gain'|'lose', until: ms }
-const moving = new Map();  // carIndex → until ms
-let lastStatusKey = '';
-let lastTitle = '';
-
-function fillRow(li, r, t) {
-  li.className = `row mode-${t.mode}`;
-  if (r.position === 1) li.classList.add('p1');
-  if (r.highlighted) li.classList.add('hl');
-  if (r.out) li.classList.add('out');
-  const now = performance.now();
-  const fx = effects.get(r.carIndex);
-  if (fx && fx.until > now) li.classList.add(fx.cls);
-  if ((moving.get(r.carIndex) ?? 0) > now) li.classList.add('moving');
-  li.innerHTML = '';
-  const team = el('span', 'team'); team.style.background = r.teamColor; team.title = r.teamName;
-  const useName = t.mode === 'names' || r.highlighted;
-  const code = el('span', 'code', useName ? r.displayName.toUpperCase() : r.code);
-  if (r.inPit && !r.out) code.append(el('span', 'pit', 'PIT'));
-  li.append(el('span', 'pos', String(r.position)), team, code);
-  if (t.mode === 'names') { li.append(el('span')); return; }
-  // 강조 행은 간격 대신 이름을 길게 보여 준다 (방송 화면 배치)
-  const gapMode = t.mode === 'interval' || t.mode === 'leader';
-  li.append(r.highlighted && gapMode ? el('span', 'val') : valueNode(r.value));
-  const ty = el('span', 'tyre');
-  if (r.tyre) { ty.textContent = r.tyre.letter; ty.classList.add(`t-${r.tyre.letter}`); }
-  li.append(ty);
-}
-
 function render(vm) {
   const t = vm.tower;
-  $('tower').hidden = !t.visible;
-  $('tower').classList.toggle('dense', !!t.status || !!t.modeTitle);
+  const tower = $('tower');
+  tower.hidden = !t.visible;
+  const dense = !!t.status || !!t.modeTitle;
+  tower.classList.toggle('dense', dense);
+  const rowH = dense ? 35 : 39; // 참고 템플릿: 39px, 상태 띠가 있으면 촘촘하게
 
   const lap = $('lap');
   lap.hidden = !t.lap;
-  if (t.lap) {
-    lap.innerHTML = '';
-    lap.append('LAP ', el('b', null, String(t.lap.current)), el('span', 'total', ` / ${t.lap.total}`));
-  }
+  if (t.lap) { setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
 
   const statusKey = t.status ? JSON.stringify(t.status) : '';
   if (statusKey !== lastStatusKey) {
     lastStatusKey = statusKey;
     $('status').hidden = !t.status;
-    if (t.status) statusNode(t.status);
+    if (t.status) renderStatus(t.status);
   }
   if ((t.modeTitle ?? '') !== lastTitle) {
     lastTitle = t.modeTitle ?? '';
@@ -115,39 +157,21 @@ function render(vm) {
   }
 
   const rows = $('rows');
-  const before = new Map();
-  for (const [k, li] of rowEls) before.set(k, li.getBoundingClientRect().top);
-
+  rows.style.height = `${t.rows.length * rowH}px`;
   const keep = new Set();
-  for (const r of t.rows) {
-    let li = rowEls.get(r.carIndex);
-    if (!li) { li = el('li'); rowEls.set(r.carIndex, li); }
-    fillRow(li, r, t);
-    rows.append(li); // VM 순서대로 다시 배치
-    keep.add(r.carIndex);
-    const prev = lastPos.get(r.carIndex);
-    if (prev !== undefined && prev !== r.position && !r.out) {
-      const cls = r.position < prev ? 'gain' : 'lose';
-      effects.set(r.carIndex, { cls, until: performance.now() + 1200 });
-      li.classList.add(cls);
+  t.rows.forEach((r, i) => {
+    let row = rowEls.get(r.carIndex);
+    if (!row) {
+      row = new Row(r.carIndex);
+      rowEls.set(r.carIndex, row);
+      row.li.style.transition = 'none'; // 처음 나타날 때는 미끄러지지 않게
+      rows.append(row.li);
+      requestAnimationFrame(() => requestAnimationFrame(() => (row.li.style.transition = '')));
     }
-    lastPos.set(r.carIndex, r.position);
-  }
-  for (const [k, li] of rowEls) if (!keep.has(k)) { li.remove(); rowEls.delete(k); lastPos.delete(k); }
-
-  // FLIP: 이전 위치에서 새 위치로 이동
-  for (const [k, li] of rowEls) {
-    const old = before.get(k);
-    if (old === undefined) continue;
-    const dy = (old - li.getBoundingClientRect().top) / scale;
-    if (Math.abs(dy) < 1) continue;
-    li.classList.remove('moving');
-    li.style.transform = `translateY(${dy}px)`;
-    li.getBoundingClientRect();
-    li.classList.add('moving');
-    moving.set(k, performance.now() + 750);
-    li.style.transform = '';
-  }
+    row.update(r, t, i * rowH);
+    keep.add(r.carIndex);
+  });
+  for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
 }
 
 connect();

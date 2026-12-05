@@ -31,3 +31,8 @@
 - 서체: 템플릿은 Formula1 Display 계열을 쓰지만 공식 서체라 저장소에 넣지 않음. 무료 OFL 서체 Titillium Web을 `renderer/broadcast/fonts/`에 포함(OFL.txt 동봉). Northwell은 상용 라이선스라 사용하지 않음.
 - 공식 F1 로고·팀 로고 대신 자체 워드마크와 팀 색 칩을 씀.
 - 행의 현재 타이어 글자는 VM `row.tyre`로 내려 줌(간격 모드에서만). 렌더러는 판단하지 않음.
+
+## D9. 원본에 가깝게 + 공식 에셋은 로컬에서 (2026-12-05)
+- 사용자가 개인용이므로 원본처럼 만들어 달라고 요청. 공식 서체·로고는 저장소에 넣지 않고 `assets/local/`(gitignore) 또는 `--assets` 폴더에서 `/assets/*`로 제공. `npm run assets`가 사용자의 폴더를 훑어 정해진 이름으로 복사.
+- 에셋이 없으면 무료 서체와 팀 색 칩으로 대체(렌더러가 로드 실패를 보고 판단, 서버 VM에는 teamKey만 추가).
+- 60fps: 행 DOM을 차량별로 한 번만 만들고 글자·클래스만 갱신, 위치는 translate3d transform. VM 전송 빈도는 30Hz로 올림. 측정(Chromium headless): 5초간 60.2fps, 최대 프레임 간격 16.8ms.
