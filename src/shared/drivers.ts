@@ -12,6 +12,8 @@ const FIRST_NAMES: Record<string, string> = {
   PEREZ: 'Sergio', BOTTAS: 'Valtteri', TSUNODA: 'Yuki', DOOHAN: 'Jack',
 };
 
+export const KNOWN_SURNAMES: readonly string[] = Object.keys(FIRST_NAMES);
+
 /** 참가자 이름이 "Carlos Sainz"처럼 이름을 포함하면 그것을, 아니면 표에서 찾는다 */
 export function firstName(participantName: string, surnameUpper: string): string {
   const parts = participantName.trim().split(/\s+/);

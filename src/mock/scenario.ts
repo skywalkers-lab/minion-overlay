@@ -9,6 +9,7 @@
  *  - 3대가 5~7랩 사이 피트 스톱 (Medium → Hard)
  *  - 인덱스 21 차량이 8랩에 리타이어
  *  - 9랩에 섹터 2 옐로 플래그 15초
+ *  - 7랩: HAMILTON 5초 타임 페널티(트랙 이탈 이득), RUSSELL이 빨라져 선두 VERSTAPPEN을 쫓다가 추월 (배틀·새 선두)
  */
 import { ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts';
 import type { EventDetails, LapData } from '../parser/types.ts';
@@ -142,6 +143,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
   let lastParticipants = -Infinity;
   let historyCursor = 0;
   const events: EventDetails[] = [];
+  const penaltyIdx = 10; // HAMILTON
+  let penaltyGiven = false;
 
   const header = () => ({ sessionUID: uid, sessionTime: t / 1000, frameIdentifier: Math.floor(t / tick) });
   const lapOf = (c: SimCar) => Math.max(1, Math.floor(c.dist / trackLength) + 1);
@@ -173,6 +176,11 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
       events.push({ code: 'SCAR', safetyCarType: 1, eventType: 2 });
     }
     if (leaderLap === 9 && yellowUntil < 0) yellowUntil = t + 15_000;
+    if (leaderLap === 7 && !penaltyGiven) {
+      penaltyGiven = true;
+      events.push({ code: 'PENA', penaltyType: 4, infringementType: 7, vehicleIdx: penaltyIdx, otherVehicleIdx: 255, time: 5, lapNum: 7, placesGained: 0 });
+      cars[1]!.pace += 0.006; // RUSSELL 추격
+    }
 
     // --- 차량 이동 ---
     const order = [...cars].filter((c) => !c.retired).sort((a, b) => b.dist - a.dist);
@@ -282,6 +290,7 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         pitLaneTimeInLaneInMS: c.pitRemaining > 0 ? Math.round(c.pitElapsed * 1000) : 0,
         resultStatus: c.retired ? ResultStatus.Retired : ResultStatus.Active,
         driverStatus: 4,
+        penalties: penaltyGiven && c.idx === penaltyIdx ? 5 : 0,
       };
     });
     yield { t, data: encodeLapData(lap, header()) };

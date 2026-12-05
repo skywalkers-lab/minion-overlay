@@ -93,14 +93,15 @@ class Row {
     this.code.append(this.name, this.pit);
     this.val = el('span', 'val');
     this.tyre = el('span', 'tyre');
-    this.li.append(this.pos, this.team, this.code, this.val, this.tyre);
+    this.pen = el('span', 'pen', '!'); // 페널티 표시 (타워 오른쪽 바깥)
+    this.li.append(this.pos, this.team, this.code, this.val, this.tyre, this.pen);
     this.y = null;
     this.prevPos = null;
     this.fxUntil = 0;
     this.fxClass = '';
   }
   setLogo(ok) { this.li.classList.toggle('has-logo', ok); }
-  update(r, t, y) {
+  update(r, t, y, battle = false) {
     if (this.teamKey !== r.teamKey) {
       this.teamKey = r.teamKey;
       this.chip.style.background = r.teamColor;
@@ -114,12 +115,12 @@ class Row {
     }
     this.prevPos = r.position;
     const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
-    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
+    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle ? ' battle' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
     setText(this.pos, String(r.position));
-    setText(this.name, t.mode === 'names' || r.highlighted ? r.displayName.toUpperCase() : r.code);
+    setText(this.name, t.mode === 'names' || r.highlighted || battle ? r.displayName.toUpperCase() : r.code);
     this.pit.hidden = !(r.inPit && !r.out);
     const gapMode = t.mode === 'interval' || t.mode === 'leader' || t.mode === 'qualifying';
-    renderValue(this.val, r.value, t.mode === 'names' || (r.highlighted && gapMode));
+    renderValue(this.val, r.value, t.mode === 'names' || battle || (r.highlighted && gapMode));
     const letter = t.mode !== 'names' && r.tyre ? r.tyre.letter : '';
     setText(this.tyre, letter);
     setClass(this.tyre, letter ? `tyre t-${letter}` : 'tyre');
@@ -184,9 +185,17 @@ function render(vm) {
   const elim = $('elimLabel');
   elim.hidden = !elimAt;
   if (elimAt) elim.style.transform = `translate3d(0, ${(elimAt - 1) * rowH}px, 0)`;
-  rows.style.height = `${t.rows.length * rowH + (elimAt ? ELIM_H : 0)}px`;
+  // 선두 배틀: 맨 위 count대는 얇은 풀네임 바, 그 사이에 큰 간격 칸
+  const bt = t.battle;
+  const BATTLE_ROW = 28, GAP_H = 46;
+  renderBattleGaps(bt, rowH, BATTLE_ROW, GAP_H);
+  let y = 0;
   const keep = new Set();
   t.rows.forEach((r, i) => {
+    const inBattle = !!bt && i < bt.count;
+    if (elimAt && r.position === elimAt) y += ELIM_H;
+    const rowY = y;
+    y += inBattle ? BATTLE_ROW + (i < bt.count - 1 ? GAP_H : 0) : rowH;
     let row = rowEls.get(r.carIndex);
     if (!row) {
       row = new Row(r.carIndex);
@@ -195,17 +204,39 @@ function render(vm) {
       rows.append(row.li);
       requestAnimationFrame(() => requestAnimationFrame(() => (row.li.style.transition = '')));
     }
-    row.update(r, t, i * rowH + (elimAt && r.position >= elimAt ? ELIM_H : 0));
+    row.update(r, t, rowY, inBattle);
     keep.add(r.carIndex);
   });
+  rows.style.height = `${y}px`;
   for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
   if (vm.lapTimers) renderLapTimers(vm.lapTimers);
   renderSectorFlag(vm.sectorFlag ?? null);
   renderResultCard(vm.resultCard ?? null);
   renderLiveSpeed(vm.liveSpeed ?? null);
   renderHalo(vm.halo ?? null);
+  renderTopBanner(vm.topBanner ?? null);
+  renderLapsToGo(vm.lapsToGo ?? null);
 }
 
+
+// 배틀 간격 칸: 팀 색 하프톤이 왼쪽→오른쪽으로 쓸고, 숫자가 굴러서 확정된 뒤 어둡게 식는다
+const battleGapEls = [];
+function renderBattleGaps(bt, rowH, rowB, gapH) {
+  const rows = $('rows');
+  const n = bt ? bt.count - 1 : 0;
+  while (battleGapEls.length < n) {
+    const g = el('li', 'battle-gap'); const v = el('span', 'v'); g.append(v, el('i', 'sweep'));
+    rows.append(g); battleGapEls.push({ g, v });
+  }
+  battleGapEls.forEach((b, i) => {
+    const on = i < n;
+    if (!on) { if (!b.g.hidden) b.g.hidden = true; return; }
+    if (b.g.hidden) { b.g.hidden = false; b.g.classList.remove('enter'); void b.g.offsetWidth; b.g.classList.add('enter'); }
+    b.g.style.setProperty('--accent', bt.colors[i]);
+    b.g.style.transform = `translate3d(0, ${(i + 1) * rowB + i * gapH}px, 0)`;
+    setText(b.v, bt.gaps[i]);
+  });
+}
 
 // ───────── 하단 랩 타이머 ─────────
 // 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
@@ -483,6 +514,74 @@ function renderHalo(h) {
   c.boost.classList.toggle('on', g.throttle > 0.9 && g.overtake !== 'active' && (g.ers ?? 0) > 0.05);
   setClass(c.ot, `pill ot ${g.overtake ?? 'none'}`);
   setClass(c.aero, `h-aero ${g.aero ?? 'none'}`);
+}
+
+
+// ───────── 상단 배너: NEW RACE LEADER (4-2) / FIA 페널티 (4-5) ─────────
+const driverPhotoOk = new Map();
+function driverPhoto(name, onOk) {
+  if (driverPhotoOk.get(name) === true) return onOk();
+  if (driverPhotoOk.has(name)) return;
+  driverPhotoOk.set(name, false);
+  const img = new Image();
+  img.onload = () => { driverPhotoOk.set(name, true); onOk(); };
+  img.src = `/assets/drivers/${name}.png`;
+}
+let tbCur = null;
+function renderTopBanner(b) {
+  const layer = $('topBanner');
+  if (tbCur && (!b || b.id !== tbCur.id)) { const old = tbCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); tbCur = null; }
+  if (!b) return;
+  if (!tbCur) {
+    const root = el('div', `tb tb-${b.kind}`);
+    root.style.setProperty('--accent', b.kind === 'penalty' ? '#e10600' : b.teamColor);
+    if (b.kind === 'leader') {
+      const box = el('div', 'tb-box');
+      const nm = el('span', 'nm', b.name); nm.style.color = b.teamColor;
+      box.append(nm, el('span', 'tx', 'NEW RACE LEADER'), el('i', 'tb-led'));
+      const shot = el('div', 'tb-shot');
+      shot.style.setProperty('--accent', b.teamColor);
+      shot.append(el('span', 'num', String(b.raceNumber)));
+      driverPhoto(b.name, () => { shot.textContent = ''; const im = el('img'); im.src = `/assets/drivers/${b.name}.png`; shot.append(im); shot.classList.add('photo'); });
+      root.append(box, shot);
+    } else {
+      const fia = el('div', 'tb-fia');
+      const fl = $('fiaLogo');
+      if (fl && fl.src) { const im = el('img'); im.src = fl.src; fia.append(im); } else fia.append(el('span', null, 'FIA'));
+      const red = el('div', 'tb-red');
+      const words = b.penalty.split(' ');
+      const cut = Math.ceil(words.length / 2);
+      red.append(el('div', null, words.slice(0, cut).join(' ')), el('div', null, words.slice(cut).join(' ')));
+      const who = el('div', 'tb-who');
+      const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
+      who.append(el('span', null, b.firstName), ln);
+      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      const long = el('div', 'tb-long');
+      long.append(el('div', 'l1', b.line1), el('div', 'l2', b.line2));
+      const bang = el('div', 'tb-bang', '!');
+      root.append(fia, red, who, long, bang, el('i', 'tb-led'));
+    }
+    layer.append(root);
+    tbCur = { id: b.id, el: root };
+  }
+  if (b.kind === 'penalty') tbCur.el.classList.toggle('expanded', b.expanded);
+}
+
+// ───────── N LAPS TO GO (4-7): 빨간 사선 조각 두 개가 내려와 합쳐지고 글리치 조립 후 글자 ─────────
+let ltgCur = null;
+function renderLapsToGo(v) {
+  const layer = $('lapsToGo');
+  if (ltgCur && (!v || v.id !== ltgCur.id)) { const old = ltgCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); ltgCur = null; }
+  if (!v) return;
+  if (!ltgCur) {
+    const root = el('div', 'ltg');
+    const txt = el('div', 'tx');
+    if (v.laps !== null) { txt.append(el('b', null, String(v.laps)), el('span', null, v.text.replace(/^\d+\s*/, ''))); }
+    else txt.append(el('span', null, v.text));
+    root.append(el('i', 'shard a'), el('i', 'shard b'), el('i', 'glitch'), txt);
+    layer.append(root);
+    ltgCur = { id: v.id, el: root };
+  }
 }
 
 connect();

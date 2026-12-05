@@ -7,10 +7,12 @@
  *   fonts/display-regular|bold|wide|black.(otf|ttf), fonts/position-light|regular|bold.(otf|ttf) (KH Interference, 순위 숫자)
  *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
  *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
+ *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_ASSETS_DIR } from '../src/server/server.ts';
+import { KNOWN_SURNAMES } from '../src/shared/drivers.ts';
 
 export interface AssetMatch { target: string; score: number }
 
@@ -50,6 +52,13 @@ export function classifyAsset(file: string): AssetMatch | null {
   if (/^f1[ _-]?logo\.png$/i.test(base)) return { target: 'brand/logo.png', score: 0 };
   if (/^fia[ _-]?logo\.png$/i.test(base)) return { target: 'brand/fia.png', score: 0 };
   if (/^tag[ _-]?heuer[ _-]?logo\.png$/i.test(base)) return { target: 'brand/timing-sponsor.png', score: 0 };
+  // 드라이버 헤드샷: Photos 폴더의 "<성>.png" (예: Photos/George Russell.png) → drivers/RUSSELL.png
+  const parent = path.dirname(file).split(/[\\/]/).at(-1) ?? '';
+  if (/^(photos?|drivers?|headshots?)$/i.test(parent)) {
+    const plain = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const hit = KNOWN_SURNAMES.find((s) => new RegExp(`\\b${s}\\b`).test(plain));
+    if (hit) return { target: `drivers/${hit}.png`, score: 0 };
+  }
   // "Team Logos/Red Bull.png" 처럼 팀 로고 폴더에 정리해 둔 파일은 이름에 logo가 없어도 받고, 가장 우선한다
   const dirs = path.dirname(file).split(/[\\/]/);
   const inTeamFolder = /^team ?logos?$/i.test(dirs.at(-1) ?? '');

@@ -5,6 +5,7 @@ import { buildTower, defaultTowerControls, type TowerControls } from './logic/to
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OnboardDirector } from './logic/onboard.ts';
+import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
 export type ControlMessage =
@@ -22,6 +23,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly lapTimers = new LapTimerDirector();
   private readonly quali = new QualiGraphicsDirector();
   private readonly onboard = new OnboardDirector();
+  private readonly race = new RaceGraphicsDirector();
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
   parseErrors = 0;
@@ -62,12 +64,20 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
 
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
+    const tower = buildTower(this.state, this.controls);
+    const { battle, ...race } = this.race.build(this.state);
+    // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
+    if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
+      tower.battle = battle;
+      tower.modeTitle = battle.title;
+    }
     return {
       sessionTime: this.state.sessionTime,
-      tower: buildTower(this.state, this.controls),
+      tower,
       lapTimers: this.lapTimers.build(this.state, hl),
       ...this.quali.build(this.state, hl),
       ...this.onboard.build(this.state, hl, this.controls.onboard ?? false),
+      ...race,
     };
   }
 

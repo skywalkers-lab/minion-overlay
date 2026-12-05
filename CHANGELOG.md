@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## 0.1.0 — 2026-12-05
+- 레이스 그래픽: NEW RACE LEADER 배너(헤드샷 또는 차량 번호), FIA 페널티 배너(6초 뒤 FIA STEWARDS 두 줄 확장) + 타워 '!' 표시, N LAPS TO GO / FINAL LAP 태그, 타워 BATTLE FOR 1ST 모드(풀네임 바 + 큰 간격 칸).
+- `npm run assets`가 Photos 폴더의 드라이버 헤드샷을 drivers/<성>.png로 복사. `npm run mock -- --from <초>`로 특정 장면부터 재생.
 - Car Telemetry(6)·Car Telemetry 2(16, 2026 액티브 에어로·오버테이크) 파서, Car Status ERS 저장량.
 - 라이브 스피드 박스(오른쪽 아래): 기준 차가 풀 스로틀 280km/h 이상 1초면 등장, 2.5초 뒤 이름 헤더, 브레이크에서 퇴장.
 - 헤일로 HUD: 디버그 화면의 '온보드' 스위치로 켬. 속도·BOOST·OVERTAKE·mph·배터리, RECHARGE/BRAKE, DEPLOY/THROTTLE, ACTIVE AERO, 부팅 애니메이션. 위치는 `/broadcast/?halo=x,y,배율`.

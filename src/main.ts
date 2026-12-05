@@ -6,6 +6,7 @@
  *   npm run mock -- --out m.f1rec   Mock 레이스를 녹화 파일로 저장만 한다
  *   npm run mock -- --udp           Mock 패킷을 UDP로 127.0.0.1:20777에 보낸다 (수신부까지 검증)
  *   npm run mock -- --quali         레이스 대신 퀄리파잉 세션 (하단 랩 타이머)
+ *   npm run mock -- --from 670      670초 지점부터 재생 (특정 장면 확인)
  *   npm run replay -- rec.f1rec [--speed 2]
  *
  * 공통 옵션: --http-port 8080, --udp-port 20777, --assets <폴더> (기본 assets/local)
@@ -78,8 +79,13 @@ async function main(): Promise<void> {
         return;
       }
       const engine = startEngine();
-      console.log(`[mock] playing ${packets.length} packets at x${speed}`);
-      await playRecording(packets, (b) => engine.ingest(b), speed);
+      // --from 초: 그 시점까지는 바로 넣고 거기서부터 재생 (특정 장면 확인용)
+      const fromMs = num('from', 0) * 1000;
+      const head = packets.filter((p) => p.elapsedMs < fromMs);
+      for (const p of head) engine.ingest(p.data);
+      const rest = packets.filter((p) => p.elapsedMs >= fromMs).map((p) => ({ ...p, elapsedMs: p.elapsedMs - fromMs }));
+      console.log(`[mock] playing ${rest.length} packets at x${speed}${fromMs ? ` from ${fromMs / 1000}s` : ''}`);
+      await playRecording(rest, (b) => engine.ingest(b), speed);
       console.log('[mock] finished (서버는 계속 떠 있음, Ctrl+C로 종료)');
       break;
     }

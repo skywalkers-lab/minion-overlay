@@ -188,6 +188,7 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
       tyre: !isOut && (mode === 'interval' || mode === 'leader' || mode === 'qualifying') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
       highlighted: controls.highlightCarIndex === car.index,
       eliminated: cutoff !== null && i + 1 > cutoff,
+      penalty: !isOut && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0),
       inPit: car.lap.pitStatus !== PitStatus.None,
       out: isOut,
       outLabel: isOut ? outLabel(car.lap.resultStatus) : null,
@@ -207,6 +208,7 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
     rows,
     clock: timed && state.session ? clockOf(state.session.sessionType, state.session.sessionTimeLeft) : null,
     eliminationFrom: cutoff !== null && rows.length > cutoff ? cutoff + 1 : null,
+    battle: null,
   };
 }
 

@@ -50,6 +50,8 @@ export interface TowerRowVM {
   /** 간격 모드(interval/leader)에서 값 옆에 붙는 현재 타이어 글자. 그 외 모드, OUT, 미수신이면 null */
   tyre: { letter: TyreLetter; estimated: boolean } | null;
   highlighted: boolean;
+  /** 받은 페널티가 있음 (LapData penalties·미이행 드라이브 스루/스톱 앤 고) → 빨간 '!' */
+  penalty: boolean;
   /** 퀄리 탈락 구역 안 */
   eliminated: boolean;
   inPit: boolean;
@@ -69,6 +71,18 @@ export interface TowerVM {
   clock: { label: string; text: string } | null;
   /** 이 순위부터 탈락 구역 (퀄리 Q1·Q2). 없으면 null */
   eliminationFrom: number | null;
+  /** 선두 배틀 모드: 맨 위 count대를 풀네임 바로, 그 사이에 큰 간격 칸 */
+  battle: TowerBattleVM | null;
+}
+
+export interface TowerBattleVM {
+  title: string;
+  /** 배틀에 든 차 수 (2 또는 3) */
+  count: number;
+  /** 앞차와의 간격 (count-1개) '+0.436' */
+  gaps: string[];
+  /** 간격 칸 하프톤 색 (뒤차 팀 색) */
+  colors: string[];
 }
 
 /** 섹터 색: overall = 세션 최고(보라), pb = 개인 최고(초록), slower = 기록 미달(노랑) */
@@ -177,6 +191,38 @@ export interface HaloVM {
   gauge: CarGaugeVM;
 }
 
+/** 상단 중앙 배너: 새 선두, FIA 페널티 */
+export type TopBannerVM =
+  | {
+      kind: 'leader';
+      id: string;
+      name: string;
+      teamColor: string;
+      raceNumber: number;
+    }
+  | {
+      kind: 'penalty';
+      id: string;
+      /** '10 SECOND TIME PENALTY' */
+      penalty: string;
+      firstName: string;
+      lastName: string;
+      teamKey: string;
+      teamColor: string;
+      /** 6초 뒤 두 줄 확장: 'FIA STEWARDS: 10 SECOND TIME PENALTY' / 'HAMILTON – LEAVING THE TRACK...' */
+      expanded: boolean;
+      line1: string;
+      line2: string;
+    };
+
+/** 'N LAPS TO GO' / 'FINAL LAP' 빨간 태그 */
+export interface LapsToGoVM {
+  id: string;
+  text: string;
+  /** 숫자 부분 (FINAL LAP이면 null) */
+  laps: number | null;
+}
+
 export interface OverlayVM {
   sessionTime: number;
   tower: TowerVM;
@@ -185,4 +231,6 @@ export interface OverlayVM {
   resultCard: ResultCardVM | null;
   liveSpeed: LiveSpeedVM | null;
   halo: HaloVM | null;
+  topBanner: TopBannerVM | null;
+  lapsToGo: LapsToGoVM | null;
 }
