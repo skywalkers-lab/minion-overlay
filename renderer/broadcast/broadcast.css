@@ -11,7 +11,7 @@
 
 :root {
   --panel: rgba(21, 21, 31, 0.88);
-  --panel-head: rgba(30, 30, 42, 0.92);
+  --panel-head: rgba(46, 46, 60, 0.92); /* 중계 영상 헤더 실측 톤 */
   --line: rgba(255, 255, 255, 0.06);
   --text: #ffffff;
   --muted: rgba(255, 255, 255, 0.42);
@@ -36,7 +36,7 @@ body.preview { background: #3a3d44 linear-gradient(135deg, #2a2d33, #4a4f58); }
 /* 헤더: 로컬 로고가 있으면 이미지, 없으면 자체 워드마크 */
 .brand {
   position: relative; overflow: hidden;
-  height: 84px; background: var(--panel-head); display: grid; place-items: center;
+  height: 92px; background: var(--panel-head); display: grid; place-items: center;
 }
 .brand > :not(.brand-bg) { position: relative; z-index: 1; }
 /* 바: 약 60° 사선, 왼쪽으로 약 20px/s 이동, 페이드 인/아웃. transform·opacity만 써서 60fps 합성 */
@@ -54,8 +54,12 @@ body.preview { background: #3a3d44 linear-gradient(135deg, #2a2d33, #4a4f58); }
   70%  { opacity: 1; }
   100% { transform: translate3d(-110px, 0, 0) skewX(-30deg); opacity: 0; }
 }
-.brand-logo { display: none; width: 132px; filter: brightness(0) invert(1); } /* 방송처럼 흰색 로고 */
-body.has-brand-logo .brand-logo { display: block; }
+.brand-lockup { display: none; flex-direction: column; align-items: center; gap: 4px; }
+body.has-brand-logo .brand-lockup { display: flex; }
+.brand-logo { width: 150px; filter: brightness(0) invert(1); } /* 방송처럼 흰색 로고 */
+.brand-fia { display: none; align-items: center; gap: 5px; margin-left: -8px; font-size: 10.5px; line-height: 1.05; font-weight: 400; }
+body.has-fia-logo .brand-fia { display: flex; }
+.brand-fia img { height: 24px; } /* 흰 로고로 바꾸는 처리는 broadcast.js */
 body.has-brand-logo .brand-fallback { display: none; }
 .brand-fallback { text-align: center; }
 .brand-mark { font-weight: 900; font-size: 36px; letter-spacing: .06em; font-style: italic; line-height: 1; }

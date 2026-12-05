@@ -16,6 +16,25 @@ addEventListener('resize', fit); fit();
 const brandImg = $('brandLogo');
 brandImg.onload = () => document.body.classList.add('has-brand-logo');
 brandImg.src = '/assets/brand/logo.png';
+// FIA 로고 png는 흰 배경에 남색 로고(불투명)라서, 밝기를 알파로 바꿔 흰 로고만 남긴다
+const fiaSrc = new Image();
+fiaSrc.onload = () => {
+  const c = document.createElement('canvas');
+  c.width = fiaSrc.naturalWidth; c.height = fiaSrc.naturalHeight;
+  const g = c.getContext('2d');
+  g.drawImage(fiaSrc, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height);
+  const d = px.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    d[i + 3] = Math.round((255 - lum) * (d[i + 3] / 255));
+    d[i] = d[i + 1] = d[i + 2] = 255;
+  }
+  g.putImageData(px, 0, 0);
+  $('fiaLogo').src = c.toDataURL();
+  document.body.classList.add('has-fia-logo');
+};
+fiaSrc.src = '/assets/brand/fia.png';
 const teamLogoOk = new Map(); // teamKey → true/false (한 번만 확인)
 function probeTeamLogo(key) {
   if (teamLogoOk.has(key)) return;
