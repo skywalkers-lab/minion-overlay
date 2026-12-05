@@ -144,10 +144,45 @@ export interface ResultCardVM {
   tyre: { letter: TyreLetter; label: string } | null;
 }
 
+/** 기준 차량(강조 → 관전 → 플레이어)의 실시간 계기 값 */
+export interface CarGaugeVM {
+  carIndex: number;
+  name: string;
+  teamColor: string;
+  speedKmh: number;
+  speedMph: number;
+  /** 0..1 */
+  throttle: number;
+  brake: number;
+  gear: number;
+  /** ERS 저장량 0..1 (estimated: 최대 4MJ로 나눈 계산 값). 모르면 null */
+  ers: number | null;
+  /** 2026 액티브 에어로: straight(직선 모드) / corner. 2026 규정 차가 아니면 null */
+  aero: 'straight' | 'corner' | null;
+  /** 오버테이크 모드: active / available / none. 2026 규정 차가 아니면 null */
+  overtake: 'active' | 'available' | 'none' | null;
+}
+
+/** 라이브 스피드 박스 (오른쪽 아래): 긴 직선에서 자동으로 뜬다 */
+export interface LiveSpeedVM {
+  id: string;
+  gauge: CarGaugeVM;
+  /** 처음엔 'LIVE SPEED', 2.5초 뒤 드라이버 이름 */
+  header: 'live' | 'name';
+}
+
+/** 헤일로 HUD: 운영자가 온보드라고 켰을 때 */
+export interface HaloVM {
+  id: string;
+  gauge: CarGaugeVM;
+}
+
 export interface OverlayVM {
   sessionTime: number;
   tower: TowerVM;
   lapTimers: LapTimersVM;
   sectorFlag: SectorFlagVM | null;
   resultCard: ResultCardVM | null;
+  liveSpeed: LiveSpeedVM | null;
+  halo: HaloVM | null;
 }

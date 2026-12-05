@@ -37,6 +37,7 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'setTowerMode' && typeof m.mode === 'string' && MODES.has(m.mode)) {
     return { type: 'setTowerMode', mode: m.mode as TowerModeSetting };
   }
+  if (m.type === 'onboard' && typeof m.on === 'boolean') return { type: 'onboard', on: m.on };
   if (m.type === 'highlight' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
     return { type: 'highlight', carIndex: m.carIndex as number | null };
   }

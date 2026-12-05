@@ -1,6 +1,9 @@
 # CHANGELOG
 
 ## 0.1.0 — 2026-12-05
+- Car Telemetry(6)·Car Telemetry 2(16, 2026 액티브 에어로·오버테이크) 파서, Car Status ERS 저장량.
+- 라이브 스피드 박스(오른쪽 아래): 기준 차가 풀 스로틀 280km/h 이상 1초면 등장, 2.5초 뒤 이름 헤더, 브레이크에서 퇴장.
+- 헤일로 HUD: 디버그 화면의 '온보드' 스위치로 켬. 속도·BOOST·OVERTAKE·mph·배터리, RECHARGE/BRAKE, DEPLOY/THROTTLE, ACTIVE AERO, 부팅 애니메이션. 위치는 `/broadcast/?halo=x,y,배율`.
 - 퀄리 타워: LAP 대신 세션 시계(Q1 14:19), 1위 최고 랩·1위 대비 간격(0.001초)·Out Lap, Q1·Q2 탈락 구역(ELIMINATION ZONE 라벨, 순위 칸 짙은 빨강).
 - 최고 섹터 플래그(타워 오른쪽 위): 세션 최고 섹터가 나오면 SECTOR N → 2초 뒤 기록·이름·차량 번호로 펼침, 6초 유지.
 - 랩 결과 카드(하단): 1위·탈락 경계 근처·강조 차의 개인 최고 랩 뒤에 순위·이름·간격(GAP TO 16TH · 이름)·타이어·TAG Heuer 탭, 6초. 카드가 뜬 동안 랩 타이머 숨김.

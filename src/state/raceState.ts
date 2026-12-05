@@ -1,6 +1,8 @@
 import { MAX_CARS, ResultStatus, SafetyCarEventType, SafetyCarStatus } from '../parser/constants.ts';
 import type {
   CarStatusData,
+  CarTelemetryData,
+  CarTelemetry2Data,
   EventDetails,
   LapData,
   ParsedPacket,
@@ -28,6 +30,10 @@ export interface CarState {
   retirementReason: number | null;
   /** 랩·섹터 타이밍 (하단 랩 타이머) */
   timing: CarTiming;
+  /** 차량 텔레메트리 (속도·페달). 라이브 스피드·헤일로 HUD */
+  telemetry: CarTelemetryData | null;
+  /** 2026 액티브 에어로·오버테이크 */
+  telemetry2: CarTelemetry2Data | null;
 }
 
 /**
@@ -60,12 +66,14 @@ export interface RaceState {
   redFlag: RedFlagState;
   /** 최근 이벤트 (최대 EVENT_LOG_LIMIT개). 2단계 이벤트 그래픽에서 사용 */
   events: LoggedEvent[];
+  /** 헤더의 플레이어 차량 인덱스 (255 = 관전 등) */
+  playerCarIndex: number;
 }
 
 const EVENT_LOG_LIMIT = 100;
 
 function emptyCar(index: number): CarState {
-  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming() };
+  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null };
 }
 
 export function createRaceState(): RaceState {
@@ -78,6 +86,7 @@ export function createRaceState(): RaceState {
     safetyCarPhase: null,
     redFlag: { active: false, clearedBy: null },
     events: [],
+    playerCarIndex: 255,
   };
 }
 
@@ -98,6 +107,7 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
     state.sessionUID = header.sessionUID;
   }
   state.sessionTime = header.sessionTime;
+  state.playerCarIndex = header.playerCarIndex;
 
   switch (parsed.kind) {
     case 'session': {
@@ -119,6 +129,20 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
       parsed.packet.participants.forEach((p, i) => {
         const car = state.cars[i];
         if (car) car.participant = p;
+      });
+      break;
+    }
+    case 'carTelemetry': {
+      parsed.packet.carTelemetryData.forEach((d, i) => {
+        const car = state.cars[i];
+        if (car) car.telemetry = d;
+      });
+      break;
+    }
+    case 'carTelemetry2': {
+      parsed.packet.carTelemetry2Data.forEach((d, i) => {
+        const car = state.cars[i];
+        if (car) car.telemetry2 = d;
       });
       break;
     }

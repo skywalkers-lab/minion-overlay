@@ -4,11 +4,13 @@ import { applyPacket, createRaceState, type RaceState } from './state/raceState.
 import { buildTower, defaultTowerControls, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
+import { OnboardDirector } from './logic/onboard.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
 export type ControlMessage =
   | { type: 'setTowerMode'; mode: TowerModeSetting }
-  | { type: 'highlight'; carIndex: number | null };
+  | { type: 'highlight'; carIndex: number | null }
+  | { type: 'onboard'; on: boolean };
 
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
@@ -19,6 +21,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   controls: TowerControls = { ...defaultTowerControls };
   private readonly lapTimers = new LapTimerDirector();
   private readonly quali = new QualiGraphicsDirector();
+  private readonly onboard = new OnboardDirector();
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
   parseErrors = 0;
@@ -53,6 +56,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   control(msg: ControlMessage): void {
     if (msg.type === 'setTowerMode') this.controls.mode = msg.mode;
     if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
+    if (msg.type === 'onboard') this.controls.onboard = msg.on;
     this.dirty = true;
   }
 
@@ -63,6 +67,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       tower: buildTower(this.state, this.controls),
       lapTimers: this.lapTimers.build(this.state, hl),
       ...this.quali.build(this.state, hl),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false),
     };
   }
 

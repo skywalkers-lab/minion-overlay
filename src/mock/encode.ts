@@ -146,6 +146,45 @@ export interface CarStatusInput {
   visualTyreCompound: number;
   actualTyreCompound?: number;
   tyresAgeLaps?: number;
+  ersStoreEnergy?: number;
+}
+
+export interface CarTelemetryInput {
+  speed: number;
+  throttle: number;
+  brake: number;
+  gear: number;
+  engineRPM?: number;
+  drs?: number;
+}
+
+export interface CarTelemetry2Input {
+  activeAeroMode: number;
+  overtakeAvailable: number;
+  overtakeActive: number;
+}
+
+export function encodeCarTelemetry2(list: CarTelemetry2Input[], h: HeaderInput = {}): Buffer {
+  const w = new BinaryWriter(size(PacketId.CarTelemetry2));
+  writeHeader(w, PacketId.CarTelemetry2, h);
+  for (let i = 0; i < MAX_CARS; i++) {
+    const c = list[i];
+    w.u8(c?.activeAeroMode ?? 0).u8(1).u16(0).u8(c?.overtakeAvailable ?? 0).u8(c?.overtakeActive ?? 0).u16(0).u8(c ? 1 : 0).u8(0);
+  }
+  return w.buf;
+}
+
+export function encodeCarTelemetry(list: CarTelemetryInput[], h: HeaderInput = {}): Buffer {
+  const w = new BinaryWriter(size(PacketId.CarTelemetry));
+  writeHeader(w, PacketId.CarTelemetry, h);
+  for (let i = 0; i < MAX_CARS; i++) {
+    const c = list[i];
+    w.u16(Math.round(c?.speed ?? 0)).f32(c?.throttle ?? 0).f32(0).f32(c?.brake ?? 0).u8(0).i8(c?.gear ?? 0);
+    w.u16(c?.engineRPM ?? 0).u8(c?.drs ?? 0).u8(0).u16(0);
+    w.skip(8).skip(8).u8(0).skip(16).skip(4);
+  }
+  w.u8(255).u8(255).i8(0);
+  return w.buf;
 }
 
 export function encodeCarStatus(list: CarStatusInput[], h: HeaderInput = {}): Buffer {
@@ -155,7 +194,7 @@ export function encodeCarStatus(list: CarStatusInput[], h: HeaderInput = {}): Bu
     const c = list[i];
     w.skip(5).skip(12).skip(4).u8(8).u8(0).u16(0);
     w.u8(c?.actualTyreCompound ?? 0).u8(c?.visualTyreCompound ?? 0).u8(c?.tyresAgeLaps ?? 0).i8(0);
-    w.skip(12).u8(0).skip(16).u8(0);
+    w.skip(8).f32(c?.ersStoreEnergy ?? 0).u8(0).skip(16).u8(0);
   }
   return w.buf;
 }

@@ -31,6 +31,8 @@ export const PacketSize: Partial<Record<PacketIdValue, number>> = {
   [PacketId.LapData]: 1399,
   [PacketId.Event]: 45,
   [PacketId.Participants]: 1470,
+  [PacketId.CarTelemetry]: 1448,
+  [PacketId.CarTelemetry2]: 269,
   [PacketId.CarStatus]: 1445,
   [PacketId.SessionHistory]: 1460,
 };

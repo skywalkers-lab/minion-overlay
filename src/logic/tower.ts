@@ -11,9 +11,11 @@ export interface TowerControls {
   mode: TowerModeSetting;
   /** 강조할 차량 인덱스 (운영자가 선택) */
   highlightCarIndex: number | null;
+  /** 온보드 화면이라고 운영자가 켠 상태 → 헤일로 HUD */
+  onboard?: boolean;
 }
 
-export const defaultTowerControls: TowerControls = { mode: 'auto', highlightCarIndex: null };
+export const defaultTowerControls: TowerControls = { mode: 'auto', highlightCarIndex: null, onboard: false };
 
 const MODE_TITLES: Record<TowerMode, string | null> = {
   interval: null,

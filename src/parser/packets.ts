@@ -2,6 +2,10 @@ import { BinaryReader } from './reader.ts';
 import { HEADER_SIZE, MAX_CARS, PACKET_FORMAT, PacketId, PacketSize } from './constants.ts';
 import type {
   CarStatusData,
+  CarTelemetryData,
+  CarTelemetry2Data,
+  CarTelemetry2Packet,
+  CarTelemetryPacket,
   CarStatusPacket,
   EventDetails,
   EventPacket,
@@ -211,11 +215,56 @@ function parseCarStatusEntry(r: BinaryReader): CarStatusData {
   const visualTyreCompound = r.u8();
   const tyresAgeLaps = r.u8();
   const vehicleFiaFlags = r.i8();
-  r.skip(4 * 3); // engine power ICE, MGU-K, ERS store
+  r.skip(4 * 2); // engine power ICE, MGU-K
+  const ersStoreEnergy = r.f32();
   r.u8(); // m_ersDeployMode
   r.skip(4 * 4); // ERS harvested MGU-K/MGU-H, limit, deployed
   r.u8(); // m_networkPaused
-  return { pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
+  return { ersStoreEnergy, pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
+}
+
+function parseCarTelemetryEntry(r: BinaryReader): CarTelemetryData {
+  const speed = r.u16();
+  const throttle = r.f32();
+  const steer = r.f32();
+  const brake = r.f32();
+  r.u8(); // m_clutch
+  const gear = r.i8();
+  const engineRPM = r.u16();
+  const drs = r.u8();
+  const revLightsPercent = r.u8();
+  r.u16(); // m_revLightsBitValue
+  r.skip(2 * 4); // brakes temperature
+  r.skip(4 + 4); // tyre surface / inner temperature
+  r.u8(); // engine temperature
+  r.skip(4 * 4); // tyre pressure
+  r.skip(4); // surface type
+  return { speed, throttle, steer, brake, gear, engineRPM, drs, revLightsPercent };
+}
+
+function parseCarTelemetry(r: BinaryReader, header: PacketHeader): CarTelemetryPacket {
+  const carTelemetryData: CarTelemetryData[] = [];
+  for (let i = 0; i < MAX_CARS; i++) carTelemetryData.push(parseCarTelemetryEntry(r));
+  r.u8(); // m_mfdPanelIndex
+  r.u8(); // m_mfdPanelIndexSecondaryPlayer
+  r.i8(); // m_suggestedGear
+  return { header, carTelemetryData };
+}
+
+function parseCarTelemetry2(r: BinaryReader, header: PacketHeader): CarTelemetry2Packet {
+  const carTelemetry2Data: CarTelemetry2Data[] = [];
+  for (let i = 0; i < MAX_CARS; i++) {
+    const activeAeroMode = r.u8();
+    const activeAeroAvailable = r.u8();
+    r.u16(); // m_activeAeroActivationDistance
+    const overtakeAvailable = r.u8();
+    const overtakeActive = r.u8();
+    r.u16(); // m_overtakeActivationDistance
+    const regulations2026 = r.u8();
+    r.u8(); // m_drivingWrongWay
+    carTelemetry2Data.push({ activeAeroMode, activeAeroAvailable, overtakeAvailable, overtakeActive, regulations2026 });
+  }
+  return { header, carTelemetry2Data };
 }
 
 function parseCarStatus(r: BinaryReader, header: PacketHeader): CarStatusPacket {
@@ -365,6 +414,12 @@ export function parsePacket(buf: Buffer): ParsedPacket | null {
       break;
     case PacketId.Participants:
       parsed = { kind: 'participants', packet: parseParticipants(r, header) };
+      break;
+    case PacketId.CarTelemetry:
+      parsed = { kind: 'carTelemetry', packet: parseCarTelemetry(r, header) };
+      break;
+    case PacketId.CarTelemetry2:
+      parsed = { kind: 'carTelemetry2', packet: parseCarTelemetry2(r, header) };
       break;
     case PacketId.CarStatus:
       parsed = { kind: 'carStatus', packet: parseCarStatus(r, header) };

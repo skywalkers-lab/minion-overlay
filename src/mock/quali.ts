@@ -13,6 +13,9 @@ import type { LapData } from '../parser/types.ts';
 import { DriverStatus } from '../state/lapTiming.ts';
 import {
   encodeCarStatus,
+  encodeCarTelemetry,
+  encodeCarTelemetry2,
+  type CarTelemetryInput,
   encodeLapData,
   encodeParticipants,
   encodeSession,
@@ -51,6 +54,34 @@ interface QCar {
   bestMs: number;
   /** 이번 랩 섹터별 속도 배율 */
   sectorPace: [number, number, number];
+}
+
+/**
+ * 가짜 트랙 속도 프로필 (랩 비율 x → km/h). 직선 3개(최고 ~322km/h)와 코너들.
+ * 실제 차량 진행 속도와는 따로 노는 표시용 값이다.
+ */
+function speedProfile(x: number): number {
+  const straights = [[0.02, 0.2], [0.38, 0.55], [0.74, 0.92]] as const;
+  let v = 95;
+  for (const [a, b] of straights) {
+    if (x >= a && x <= b) {
+      const p = (x - a) / (b - a);
+      // 가속은 길게, 감속(브레이킹)은 짧게
+      const up = Math.min(1, p / 0.8);
+      const down = p > 0.88 ? (1 - p) / 0.12 : 1;
+      v = Math.max(v, 95 + 227 * Math.sqrt(up) * down);
+    }
+  }
+  return v;
+}
+
+export function mockTelemetry(x: number, phaseFactor: number): CarTelemetryInput {
+  const v = speedProfile(x) * phaseFactor;
+  const dv = speedProfile((x + 0.004) % 1) - speedProfile(x);
+  const brake = dv < -6 ? Math.min(1, -dv / 40) : 0;
+  const throttle = brake > 0 ? 0 : dv > 0.5 ? 1 : 0.55;
+  const gear = Math.max(1, Math.min(8, Math.ceil(v / 42)));
+  return { speed: v, throttle, brake, gear, engineRPM: 9000 + (v % 42) * 60 };
 }
 
 export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<MockPacket> {
@@ -156,7 +187,7 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
     }
     if (t - lastStatus >= 500) {
       lastStatus = t;
-      yield { t, data: encodeCarStatus(cars.map(() => ({ visualTyreCompound: 16, actualTyreCompound: 16 })), header(t)) };
+      yield { t, data: encodeCarStatus(cars.map((c) => ({ visualTyreCompound: 16, actualTyreCompound: 16, ersStoreEnergy: 4e6 * (0.35 + 0.3 * Math.sin(ts / 9 + c.idx)) })), header(t)) };
     }
 
     const lap: Partial<LapData>[] = cars.map((c) => {
@@ -183,6 +214,26 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
       };
     });
     yield { t, data: encodeLapData(lap, header(t)) };
+    yield {
+      t,
+      data: encodeCarTelemetry(
+        cars.map((c) => (c.phase === 'garage' || c.phase === 'done' ? { speed: 0, throttle: 0, brake: 0, gear: 0 } : mockTelemetry((c.lapDist / L) % 1, c.phase === 'flying' ? 1 : 0.8))),
+        header(t),
+      ),
+    };
+    // 2026: 직선에서는 액티브 에어로 직선 모드, 플라잉 랩 첫 직선에서 오버테이크 사용
+    yield {
+      t,
+      data: encodeCarTelemetry2(
+        cars.map((c) => {
+          const x = (c.lapDist / L) % 1;
+          const tel = mockTelemetry(x, 1);
+          const straight = tel.throttle === 1 && tel.speed > 200;
+          return { activeAeroMode: straight ? 1 : 0, overtakeAvailable: c.phase === 'flying' ? 1 : 0, overtakeActive: c.phase === 'flying' && x > 0.4 && x < 0.55 ? 1 : 0 };
+        }),
+        header(t),
+      ),
+    };
 
     const historyFor = (c: QCar) => {
       const bestBy = (key: 'lapMs' | 's1' | 's2' | 's3') => {

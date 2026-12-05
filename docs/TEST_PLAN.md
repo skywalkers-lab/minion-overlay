@@ -9,6 +9,7 @@
 | `test/server.test.ts` | 제어 메시지 검증, WebSocket으로 VM 수신 |
 
 ## 수동
+- 디버그 화면에서 강조 드라이버 선택 → 방송 화면 오른쪽 아래 LIVE SPEED가 직선에서 뜨고 이름으로 바뀜. '온보드' 체크 → 헤일로 HUD 부팅(링 깜빡임→원판→숫자→양옆 패널).
 - 같은 mock에서: 타워 Q1 시계·Out Lap·탈락 구역 라벨, 상단 SECTOR 플래그 펼침, 하단 결과 카드(TAG Heuer 탭 0.85초 뒤) 동안 랩 타이머 숨김.
 - `npm run mock -- --quali --speed 2` → `/broadcast/`: 하단 랩 타이머 등장(플립인·하프톤), 3칸 이동, 섹터 색·차이·기준 랩, 랩 완료 배지·TAG Heuer 탭(로컬 에셋), 4초 뒤 퇴장, COLAPINTO 무효 랩 흐림.
 1. `npm start` 실행 후 다른 터미널에서 `npm run mock -- --udp --speed 20`.

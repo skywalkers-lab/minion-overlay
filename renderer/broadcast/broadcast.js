@@ -202,6 +202,8 @@ function render(vm) {
   if (vm.lapTimers) renderLapTimers(vm.lapTimers);
   renderSectorFlag(vm.sectorFlag ?? null);
   renderResultCard(vm.resultCard ?? null);
+  renderLiveSpeed(vm.liveSpeed ?? null);
+  renderHalo(vm.halo ?? null);
 }
 
 
@@ -389,6 +391,98 @@ function renderResultCard(c) {
     p.tyre.textContent = '';
     if (c.tyre) p.tyre.append(el('span', `c t-${c.tyre.letter}`, c.tyre.label), el('span', 'w', 'TYRE'));
   }
+}
+
+
+// ───────── 라이브 스피드 (중계 1-6) ─────────
+// 깊은 각도 플립인(거의 선 하나에서 시작) + 빨간 하프톤 → 차콜. 숫자는 LED 점 무늬로 가린다.
+let lsCur = null;
+const speedSponsor = new Image();
+speedSponsor.onload = () => document.body.classList.add('has-speed-sponsor');
+speedSponsor.src = '/assets/brand/speed-sponsor.png';
+function renderLiveSpeed(v) {
+  const layer = $('liveSpeed');
+  if (lsCur && (!v || v.id !== lsCur.id)) {
+    const old = lsCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); lsCur = null;
+  }
+  if (!v) return;
+  if (!lsCur) {
+    const root = el('div', 'ls');
+    const tag = el('div', 'ls-tag'); const ti = el('img'); ti.src = speedSponsor.src; tag.append(ti);
+    const body = el('div', 'ls-body');
+    const head = el('div', 'ls-head');
+    const hl = el('span', 'live', 'LIVE SPEED'); const hn = el('span', 'name');
+    head.append(hl, hn);
+    const kmh = el('div', 'ls-row big'); const kv = el('span', 'led'); kmh.append(kv, el('span', 'u', 'KM/H'));
+    const mph = el('div', 'ls-row small'); const mv = el('span', 'led'); mph.append(mv, el('span', 'u', 'MPH'));
+    body.append(head, kmh, mph, el('div', 'ls-led'));
+    root.append(tag, body);
+    layer.append(root);
+    lsCur = { id: v.id, el: root, hn, kv, mv };
+  }
+  lsCur.el.classList.toggle('named', v.header === 'name');
+  setText(lsCur.hn, v.gauge.name);
+  lsCur.hn.style.color = v.gauge.teamColor;
+  setText(lsCur.kv, String(v.gauge.speedKmh));
+  setText(lsCur.mv, String(v.gauge.speedMph));
+}
+
+// ───────── 헤일로 HUD (중계 2장, 2026 온보드) ─────────
+// 가운데 원(속도·BOOST·OVERTAKE·mph·배터리), 왼쪽 RECHARGE·BRAKE, 오른쪽 DEPLOY·THROTTLE·ACTIVE AERO, 위로 헤일로 가이드 선.
+// 부팅: 팀 색 링 깜빡임 → 원판 확장 → 흰 링 → 숫자 → 양옆 패널·가이드 선 (약 1초). 퇴장은 컷.
+const haloPos = (params.get('halo') ?? '960,560,1').split(',').map(Number);
+$('halo').style.transform = `translate(${haloPos[0] || 960}px, ${haloPos[1] || 560}px) scale(${haloPos[2] || 1})`;
+let haloCur = null;
+function slats(cls) {
+  const box = el('div', `h-slats ${cls}`);
+  const list = [];
+  for (let i = 0; i < 10; i++) { const s = el('i'); box.append(s); list.push(s); }
+  return { box, list };
+}
+function renderHalo(h) {
+  const layer = $('halo');
+  if (haloCur && (!h || h.id !== haloCur.id)) { haloCur.el.remove(); haloCur = null; }
+  if (!h) return;
+  if (!haloCur) {
+    const root = el('div', 'halo');
+    root.style.setProperty('--accent', h.gauge.teamColor);
+    root.innerHTML = '<svg class="h-guide" viewBox="0 0 900 120" preserveAspectRatio="none"><path pathLength="1" d="M0 118 C 250 10, 650 10, 900 118"/></svg>';
+    const boot = el('div', 'h-boot');
+    const disc = el('div', 'h-disc'); disc.append(el('i'), el('i'));
+    const core = el('div', 'h-core');
+    const spd = el('div', 'spd'); const mph = el('div', 'mph');
+    const boost = el('div', 'pill boost', 'BOOST'); const ot = el('div', 'pill ot', 'OVERTAKE');
+    const bat = el('div', 'bat'); const batFill = el('i'); bat.append(batFill, el('b', null, '⚡'));
+    core.append(el('div', 'u', 'KM/H'), spd, boost, ot, mph, el('div', 'u2', 'MPH'), bat);
+    const left = el('div', 'h-side left');
+    const rec = el('div', 'cap rec', 'RECHARGE');
+    const br = slats('brake');
+    left.append(el('div', 'lbl', 'BRAKE'), br.box, rec);
+    const right = el('div', 'h-side right');
+    const dep = el('div', 'cap dep', 'DEPLOY');
+    const th = slats('throttle');
+    right.append(dep, th.box, el('div', 'lbl', 'THROTTLE'));
+    const aero = el('div', 'h-aero'); aero.append(el('span', 'ic'), el('span', null, 'ACTIVE'), el('br'), el('span', null, 'AERO'));
+    root.append(boot, disc, left, right, aero, core);
+    layer.append(root);
+    haloCur = { id: h.id, el: root, spd, mph, boost, ot, batFill, rec, dep, br: br.list, th: th.list, aero, lit: { br: -1, th: -1 } };
+  }
+  const g = h.gauge; const c = haloCur;
+  setText(c.spd, String(g.speedKmh));
+  setText(c.mph, String(g.speedMph));
+  const fill = (list, v, key) => {
+    const n = Math.round(v * list.length);
+    if (c.lit[key] === n) return; c.lit[key] = n;
+    list.forEach((s, i) => s.classList.toggle('on', i < n));
+  };
+  fill(c.br, g.brake, 'br');
+  fill(c.th, g.throttle, 'th');
+  c.batFill.style.transform = `scaleX(${g.ers ?? 0})`;
+  c.rec.classList.toggle('on', g.brake > 0.05);
+  c.dep.classList.toggle('on', g.throttle > 0.9 && (g.ers ?? 0) > 0.05);
+  c.boost.classList.toggle('on', g.throttle > 0.9 && g.overtake !== 'active' && (g.ers ?? 0) > 0.05);
+  setClass(c.ot, `pill ot ${g.overtake ?? 'none'}`);
+  setClass(c.aero, `h-aero ${g.aero ?? 'none'}`);
 }
 
 connect();

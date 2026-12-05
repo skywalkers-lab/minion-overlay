@@ -122,7 +122,44 @@ export interface ParticipantsPacket {
 }
 
 /** Car Status 중 오버레이에 쓰는 필드 */
+export interface CarTelemetryData {
+  /** km/h */
+  speed: number;
+  /** 0..1 */
+  throttle: number;
+  steer: number;
+  /** 0..1 */
+  brake: number;
+  /** 1-8, N=0, R=-1 */
+  gear: number;
+  engineRPM: number;
+  drs: number;
+  revLightsPercent: number;
+}
+
+export interface CarTelemetryPacket {
+  header: PacketHeader;
+  carTelemetryData: CarTelemetryData[];
+}
+
+/** 2026 규정용 추가 텔레메트리 (Car Telemetry 2) */
+export interface CarTelemetry2Data {
+  /** 0 = 코너 모드, 1 = 직선 모드 */
+  activeAeroMode: number;
+  activeAeroAvailable: number;
+  overtakeAvailable: number;
+  overtakeActive: number;
+  regulations2026: number;
+}
+
+export interface CarTelemetry2Packet {
+  header: PacketHeader;
+  carTelemetry2Data: CarTelemetry2Data[];
+}
+
 export interface CarStatusData {
+  /** ERS 저장 에너지 (J). 멀티플레이에서 상대가 Restricted면 0 */
+  ersStoreEnergy: number;
   pitLimiterStatus: number;
   drsAllowed: number;
   actualTyreCompound: number;
@@ -219,4 +256,6 @@ export type ParsedPacket =
   | { kind: 'event'; packet: EventPacket }
   | { kind: 'participants'; packet: ParticipantsPacket }
   | { kind: 'carStatus'; packet: CarStatusPacket }
+  | { kind: 'carTelemetry'; packet: CarTelemetryPacket }
+  | { kind: 'carTelemetry2'; packet: CarTelemetry2Packet }
   | { kind: 'sessionHistory'; packet: SessionHistoryPacket };

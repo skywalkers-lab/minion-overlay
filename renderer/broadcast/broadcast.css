@@ -319,3 +319,89 @@ body.has-timing-sponsor .rc-tag { display: block; animation: lt-fade 250ms both;
 /* 카드가 떠 있는 동안 하단 랩 타이머는 숨긴다 (같은 자리) */
 .lap-timers { transition: opacity 170ms; }
 body.result-card-on .lap-timers { opacity: 0; }
+
+/* ───────── 라이브 스피드 (중계 1-6) ───────── */
+.live-speed-layer { position: absolute; left: 1598px; top: 838px; }
+.ls { position: absolute; left: 0; top: 0; width: 244px; }
+.ls-body {
+  position: relative; height: 124px; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 92%, 96% 100%, 0 100%);
+  background: linear-gradient(160deg, rgba(58, 18, 30, .94), rgba(26, 24, 34, .94) 70%);
+  transform-origin: 0 100%;
+  animation: ls-flip 220ms cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes ls-flip {
+  0%   { transform: perspective(500px) rotateX(84deg) scale(.15, .3) skewX(-48deg); opacity: 0; }
+  6%   { opacity: .6; }
+  100% { transform: none; opacity: 1; }
+}
+.ls-led { position: absolute; inset: 0; pointer-events: none; background-color: #c4122b; background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%); background-size: 5px 5px; animation: ls-cool 450ms linear both; }
+@keyframes ls-cool { 0%, 45% { opacity: .85; } 100% { opacity: 0; } }
+.ls-head { position: relative; height: 38px; line-height: 40px; padding-left: 16px; border-bottom: 1px solid rgba(255,255,255,.14); font-weight: 700; font-size: 21px; overflow: hidden; }
+.ls-head span { position: absolute; left: 16px; top: 0; transition: transform 220ms cubic-bezier(.2,.8,.2,1), opacity 180ms; }
+.ls-head .name { transform: translateY(100%); opacity: 0; letter-spacing: .02em; }
+.ls.named .ls-head .live { transform: translateY(-100%); opacity: 0; }
+.ls.named .ls-head .name { transform: none; opacity: 1; }
+.ls-row { display: flex; align-items: baseline; gap: 10px; padding-left: 16px; }
+.ls-row .led {
+  color: #ff2338; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.1em;
+  -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 70%); -webkit-mask-size: 3px 3px;
+  mask-image: radial-gradient(circle, #000 62%, transparent 70%); mask-size: 3px 3px;
+}
+.ls-row.big { height: 46px; } .ls-row.big .led { font-size: 44px; line-height: 50px; }
+.ls-row.small .led { font-size: 32px; color: #c51d2e; line-height: 34px; }
+.ls-row .u { font-weight: 700; font-size: 17px; }
+.ls-row.small .u { font-weight: 400; color: rgba(255,255,255,.85); }
+.ls-tag { position: absolute; left: 40px; bottom: 100%; margin-bottom: 3px; height: 26px; padding: 3px 12px; background: #0d5fb0; display: none; }
+.ls-tag img { height: 20px; }
+body.has-speed-sponsor .ls-tag { display: block; animation: lt-fade 250ms both; animation-delay: 500ms; }
+.ls.leaving { animation: lt-leave 170ms ease-in both; }
+
+/* ───────── 헤일로 HUD (중계 2장, 2026 온보드 실측) ───────── */
+.halo-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.halo { position: absolute; left: 0; top: 0; --navy: rgba(14, 24, 40, .86); --line: rgba(205, 215, 235, .85); }
+.h-guide { position: absolute; left: -450px; top: -150px; width: 900px; height: 120px; overflow: visible; }
+.h-guide path { fill: none; stroke: rgba(235,240,255,.8); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: h-draw 300ms ease-out forwards; animation-delay: 800ms; }
+@keyframes h-draw { to { stroke-dashoffset: 0; } }
+.h-boot { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 6px solid var(--accent); box-sizing: border-box; animation: h-blink 300ms steps(1) both; }
+@keyframes h-blink { 0% { opacity: 1; } 25% { opacity: 0; } 50% { opacity: 1; } 75%, 100% { opacity: 0; } }
+.h-disc { position: absolute; left: -100px; top: -100px; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 22%, var(--accent) 22% 27%, transparent 27% 48%, var(--accent) 48% 53%, transparent 53%), color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: h-disc 420ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 300ms; }
+@keyframes h-disc { 0% { transform: scale(.18); opacity: 0; } 12% { opacity: .95; } 70% { transform: scale(1); opacity: .95; } 100% { transform: scale(1); opacity: 0; } }
+.h-core { position: absolute; left: -100px; top: -100px; width: 200px; height: 200px; border-radius: 50%; box-sizing: border-box;
+  background: radial-gradient(circle at 50% 40%, rgba(30, 44, 66, .9), var(--navy) 70%); border: 3px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 26px;
+  animation: lt-fade 120ms both; animation-delay: 600ms; }
+.h-core > * { animation: h-rise 180ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 680ms; }
+@keyframes h-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.h-core .u, .h-core .u2 { font-weight: 700; font-size: 13px; letter-spacing: .04em; line-height: 1; }
+.h-core .spd { font-weight: 700; font-size: 42px; line-height: 44px; font-variant-numeric: tabular-nums; }
+.h-core .mph { font-weight: 700; font-size: 30px; line-height: 32px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.h-core .pill { width: 128px; height: 16px; line-height: 17px; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: rgba(255,255,255,.35); background: rgba(255,255,255,.08); }
+.h-core .pill.boost { margin-top: 3px; clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); }
+.h-core .pill.boost.on { color: #fff; background: rgba(60,140,255,.55); }
+.h-core .pill.ot { width: 140px; margin-top: 2px; border: 2px solid transparent; }
+.h-core .pill.ot.available { color: rgba(255,255,255,.8); border-color: rgba(255,255,255,.35); }
+.h-core .pill.ot.active { color: #3dff6a; border-color: #3dff6a; background: rgba(30,120,50,.35); }
+.h-core .bat { position: absolute; left: 50%; bottom: -12px; width: 70px; height: 22px; margin-left: -35px; border-radius: 5px; border: 2px solid #3aa0ff; background: var(--navy); overflow: hidden; }
+.h-core .bat i { position: absolute; inset: 0; background: rgba(58,160,255,.45); transform-origin: 0 50%; transition: transform .3s; }
+.h-core .bat b { position: relative; display: block; text-align: center; font-size: 13px; line-height: 18px; color: #7cc4ff; }
+.h-side { position: absolute; top: -72px; display: flex; align-items: center; gap: 10px; animation: h-side 220ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 820ms; }
+.h-side.left { right: 108px; transform-origin: 100% 50%; }
+.h-side.right { left: 108px; transform-origin: 0 50%; }
+@keyframes h-side { from { opacity: 0; transform: scaleX(.3); } to { opacity: 1; transform: none; } }
+.h-side .cap { writing-mode: vertical-rl; text-orientation: upright; width: 30px; height: 118px; display: grid; place-items: center; border: 2px solid rgba(58,160,255,.8); border-radius: 15px; background: var(--navy);
+  font-size: 11px; font-weight: 700; letter-spacing: -1px; color: rgba(120,190,255,.75); transition: background-color .15s, color .15s; }
+.h-side .cap.on { background: rgba(40,120,230,.75); color: #fff; }
+.h-side.left .cap { order: 3; } .h-side.left .h-slats { order: 2; } .h-side.left .lbl { order: 1; align-self: flex-end; margin-bottom: -22px; }
+.h-side.right .lbl { align-self: flex-end; margin-bottom: -22px; }
+.h-side .lbl { font-size: 14px; font-weight: 700; letter-spacing: .03em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.h-slats { width: 54px; height: 118px; padding: 6px; box-sizing: border-box; display: flex; flex-direction: column-reverse; gap: 3px; background: var(--navy); border-radius: 6px; }
+.h-side.left .h-slats { transform: perspective(300px) rotateY(28deg); }
+.h-side.right .h-slats { transform: perspective(300px) rotateY(-28deg); }
+.h-slats i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.12); transition: background-color 60ms; }
+.h-slats.brake i.on { background: #ff2338; }
+.h-slats.throttle i.on { background: #3dff6a; }
+.h-aero { position: absolute; left: 330px; top: -78px; padding: 8px 10px; background: var(--navy); border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 1.15; color: rgba(255,255,255,.35); transform: perspective(300px) rotateY(-28deg); animation: lt-fade 200ms both; animation-delay: 900ms; }
+.h-aero.straight { color: #fff; }
+.h-aero .ic { display: inline-block; width: 18px; height: 10px; margin-right: 6px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; vertical-align: 2px; }
