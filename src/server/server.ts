@@ -12,6 +12,8 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
 };
 
 const MODES: ReadonlySet<string> = new Set(['auto', 'interval', 'leader', 'currentTyre', 'startingTyres', 'gainedLost', 'pitStops', 'names']);
@@ -44,7 +46,7 @@ export function startServer(engine: OverlayEngine, port: number): http.Server {
     const url = new URL(req.url ?? '/', 'http://localhost');
     let rel = decodeURIComponent(url.pathname);
     if (rel === '/') {
-      res.writeHead(302, { Location: '/debug/' });
+      res.writeHead(302, { Location: '/broadcast/' });
       res.end();
       return;
     }
@@ -75,6 +77,6 @@ export function startServer(engine: OverlayEngine, port: number): http.Server {
     });
   });
 
-  server.listen(port, () => console.log(`[http] debug renderer: http://localhost:${port}/debug/`));
+  server.listen(port, () => console.log(`[http] broadcast: http://localhost:${port}/broadcast/  debug: http://localhost:${port}/debug/`));
   return server;
 }

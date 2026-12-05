@@ -150,3 +150,12 @@ test('포맷: 간격과 약칭', () => {
   assert.equal(driverCode('Nico Hülkenberg'), 'HUL');
   assert.equal(driverCode('VERSTAPPEN'), 'VER');
 });
+
+test('간격 모드 행에는 현재 타이어 글자, 다른 모드와 OUT에는 없음', () => {
+  const s = feed(newState(), session(), participants, lapData({ albOut: true }),
+    encodeCarStatus([{ visualTyreCompound: 17 }, { visualTyreCompound: 16 }, { visualTyreCompound: 18 }, { visualTyreCompound: 16 }]));
+  const t = buildTower(s, defaultTowerControls);
+  assert.deepEqual(t.rows.map((r) => r.tyre?.letter ?? null), ['S', 'M', 'H', null]);
+  const p = buildTower(s, { mode: 'pitStops', highlightCarIndex: null });
+  assert.equal(p.rows.every((r) => r.tyre === null), true);
+});

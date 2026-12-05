@@ -14,7 +14,7 @@ src/udp    src/parser  src/state  src/logic  src/viewmodel  renderer/
 | 상태 | `src/state/raceState.ts` | 패킷을 누적해 `RaceState` 유지. 세션 UID가 바뀌면 초기화 |
 | 로직 | `src/logic/` | 정렬, 간격 계산, 상태 띠 우선순위, 모드 자동 전환, 표기 포맷 |
 | ViewModel | `src/viewmodel/types.ts` | 렌더러가 그대로 그리는 순수 데이터(`OverlayVM`) |
-| 렌더러 | `renderer/debug/` | VM을 그리기만 함. 계산 로직 없음 |
+| 렌더러 | `renderer/broadcast/`, `renderer/debug/` | VM을 그리기만 함. 계산 로직 없음. 방송용은 순위 변경 시 행 이동 애니메이션(FLIP)만 담당 |
 
 `src/engine.ts`의 `OverlayEngine`이 상태·로직을 묶고, VM을 최대 15Hz로 내보냅니다.
 `src/server/server.ts`가 정적 렌더러 파일과 WebSocket(`/ws`)을 제공합니다.

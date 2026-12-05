@@ -43,6 +43,8 @@ export interface TowerRowVM {
   teamName: string;
   teamColor: string;
   value: RowValue;
+  /** 간격 모드(interval/leader)에서 값 옆에 붙는 현재 타이어 글자. 그 외 모드, OUT, 미수신이면 null */
+  tyre: { letter: TyreLetter; estimated: boolean } | null;
   highlighted: boolean;
   inPit: boolean;
   out: boolean;

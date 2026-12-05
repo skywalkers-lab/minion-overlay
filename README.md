@@ -23,8 +23,8 @@ EA F1 25 (2026 Season Pack) 공식 UDP 텔레메트리로 구동하는 방송용
 
 공통 옵션: `--http-port 8080`, `--udp-port 20777`.
 
-- `http://localhost:8080/debug/` : 디버그 렌더러(타워 + 모드 버튼 + 하이라이트 + VM JSON)
-- `http://localhost:8080/debug/?overlay` : 배경 투명, 패널 없음 (OBS 브라우저 소스용)
+- `http://localhost:8080/broadcast/` : 방송용 렌더러 (1920x1080 기준, 배경 투명). OBS 브라우저 소스에 넣으세요. `?preview`를 붙이면 회색 배경으로 확인
+- `http://localhost:8080/debug/` : 디버그 렌더러(타워 + 모드 버튼 + 하이라이트 + VM JSON). 모드 전환과 강조는 여기서 조작하면 방송 화면에도 반영
 
 게임 설정: Telemetry Settings → UDP Telemetry On, UDP Format **2026**(기본값, 이전 포맷 2025·2024는 미지원), 포트 20777, 주파수 20Hz 이상 권장.
 

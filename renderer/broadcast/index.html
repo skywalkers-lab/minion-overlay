@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>minion-overlay · Broadcast</title>
+  <link rel="stylesheet" href="broadcast.css" />
+</head>
+<body>
+  <!-- Broadcast Renderer: View Model을 방송 화면 배치로 그린다. 계산 로직은 두지 않는다.
+       1920x1080 기준. OBS 브라우저 소스는 1920x1080, 배경 투명으로 넣는다. -->
+  <div id="canvas" class="canvas">
+    <section id="tower" class="tower" hidden>
+      <header class="brand">
+        <div class="brand-mark"><span class="slash"></span>MINION</div>
+        <div class="brand-sub">RACE OVERLAY</div>
+      </header>
+      <div id="lap" class="lap" hidden></div>
+      <div id="status" class="status" hidden></div>
+      <div id="modeTitle" class="mode-title" hidden></div>
+      <ol id="rows" class="rows"></ol>
+    </section>
+  </div>
+  <div id="conn" class="conn" hidden>연결 끊김</div>
+  <script src="broadcast.js"></script>
+</body>
+</html>
