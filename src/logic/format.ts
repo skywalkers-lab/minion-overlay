@@ -50,3 +50,18 @@ export function driverCode(name: string): string {
 export function displaySurname(name: string): string {
   return normalise(surname(name));
 }
+
+/** 랩/섹터 시간: 58.980 / 1:24.934 (decimals=3), 달리는 시간은 11.9 / 1:04.6 (decimals=1, 내림) */
+export function formatLapTime(ms: number, decimals: 1 | 3 = 3): string {
+  const unit = decimals === 1 ? 100 : 1;
+  const v = Math.floor(Math.max(0, ms) / unit) * unit;
+  const minutes = Math.floor(v / 60_000);
+  const sec = (v - minutes * 60_000) / 1000;
+  const s = sec.toFixed(decimals);
+  return minutes > 0 ? `${minutes}:${s.padStart(decimals + 3, '0')}` : s;
+}
+
+/** 기준과의 차이: -0.580 / +0.025 */
+export function formatDelta(ms: number): string {
+  return `${ms < 0 ? '-' : '+'}${(Math.abs(ms) / 1000).toFixed(3)}`;
+}

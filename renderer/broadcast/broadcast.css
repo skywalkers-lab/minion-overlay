@@ -141,3 +141,95 @@ body.has-brand-logo .brand-fallback { display: none; }
 @keyframes flash { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
 
 .conn { position: fixed; right: 8px; bottom: 8px; font: 12px sans-serif; color: #fff; background: rgba(200,0,0,.8); padding: 2px 6px; border-radius: 3px; }
+
+/* ───────── 하단 랩 타이머 (퀄리파잉) ─────────
+   치수: 중계 1080p 실측. 슬롯 370x132, 위쪽 y=897.
+   모션: graphics_analysis.md 1장. 플립인 18f, 하프톤 → 차콜 12f(6f 지연), 이름 마스크, 부가 요소 시간차, 숫자 롤 6f, 퇴장 10f 페이드 */
+.lap-timers { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+.lt-slot {
+  --accent: #e10600;
+  position: absolute; left: 0; top: 897px; width: 370px;
+  transition: transform 300ms cubic-bezier(.2,.8,.2,1);
+  will-change: transform;
+}
+.lt-body {
+  position: relative; overflow: hidden;
+  background-color: rgba(34, 34, 40, 0.9);
+  background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.025) 0 2px, transparent 2px 9px);
+  transform-origin: 50% 100%;
+  animation: lt-flip 300ms cubic-bezier(.2,.8,.2,1) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+@keyframes lt-flip {
+  0%   { transform: perspective(700px) rotateX(80deg) scale(.55, .35) skewX(-28deg); opacity: 0; }
+  4%   { transform: perspective(700px) rotateX(78deg) scale(.56, .37) skewX(-27deg); opacity: .35; }
+  60%  { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+/* 하프톤 LED: 강조색 점무늬가 덮였다가 식는다 */
+.lt-led {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background-color: var(--accent);
+  background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%);
+  background-size: 5px 5px;
+  animation: lt-led 500ms linear both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+@keyframes lt-led { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
+
+.lt-head { height: 42px; display: grid; grid-template-columns: 34px 36px 1fr 34px; align-items: center; background: rgba(30, 30, 36, .92); }
+.lt-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 22px; background: rgba(255,255,255,.06); }
+.lt-pos.p1 { background: #e10600; }
+.lt-pos.has-pos { animation: lt-pop 200ms cubic-bezier(.2,.8,.2,1); }
+.lt-team { display: grid; place-items: center; }
+.lt-team img { max-width: 26px; max-height: 18px; object-fit: contain; }
+.lt-team .chip { width: 16px; height: 14px; transform: skewX(-18deg); border-radius: 2px; }
+.lt-name { font-weight: 700; font-size: 22px; letter-spacing: .02em; padding-top: 2px; white-space: nowrap; overflow: hidden;
+  animation: lt-reveal 140ms linear both; animation-delay: calc(var(--enter-delay, 0ms) + 130ms); }
+@keyframes lt-reveal { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+.lt-tyre { text-align: center; font-weight: 700; font-size: 18px; animation: lt-fade 120ms both; animation-delay: calc(var(--enter-delay, 0ms) + 250ms); }
+.lt-pos, .lt-team { animation: lt-fade 120ms both; animation-delay: calc(var(--enter-delay, 0ms) + 250ms); }
+.lt-pos { animation-delay: calc(var(--enter-delay, 0ms) + 380ms); }
+.lt-line { height: 3px; background: var(--accent); transform-origin: 50% 50%; animation: lt-grow 160ms ease-out both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
+@keyframes lt-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes lt-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lt-pop { from { transform: scale(.6); } to { transform: scale(1); } }
+
+.lt-main { position: relative; height: 58px; display: flex; align-items: center; justify-content: center; gap: 14px; transition: padding .2s; }
+.lt-slot.has-ref .lt-main { justify-content: flex-start; padding-left: 26px; }
+.lt-time { position: relative; height: 42px; display: inline-grid; overflow: hidden; font-weight: 700; font-size: 34px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lt-time span { grid-area: 1 / 1; line-height: 44px; }
+.lt-time span.in { animation: lt-roll-in 100ms ease-out both; }
+.lt-time span.out { animation: lt-roll-out 100ms ease-in both; }
+.lt-time span.land { animation: lt-land 140ms ease-out both; }
+@keyframes lt-roll-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes lt-roll-out { from { transform: none; } to { transform: translateY(-100%); } }
+@keyframes lt-land { from { transform: translateY(-5px); color: rgba(255,255,255,.45); } to { transform: none; color: #fff; } }
+.lt-slot.invalid .lt-time { color: rgba(255,255,255,.45); text-decoration: line-through; text-decoration-thickness: 2px; }
+.lt-delta { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; animation: lt-fade 100ms both; }
+.lt-delta.faster { color: #2fd36b; }
+.lt-delta.slower { color: #ffd600; }
+.lt-delta:empty { display: none; }
+.lt-ref { margin-left: auto; padding-right: 14px; text-align: right; line-height: 1.1; animation: lt-fade 170ms both; animation-delay: 600ms; }
+.lt-ref:empty { display: none; }
+.lt-ref .t { font-size: 17px; font-variant-numeric: tabular-nums; }
+.lt-ref .n { font-size: 13px; color: rgba(255,255,255,.6); font-weight: 700; letter-spacing: .03em; }
+
+.lt-sectors { position: relative; height: 32px; display: grid; grid-template-columns: repeat(3, 1fr); }
+.lt-sec { position: relative; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.55); letter-spacing: .04em;
+  animation: lt-fade 150ms both; animation-delay: calc(var(--enter-delay, 0ms) + 380ms); }
+.lt-sec::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.42); transition: background-color .15s; }
+.lt-sec.active { color: #fff; }
+.lt-sec.overall { color: #b23cff; } .lt-sec.overall::after { background: #a020f0; }
+.lt-sec.pb { color: #2fd36b; } .lt-sec.pb::after { background: #1fbf55; }
+.lt-sec.slower { color: #ffd600; } .lt-sec.slower::after { background: #e8c200; }
+
+/* 랩 완료 후 위에 붙는 스폰서 탭 (로컬 에셋 있을 때만) */
+.lt-tag { position: absolute; left: 0; bottom: 100%; height: 26px; padding: 4px 10px; background: rgba(18,18,22,.95); display: none; }
+.lt-tag img { height: 18px; }
+body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: lt-fade 200ms both; animation-delay: 250ms; }
+
+/* 퇴장: 10f 페이드, 유리처럼 밝아짐 */
+.lt-slot.leaving .lt-tag { display: none !important; }
+.lt-slot.leaving .lt-body { animation: lt-leave 170ms ease-in both; }
+@keyframes lt-leave { from { opacity: 1; filter: none; } to { opacity: 0; filter: brightness(1.8) saturate(.2); } }

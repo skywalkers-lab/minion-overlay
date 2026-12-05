@@ -63,7 +63,49 @@ export interface TowerVM {
   rows: TowerRowVM[];
 }
 
+/** 섹터 색: overall = 세션 최고(보라), pb = 개인 최고(초록), slower = 기록 미달(노랑) */
+export type SectorStatus = 'none' | 'overall' | 'pb' | 'slower';
+
+export interface LapTimerSectorVM {
+  /** 'S1' 또는 방금 통과한 섹터면 'SECTOR 2' */
+  label: string;
+  status: SectorStatus;
+  /** 지금 달리는 섹터 */
+  active: boolean;
+}
+
+export interface LapTimerSlotVM {
+  /** 슬롯 식별자: 차량 + 랩 번호. 같은 랩 동안 바뀌지 않는다 (렌더러 등장/퇴장 판단용) */
+  id: string;
+  carIndex: number;
+  /** 배치 칸 (0부터). 슬롯이 빠져도 다음 추가 때까지 칸을 유지한다 */
+  column: number;
+  name: string;
+  teamColor: string;
+  teamKey: string;
+  tyre: TyreLetter | null;
+  /** running: 달리는 중 / split: 섹터 통과 직후 / finished: 랩 완료 직후 */
+  phase: 'running' | 'split' | 'finished';
+  /** 큰 숫자. running은 0.1초 단위, split·finished는 0.001초 단위 */
+  time: string;
+  /** 비교 기준과의 차이 (split·finished) */
+  delta: { text: string; faster: boolean } | null;
+  /** 오른쪽 비교 기준 열 (세션 1위 랩 기준) */
+  reference: { time: string; name: string } | null;
+  /** 랩 완료 후 순위 (finished만) */
+  position: number | null;
+  invalid: boolean;
+  sectors: LapTimerSectorVM[];
+}
+
+export interface LapTimersVM {
+  /** 배치에 쓰는 칸 수 (1~3) */
+  columns: number;
+  slots: LapTimerSlotVM[];
+}
+
 export interface OverlayVM {
   sessionTime: number;
   tower: TowerVM;
+  lapTimers: LapTimersVM;
 }

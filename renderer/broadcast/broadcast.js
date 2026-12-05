@@ -191,6 +191,112 @@ function render(vm) {
     keep.add(r.carIndex);
   });
   for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
+  if (vm.lapTimers) renderLapTimers(vm.lapTimers);
+}
+
+
+// ───────── 하단 랩 타이머 ─────────
+// 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
+const LT_COLUMNS = { 1: [516], 2: [516, 1161], 3: [390, 775, 1161] };
+const LT_REFLOW_PAUSE = 580; // 기존 칸이 자리를 옮기고(300ms) 잠깐 쉰 뒤(280ms) 새 칸 등장
+const ltSlots = new Map(); // id → { el, parts, phase, time, column }
+
+const sponsorImg = new Image();
+sponsorImg.onload = () => document.body.classList.add('has-timing-sponsor');
+sponsorImg.src = '/assets/brand/timing-sponsor.png';
+
+function ltCreate(s, enterDelay) {
+  const el = el_('div', 'lt-slot');
+  el.style.setProperty('--accent', s.teamColor);
+  el.style.setProperty('--enter-delay', `${enterDelay}ms`);
+  const body = el_('div', 'lt-body');
+  const tag = el_('div', 'lt-tag'); const tagImg = el_('img'); tagImg.src = '/assets/brand/timing-sponsor.png'; tag.append(tagImg);
+  const head = el_('div', 'lt-head');
+  const pos = el_('div', 'lt-pos', '-');
+  const team = el_('div', 'lt-team');
+  const chip = el_('span', 'chip'); chip.style.background = s.teamColor;
+  team.append(chip);
+  if (teamLogoOk.get(s.teamKey)) { chip.remove(); const img = el_('img'); img.src = `/assets/teams/${s.teamKey}.png`; team.append(img); }
+  const name = el_('div', 'lt-name', s.name);
+  const tyre = el_('div', 'lt-tyre');
+  head.append(pos, team, name, tyre);
+  const line = el_('div', 'lt-line');
+  const main = el_('div', 'lt-main');
+  const time = el_('div', 'lt-time'); time.append(el_('span', null, s.time));
+  const delta = el_('div', 'lt-delta');
+  const ref = el_('div', 'lt-ref');
+  main.append(time, delta, ref);
+  const sectors = el_('div', 'lt-sectors');
+  const secEls = [0, 1, 2].map(() => { const d = el_('div', 'lt-sec'); sectors.append(d); return d; });
+  body.append(head, line, main, sectors, el_('div', 'lt-led'));
+  el.append(tag, body);
+  $('lapTimers').append(el);
+  return { el, parts: { pos, tyre, time, delta, ref, secEls }, phase: s.phase, time: s.time, refKey: '', column: s.column };
+}
+
+function el_(tag, cls, text) { return el(tag, cls, text); }
+
+function ltSetTime(slot, s) {
+  const box = slot.parts.time;
+  if (slot.phase === s.phase) {
+    // 같은 단계 안에서는 값만 바꾼다 (달리는 시간 0.1초 갱신)
+    const cur = box.lastElementChild;
+    if (cur && cur.textContent !== s.time) cur.textContent = s.time;
+    return;
+  }
+  // 단계가 바뀌면 세로 롤 (랩 완료는 내려앉기)
+  for (const old of [...box.children]) { old.className = 'out'; setTimeout(() => old.remove(), 120); }
+  const n = el('span', s.phase === 'finished' ? 'land' : 'in', s.time);
+  box.append(n);
+}
+
+function renderLapTimers(lt) {
+  const seen = new Set();
+  const cols = LT_COLUMNS[Math.min(3, Math.max(1, lt.columns))] ?? LT_COLUMNS[1];
+  // 기존 칸이 자리를 옮기는지 먼저 본다 → 새 칸은 그 뒤에 등장
+  let moved = false;
+  for (const s of lt.slots) { const cur = ltSlots.get(s.id); if (cur && cur.x !== undefined && cur.x !== cols[s.column]) moved = true; }
+
+  for (const s of lt.slots) {
+    seen.add(s.id);
+    let slot = ltSlots.get(s.id);
+    if (!slot) { slot = ltCreate(s, moved ? LT_REFLOW_PAUSE : 0); ltSlots.set(s.id, slot); }
+    const x = cols[s.column] ?? cols[cols.length - 1];
+    if (slot.x !== x) {
+      if (slot.x === undefined) slot.el.style.transition = 'none';
+      slot.el.style.transform = `translate3d(${x}px, 0, 0)`;
+      if (slot.x === undefined) requestAnimationFrame(() => (slot.el.style.transition = ''));
+      slot.x = x;
+    }
+    const p = slot.parts;
+    setClass(slot.el, `lt-slot ${s.phase}${s.reference ? ' has-ref' : ''}${s.invalid ? ' invalid' : ''}`);
+    const posText = s.position ? String(s.position) : '-';
+    setText(p.pos, posText);
+    setClass(p.pos, `lt-pos${s.position ? ' has-pos' : ''}${s.position === 1 ? ' p1' : ''}`);
+    setText(p.tyre, s.tyre ?? '');
+    setClass(p.tyre, `lt-tyre${s.tyre ? ` t-${s.tyre}` : ''}`);
+    ltSetTime(slot, s);
+    slot.phase = s.phase;
+    setText(p.delta, s.delta ? s.delta.text : '');
+    setClass(p.delta, `lt-delta${s.delta ? (s.delta.faster ? ' faster' : ' slower') : ''}`);
+    const refKey = s.reference ? `${s.reference.time}|${s.reference.name}` : '';
+    if (refKey !== slot.refKey) {
+      slot.refKey = refKey;
+      p.ref.innerHTML = '';
+      if (s.reference) p.ref.append(el('div', 't', s.reference.time), el('div', 'n', s.reference.name));
+    }
+    s.sectors.forEach((sec, i) => {
+      const d = p.secEls[i];
+      setText(d, sec.label);
+      setClass(d, `lt-sec ${sec.status}${sec.active ? ' active' : ''}`);
+    });
+  }
+  for (const [id, slot] of ltSlots) {
+    if (seen.has(id)) continue;
+    ltSlots.delete(id);
+    slot.el.classList.add('leaving');
+    setTimeout(() => slot.el.remove(), 200);
+  }
 }
 
 connect();

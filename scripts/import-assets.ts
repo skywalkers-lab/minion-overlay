@@ -6,7 +6,7 @@
  * 지정한 폴더를 재귀로 훑어서 아래 이름으로 복사한다. 같은 대상이 여러 개면 연도가 높은 파일, 흰색 버전을 우선한다.
  *   fonts/display-regular|bold|wide|black.(otf|ttf), fonts/position-light|regular|bold.(otf|ttf) (KH Interference, 순위 숫자)
  *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
- *   brand/logo.png, brand/fia.png (방송 로고, FIA 로고)
+ *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,6 +49,7 @@ export function classifyAsset(file: string): AssetMatch | null {
   if (ext !== '.png') return null;
   if (/^f1[ _-]?logo\.png$/i.test(base)) return { target: 'brand/logo.png', score: 0 };
   if (/^fia[ _-]?logo\.png$/i.test(base)) return { target: 'brand/fia.png', score: 0 };
+  if (/^tag[ _-]?heuer[ _-]?logo\.png$/i.test(base)) return { target: 'brand/timing-sponsor.png', score: 0 };
   // "Team Logos/Red Bull.png" 처럼 팀 로고 폴더에 정리해 둔 파일은 이름에 logo가 없어도 받고, 가장 우선한다
   const dirs = path.dirname(file).split(/[\\/]/);
   const inTeamFolder = /^team ?logos?$/i.test(dirs.at(-1) ?? '');

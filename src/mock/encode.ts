@@ -159,23 +159,40 @@ export function encodeCarStatus(list: CarStatusInput[], h: HeaderInput = {}): Bu
   return w.buf;
 }
 
+export interface LapHistoryInput {
+  lapMs: number;
+  s1: number;
+  s2: number;
+  s3: number;
+  /** 기본 true. false면 lapValidBitFlags = 0 */
+  valid?: boolean;
+}
+
 export interface SessionHistoryInput extends HeaderInput {
   carIdx: number;
   stints: { endLap: number; visual: number; actual?: number }[];
+  /** 랩타임만 (섹터 0). laps가 있으면 무시 */
   lapTimesMs?: number[];
+  laps?: LapHistoryInput[];
+  bestLapTimeLapNum?: number;
+  bestSector1LapNum?: number;
+  bestSector2LapNum?: number;
+  bestSector3LapNum?: number;
 }
 
 export function encodeSessionHistory(s: SessionHistoryInput): Buffer {
   const w = new BinaryWriter(size(PacketId.SessionHistory));
   writeHeader(w, PacketId.SessionHistory, s);
-  const laps = s.lapTimesMs ?? [];
-  w.u8(s.carIdx).u8(laps.length).u8(s.stints.length).u8(0).u8(0).u8(0).u8(0);
+  const laps: LapHistoryInput[] = s.laps ?? (s.lapTimesMs ?? []).map((lapMs) => ({ lapMs, s1: 0, s2: 0, s3: 0 }));
+  w.u8(s.carIdx).u8(laps.length).u8(s.stints.length);
+  w.u8(s.bestLapTimeLapNum ?? 0).u8(s.bestSector1LapNum ?? 0).u8(s.bestSector2LapNum ?? 0).u8(s.bestSector3LapNum ?? 0);
   for (let i = 0; i < 100; i++) {
-    w.u32(laps[i] ?? 0);
-    writeMinutesMs(w, 0);
-    writeMinutesMs(w, 0);
-    writeMinutesMs(w, 0);
-    w.u8(laps[i] ? 0x0f : 0);
+    const l = laps[i];
+    w.u32(l?.lapMs ?? 0);
+    writeMinutesMs(w, l?.s1 ?? 0);
+    writeMinutesMs(w, l?.s2 ?? 0);
+    writeMinutesMs(w, l?.s3 ?? 0);
+    w.u8(l ? (l.valid === false ? 0 : 0x0f) : 0);
   }
   for (let i = 0; i < 8; i++) {
     const st = s.stints[i];

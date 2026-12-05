@@ -18,6 +18,7 @@ EA F1 25 (2026 Season Pack) 공식 UDP 텔레메트리로 구동하는 방송용
 | `npm run record -- --record race.f1rec` | 라이브 수신 + 패킷 녹화 |
 | `npm run replay -- race.f1rec --speed 2` | 녹화 파일 재생 |
 | `npm run mock -- --speed 5` | 가짜 레이스(포메이션→SC→피트→리타이어→황색기→체커) 재생 |
+| `npm run mock -- --quali --speed 2` | 가짜 퀄리파잉(아웃랩→플라잉→인랩) 재생, 하단 랩 타이머 확인 |
 | `npm run mock -- --udp --speed 20` | Mock 패킷을 UDP로 쏴서 `npm start` 쪽 전체 경로 검증 |
 | `npm test` / `npm run typecheck` | 테스트 / 타입 검사 |
 
@@ -38,7 +39,7 @@ npm run assets -- "H:\F1_font_and_logos"
 
 - 서체: `Formula1 Display-Regular/Bold/Wide`, `Formula1-Display-Black` (otf/ttf), 순위 숫자용 `KH Interference` Light/Regular/Bold
 - 팀 로고: `Team Logos/<팀 이름>.png` 폴더 정리본을 우선, 없으면 파일 이름에 `logo`와 팀 이름이 들어간 png (F2 폴더 제외)
-- 방송 로고: `F1 Logo.png`
+- 방송 로고: `F1 Logo.png`, `FIA Logo.png`, 랩 타이머 계측 탭용 `Tag Heuer Logo.png`
 - 다른 폴더를 바로 쓰려면 `npm start -- --assets <폴더>` (폴더 안 구조는 `fonts/`, `teams/`, `brand/`)
 
 ## 부드러운 화면

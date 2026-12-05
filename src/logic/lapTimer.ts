@@ -1,0 +1,234 @@
+/**
+ * 하단 랩 타이머 (퀄리파잉·연습) 로직.
+ *
+ * 중계 관찰(graphics_analysis.md 1장)을 규칙으로 옮겼다.
+ * - 플라잉 랩(driverStatus=1)이 시작되고 APPEAR_AFTER_MS 지난 차량이 후보 (중계도 라인 통과 2~7초 뒤에 뜸)
+ * - 최대 3칸. 빈 칸이 있으면 후보를 추가: 강조 드라이버 → 현재 순위 순
+ * - 새 슬롯이 들어올 때만 남은 슬롯을 0번 칸부터 다시 채운다 (빠질 때는 빈칸 유지)
+ * - 섹터 통과 후 SPLIT_HOLD_MS 동안 섹터 누적 시간 + 기준 대비 차이, 이후 달리는 시간 + 기준 랩
+ * - 랩 완료 후 FINISH_HOLD_MS 동안 최종 기록·순위를 보여 주고 빠진다
+ * - 기준(reference)은 세션 최고 랩 (Session History 기준)
+ *
+ * 슬롯 목록을 기억해야 해서 클래스로 둔다. 시간은 모두 sessionTime 기준이라 재생 배속과 무관하다.
+ */
+import type { RaceState, CarState } from '../state/raceState.ts';
+import { bestLap, bestSectors, DriverStatus, type LapRecord } from '../state/lapTiming.ts';
+import { teamInfo } from '../shared/teams.ts';
+import type { LapTimerSectorVM, LapTimerSlotVM, LapTimersVM, SectorStatus } from '../viewmodel/types.ts';
+import { displaySurname, formatDelta, formatLapTime, tyreLetter } from './format.ts';
+
+export const LAP_TIMER = {
+  maxSlots: 3,
+  appearAfterMs: 2000,
+  splitHoldMs: 4000,
+  finishHoldMs: 4000,
+} as const;
+
+/** 랩 타이머를 쓰는 세션: 연습(1~4), 퀄리(5~9), 스프린트 슛아웃(10~14), 타임 트라이얼(18) */
+export function isTimedSession(sessionType: number | undefined): boolean {
+  return sessionType !== undefined && ((sessionType >= 1 && sessionType <= 14) || sessionType === 18);
+}
+
+interface Slot {
+  carIndex: number;
+  lapNum: number;
+  column: number;
+  /** 랩 완료 시각. null이면 달리는 중 */
+  finishedAt: number | null;
+}
+
+interface Reference {
+  carIndex: number;
+  lap: LapRecord;
+}
+
+function sessionReference(state: RaceState): Reference | null {
+  let ref: Reference | null = null;
+  for (const car of state.cars) {
+    const b = bestLap(car.timing);
+    if (b && (!ref || b.lapMs < ref.lap.lapMs)) ref = { carIndex: car.index, lap: b };
+  }
+  return ref;
+}
+
+function sessionBestSectors(state: RaceState): [number, number, number] {
+  const out: [number, number, number] = [Infinity, Infinity, Infinity];
+  for (const car of state.cars) {
+    const b = bestSectors(car.timing);
+    for (let i = 0; i < 3; i++) out[i] = Math.min(out[i]!, b[i]!);
+  }
+  return out;
+}
+
+/**
+ * 섹터 통과 시점 기준 세션 최고: 완료 랩 기록 + 그 전에 다른 차가 이번 랩에서 낸 섹터 기록.
+ * (달리는 중인 다른 차의 섹터도 보라색 판정에 들어간다. 뒤에 더 빠른 기록이 나와도 이미 정해진 색은 바뀌지 않는다)
+ */
+function bestSectorAt(state: RaceState, history: [number, number, number], sector: 1 | 2, at: number, self: number): number {
+  let best = history[sector - 1]!;
+  for (const car of state.cars) {
+    if (car.index === self) continue;
+    for (const sp of car.timing.splits) {
+      if (sp.sector === sector && sp.sessionTime < at) best = Math.min(best, sp.sectorMs);
+    }
+  }
+  return best;
+}
+
+function sectorStatus(ms: number, overall: number, personal: number): SectorStatus {
+  if (ms <= 0) return 'none';
+  if (ms <= overall) return 'overall';
+  if (ms <= personal) return 'pb';
+  return 'slower';
+}
+
+export class LapTimerDirector {
+  private slots: Slot[] = [];
+  private sessionUID: bigint | null = null;
+
+  build(state: RaceState, highlightCarIndex: number | null): LapTimersVM {
+    if (state.sessionUID !== this.sessionUID) {
+      this.slots = [];
+      this.sessionUID = state.sessionUID;
+    }
+    if (!isTimedSession(state.session?.sessionType)) {
+      this.slots = [];
+      return { columns: 0, slots: [] };
+    }
+    const now = state.sessionTime;
+    this.expire(state, now);
+    this.admit(state, highlightCarIndex);
+
+    const ref = sessionReference(state);
+    const overall = sessionBestSectors(state);
+    const slots = this.slots.map((s) => this.slotVM(state, s, ref, overall, now)).filter((s): s is LapTimerSlotVM => s !== null);
+    const columns = slots.reduce((m, s) => Math.max(m, s.column + 1), 0);
+    return { columns, slots };
+  }
+
+  private expire(state: RaceState, now: number): void {
+    this.slots = this.slots.filter((s) => {
+      const car = state.cars[s.carIndex];
+      if (!car?.lap) return false;
+      const t = car.timing;
+      if (s.finishedAt === null) {
+        // 이번 랩을 마쳤으면 완료 상태로
+        if (t.lastFinished && t.lastFinished.lapNum === s.lapNum) {
+          s.finishedAt = t.lastFinished.sessionTime;
+        } else if (car.lap.currentLapNum !== s.lapNum || car.lap.driverStatus !== DriverStatus.FlyingLap) {
+          return false; // 플라잉 랩 포기 (피트 진입 등)
+        }
+      }
+      if (s.finishedAt !== null && (now - s.finishedAt) * 1000 >= LAP_TIMER.finishHoldMs) return false;
+      return true;
+    });
+  }
+
+  private admit(state: RaceState, highlight: number | null): void {
+    if (this.slots.length >= LAP_TIMER.maxSlots) return;
+    const shown = new Set(this.slots.map((s) => s.carIndex));
+    const candidates = state.cars.filter(
+      (c): c is CarState & { lap: NonNullable<CarState['lap']> } =>
+        c.lap !== null &&
+        c.participant !== null &&
+        !shown.has(c.index) &&
+        c.lap.driverStatus === DriverStatus.FlyingLap &&
+        c.lap.currentLapTimeInMS >= LAP_TIMER.appearAfterMs,
+    );
+    if (candidates.length === 0) return;
+    candidates.sort((a, b) => {
+      if (a.index === highlight) return -1;
+      if (b.index === highlight) return 1;
+      return (a.lap.carPosition || 99) - (b.lap.carPosition || 99);
+    });
+    const room = LAP_TIMER.maxSlots - this.slots.length;
+    const added = candidates.slice(0, room);
+    // 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다
+    this.slots.forEach((s, i) => (s.column = i));
+    for (const c of added) {
+      this.slots.push({ carIndex: c.index, lapNum: c.lap.currentLapNum, column: this.slots.length, finishedAt: null });
+    }
+  }
+
+  private slotVM(state: RaceState, s: Slot, ref: Reference | null, overall: [number, number, number], now: number): LapTimerSlotVM | null {
+    const car = state.cars[s.carIndex];
+    if (!car?.lap || !car.participant) return null;
+    const t = car.timing;
+    const personal = bestSectors(t);
+    const team = teamInfo(car.participant.teamId);
+    const refVM = ref ? { name: displaySurname(state.cars[ref.carIndex]?.participant?.name ?? '') } : null;
+    const tyre = car.status ? tyreLetter(car.status.visualTyreCompound) : null;
+    const base = {
+      id: `${s.carIndex}:${s.lapNum}`,
+      carIndex: s.carIndex,
+      column: s.column,
+      name: displaySurname(car.participant.name),
+      teamColor: team.color,
+      teamKey: team.key,
+      tyre: tyre === '?' ? null : tyre,
+    };
+
+    if (s.finishedAt !== null && t.lastFinished) {
+      const f = t.lastFinished;
+      const secs = [f.s1, f.s2, f.s3];
+      const sectors: LapTimerSectorVM[] = secs.map((ms, i) => ({
+        label: i === 2 ? 'SECTOR 3' : `S${i + 1}`,
+        status: f.valid ? sectorStatus(ms, overall[i]!, personal[i]!) : 'none',
+        active: false,
+      }));
+      const isRefSelf = ref?.carIndex === s.carIndex && ref.lap.lapNum === f.lapNum;
+      const delta = ref && !isRefSelf && f.valid ? f.lapMs - ref.lap.lapMs : null;
+      return {
+        ...base,
+        phase: 'finished',
+        time: formatLapTime(f.lapMs, 3),
+        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0 },
+        reference: null,
+        position: car.lap.carPosition || null,
+        invalid: !f.valid,
+        sectors,
+      };
+    }
+
+    const lap = car.lap;
+    const sectorIdx = Math.min(2, Math.max(0, lap.sector));
+    const lastSplit = t.splits[t.splits.length - 1] ?? null;
+    const inSplit = lastSplit !== null && (now - lastSplit.sessionTime) * 1000 < LAP_TIMER.splitHoldMs;
+    const invalid = lap.currentLapInvalid !== 0;
+    const sectors: LapTimerSectorVM[] = [0, 1, 2].map((i) => {
+      const split = t.splits.find((p) => p.sector === i + 1);
+      return {
+        label: inSplit && lastSplit!.sector === i + 1 ? `SECTOR ${i + 1}` : `S${i + 1}`,
+        status: split && !invalid ? sectorStatus(split.sectorMs, bestSectorAt(state, overall, split.sector, split.sessionTime, s.carIndex), personal[i]!) : 'none',
+        active: i === sectorIdx,
+      };
+    });
+
+    if (inSplit && lastSplit) {
+      const refCum = ref ? (lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2) : 0;
+      const delta = ref && refCum > 0 ? lastSplit.cumulativeMs - refCum : null;
+      return {
+        ...base,
+        phase: 'split',
+        time: formatLapTime(lastSplit.cumulativeMs, 3),
+        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0 },
+        reference: ref && refVM && refCum > 0 ? { time: formatLapTime(refCum, 3), name: refVM.name } : null,
+        position: null,
+        invalid,
+        sectors,
+      };
+    }
+
+    return {
+      ...base,
+      phase: 'running',
+      time: formatLapTime(lap.currentLapTimeInMS, 1),
+      delta: null,
+      // 첫 섹터를 지난 뒤부터 목표(세션 최고 랩)를 옆에 보여 준다
+      reference: ref && refVM && t.splits.length > 0 ? { time: formatLapTime(ref.lap.lapMs, 3), name: refVM.name } : null,
+      position: null,
+      invalid,
+      sectors,
+    };
+  }
+}

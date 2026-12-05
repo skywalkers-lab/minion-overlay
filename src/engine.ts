@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { parsePacket, PacketParseError } from './parser/packets.ts';
 import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
 import { buildTower, defaultTowerControls, type TowerControls } from './logic/tower.ts';
+import { LapTimerDirector } from './logic/lapTimer.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
 export type ControlMessage =
@@ -15,6 +16,7 @@ export type ControlMessage =
 export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [Error] }> {
   readonly state: RaceState = createRaceState();
   controls: TowerControls = { ...defaultTowerControls };
+  private readonly lapTimers = new LapTimerDirector();
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
   parseErrors = 0;
@@ -53,7 +55,11 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   viewModel(): OverlayVM {
-    return { sessionTime: this.state.sessionTime, tower: buildTower(this.state, this.controls) };
+    return {
+      sessionTime: this.state.sessionTime,
+      tower: buildTower(this.state, this.controls),
+      lapTimers: this.lapTimers.build(this.state, this.controls.highlightCarIndex),
+    };
   }
 
   flush(): void {

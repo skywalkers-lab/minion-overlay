@@ -7,6 +7,7 @@ import type {
   ParticipantData,
   SessionPacket,
 } from '../parser/types.ts';
+import { emptyTiming, updateTimingFromHistory, updateTimingFromLap, type CarTiming } from './lapTiming.ts';
 
 /** 값의 출처. received = 게임이 보낸 값 그대로, estimated = 우리 로직이 추정한 값 */
 export type Source = 'received' | 'estimated';
@@ -25,6 +26,8 @@ export interface CarState {
   startingTyre: StartingTyre | null;
   /** RTMT 이벤트로 받은 리타이어 사유 (명세 Retirement.reason) */
   retirementReason: number | null;
+  /** 랩·섹터 타이밍 (하단 랩 타이머) */
+  timing: CarTiming;
 }
 
 /**
@@ -62,7 +65,7 @@ export interface RaceState {
 const EVENT_LOG_LIMIT = 100;
 
 function emptyCar(index: number): CarState {
-  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null };
+  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming() };
 }
 
 export function createRaceState(): RaceState {
@@ -105,7 +108,9 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
     case 'lapData': {
       parsed.packet.lapData.forEach((lap, i) => {
         const car = state.cars[i];
-        if (car) car.lap = lap;
+        if (!car) return;
+        updateTimingFromLap(car.timing, car.lap, lap, header.sessionTime);
+        car.lap = lap;
       });
       break;
     }
@@ -131,6 +136,7 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
     }
     case 'sessionHistory': {
       const car = state.cars[parsed.packet.carIdx];
+      if (car) updateTimingFromHistory(car.timing, parsed.packet);
       const first = parsed.packet.tyreStintsHistoryData[0];
       if (car && first && first.tyreVisualCompound !== 0) {
         car.startingTyre = { visualCompound: first.tyreVisualCompound, source: 'received' };

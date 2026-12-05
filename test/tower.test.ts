@@ -181,6 +181,7 @@ test('에셋 분류: Team Logos 폴더 정리본 우선, F2 제외', async () =>
   assert.equal(classifyAsset('/h/Team Logos/RB.png')?.target, 'teams/rb.png');
   assert.equal(classifyAsset('/h/Team Logos/Aston Martin.png')?.target, 'teams/aston.png');
   assert.equal(classifyAsset('/h/Team Logos/F2/Campos.png'), null);
+  assert.equal(classifyAsset('/h/Photos/Tag Heuer Logo.png')?.target, 'brand/timing-sponsor.png');
   assert.equal(classifyAsset('/h/Team Logos/FIA Logo.png')?.target, 'brand/fia.png');
   assert.ok(classifyAsset('/h/Team Logos/Audi.png')!.score > classifyAsset('/x/2026audilogowhite.png')!.score);
 });

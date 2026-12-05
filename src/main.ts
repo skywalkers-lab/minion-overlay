@@ -5,6 +5,7 @@
  *   npm run mock [-- --speed 5]     Mock 레이스를 실시간(배속)으로 재생
  *   npm run mock -- --out m.f1rec   Mock 레이스를 녹화 파일로 저장만 한다
  *   npm run mock -- --udp           Mock 패킷을 UDP로 127.0.0.1:20777에 보낸다 (수신부까지 검증)
+ *   npm run mock -- --quali         레이스 대신 퀄리파잉 세션 (하단 랩 타이머)
  *   npm run replay -- rec.f1rec [--speed 2]
  *
  * 공통 옵션: --http-port 8080, --udp-port 20777, --assets <폴더> (기본 assets/local)
@@ -14,6 +15,7 @@ import { OverlayEngine } from './engine.ts';
 import { DEFAULT_ASSETS_DIR, startServer } from './server/server.ts';
 import { startUdpReceiver } from './udp/receiver.ts';
 import { generateMockRace } from './mock/scenario.ts';
+import { generateMockQualifying } from './mock/quali.ts';
 import { playRecording, readRecording, Recorder } from './replay/recording.ts';
 
 function arg(name: string): string | undefined {
@@ -58,15 +60,16 @@ async function main(): Promise<void> {
       break;
     }
     case 'mock': {
+      const gen = () => (flag('quali') ? generateMockQualifying() : generateMockRace());
       const out = arg('out');
       if (out) {
         const rec = new Recorder(out);
-        for (const p of generateMockRace()) rec.write(p.data, p.t);
+        for (const p of gen()) rec.write(p.data, p.t);
         rec.close();
         console.log(`[mock] ${rec.count} packets → ${out}`);
         return;
       }
-      const packets = [...generateMockRace()].map((p) => ({ elapsedMs: p.t, data: p.data }));
+      const packets = [...gen()].map((p) => ({ elapsedMs: p.t, data: p.data }));
       if (flag('udp')) {
         const sock = dgram.createSocket('udp4');
         console.log(`[mock] sending ${packets.length} packets to 127.0.0.1:${udpPort} at x${speed}`);
