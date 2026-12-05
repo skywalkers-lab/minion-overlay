@@ -35,8 +35,24 @@ body.preview { background: #3a3d44 linear-gradient(135deg, #2a2d33, #4a4f58); }
 
 /* 헤더: 로컬 로고가 있으면 이미지, 없으면 자체 워드마크 */
 .brand {
+  position: relative; overflow: hidden;
   height: 84px; background: var(--panel-head); display: grid; place-items: center;
-  background-image: linear-gradient(115deg, rgba(255,255,255,.05) 0 42%, transparent 42%);
+}
+.brand > :not(.brand-bg) { position: relative; z-index: 1; }
+/* 바: 약 60° 사선, 왼쪽으로 약 20px/s 이동, 페이드 인/아웃. transform·opacity만 써서 60fps 합성 */
+.brand-bg { position: absolute; inset: 0; }
+.brand-bg .bar {
+  position: absolute; top: -10px; bottom: -10px; left: var(--x); width: var(--w);
+  transform: skewX(-30deg); opacity: 0; will-change: transform, opacity;
+  animation: bar-drift var(--d) linear var(--o) infinite;
+}
+.brand-bg .bar.light { background: linear-gradient(90deg, transparent, rgba(255,255,255,.09) 35%, rgba(255,255,255,.09) 65%, transparent); }
+.brand-bg .bar.dark { background: linear-gradient(90deg, transparent, rgba(0,0,0,.32) 35%, rgba(0,0,0,.32) 65%, transparent); }
+@keyframes bar-drift {
+  0%   { transform: translate3d(40px, 0, 0) skewX(-30deg); opacity: 0; }
+  25%  { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { transform: translate3d(-110px, 0, 0) skewX(-30deg); opacity: 0; }
 }
 .brand-logo { display: none; width: 132px; filter: brightness(0) invert(1); } /* 방송처럼 흰색 로고 */
 body.has-brand-logo .brand-logo { display: block; }

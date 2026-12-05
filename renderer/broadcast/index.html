@@ -11,6 +11,15 @@
   <div id="canvas" class="canvas">
     <section id="tower" class="tower" hidden>
       <header class="brand">
+        <!-- 헤더 배경 바 애니메이션: 사선 바가 천천히 왼쪽으로 흐르며 생겼다 사라진다 (중계 영상 실측) -->
+        <div class="brand-bg" aria-hidden="true">
+          <i class="bar light" style="--x:10px;--w:46px;--d:7.5s;--o:0s"></i>
+          <i class="bar dark" style="--x:70px;--w:34px;--d:6.2s;--o:-2.1s"></i>
+          <i class="bar light" style="--x:140px;--w:58px;--d:8.4s;--o:-4.3s"></i>
+          <i class="bar dark" style="--x:200px;--w:40px;--d:7s;--o:-1.2s"></i>
+          <i class="bar light" style="--x:250px;--w:30px;--d:5.8s;--o:-3.4s"></i>
+          <i class="bar dark" style="--x:-20px;--w:52px;--d:9s;--o:-6s"></i>
+        </div>
         <img id="brandLogo" class="brand-logo" alt="" />
         <div class="brand-fallback">
           <div class="brand-mark"><span class="slash"></span>MINION</div>
