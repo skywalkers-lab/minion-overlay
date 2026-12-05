@@ -1,0 +1,5 @@
+node_modules/
+recordings/
+*.f1rec
+# UDP 명세서 원본은 재배포 허락이 확인되지 않아 커밋하지 않는다
+docs/spec/*.pdf

@@ -1,0 +1,222 @@
+/**
+ * 파서 출력 타입. 필드 이름은 명세의 m_ 접두사를 뺀 camelCase를 사용한다.
+ * 여기 있는 값은 모두 게임이 보낸 "수신된" 값이다. 계산/추정 값은 상위 계층에서 만든다.
+ */
+
+export interface PacketHeader {
+  packetFormat: number;
+  gameYear: number;
+  gameMajorVersion: number;
+  gameMinorVersion: number;
+  packetVersion: number;
+  packetId: number;
+  sessionUID: bigint;
+  sessionTime: number;
+  frameIdentifier: number;
+  overallFrameIdentifier: number;
+  playerCarIndex: number;
+  secondaryPlayerCarIndex: number;
+}
+
+export interface MarshalZone {
+  zoneStart: number;
+  zoneFlag: number;
+}
+
+/** Session 패킷 중 오버레이에 필요한 필드만 담는다. 나머지는 크기 계산을 위해 건너뛴다. */
+export interface SessionPacket {
+  header: PacketHeader;
+  weather: number;
+  trackTemperature: number;
+  airTemperature: number;
+  totalLaps: number;
+  trackLength: number;
+  sessionType: number;
+  trackId: number;
+  formula: number;
+  sessionTimeLeft: number;
+  sessionDuration: number;
+  pitSpeedLimit: number;
+  gamePaused: number;
+  isSpectating: number;
+  spectatorCarIndex: number;
+  marshalZones: MarshalZone[];
+  safetyCarStatus: number;
+  networkGame: number;
+  pitStopWindowIdealLap: number;
+  pitStopWindowLatestLap: number;
+  pitStopRejoinPosition: number;
+  numSafetyCarPeriods: number;
+  numVirtualSafetyCarPeriods: number;
+  numRedFlagPeriods: number;
+  sector2LapDistanceStart: number;
+  sector3LapDistanceStart: number;
+}
+
+export interface LapData {
+  lastLapTimeInMS: number;
+  currentLapTimeInMS: number;
+  sector1TimeInMS: number;
+  sector2TimeInMS: number;
+  deltaToCarInFrontInMS: number;
+  deltaToRaceLeaderInMS: number;
+  lapDistance: number;
+  totalDistance: number;
+  safetyCarDelta: number;
+  carPosition: number;
+  currentLapNum: number;
+  pitStatus: number;
+  numPitStops: number;
+  sector: number;
+  currentLapInvalid: number;
+  penalties: number;
+  totalWarnings: number;
+  cornerCuttingWarnings: number;
+  numUnservedDriveThroughPens: number;
+  numUnservedStopGoPens: number;
+  gridPosition: number;
+  driverStatus: number;
+  resultStatus: number;
+  pitLaneTimerActive: number;
+  pitLaneTimeInLaneInMS: number;
+  pitStopTimerInMS: number;
+  pitStopShouldServePen: number;
+  speedTrapFastestSpeed: number;
+  speedTrapFastestLap: number;
+}
+
+export interface LapDataPacket {
+  header: PacketHeader;
+  lapData: LapData[];
+  timeTrialPBCarIdx: number;
+  timeTrialRivalCarIdx: number;
+}
+
+export interface LiveryColour {
+  red: number;
+  green: number;
+  blue: number;
+}
+
+export interface ParticipantData {
+  aiControlled: number;
+  driverId: number;
+  networkId: number;
+  teamId: number;
+  myTeam: number;
+  raceNumber: number;
+  nationality: number;
+  name: string;
+  yourTelemetry: number;
+  showOnlineNames: number;
+  techLevel: number;
+  platform: number;
+  numColours: number;
+  liveryColours: LiveryColour[];
+}
+
+export interface ParticipantsPacket {
+  header: PacketHeader;
+  numActiveCars: number;
+  participants: ParticipantData[];
+}
+
+/** Car Status 중 오버레이에 쓰는 필드 */
+export interface CarStatusData {
+  pitLimiterStatus: number;
+  drsAllowed: number;
+  actualTyreCompound: number;
+  visualTyreCompound: number;
+  tyresAgeLaps: number;
+  vehicleFiaFlags: number;
+}
+
+export interface CarStatusPacket {
+  header: PacketHeader;
+  carStatusData: CarStatusData[];
+}
+
+export interface LapHistoryData {
+  lapTimeInMS: number;
+  sector1TimeInMS: number;
+  sector2TimeInMS: number;
+  sector3TimeInMS: number;
+  lapValidBitFlags: number;
+}
+
+export interface TyreStintHistoryData {
+  endLap: number;
+  tyreActualCompound: number;
+  tyreVisualCompound: number;
+}
+
+export interface SessionHistoryPacket {
+  header: PacketHeader;
+  carIdx: number;
+  numLaps: number;
+  numTyreStints: number;
+  bestLapTimeLapNum: number;
+  bestSector1LapNum: number;
+  bestSector2LapNum: number;
+  bestSector3LapNum: number;
+  lapHistoryData: LapHistoryData[];
+  tyreStintsHistoryData: TyreStintHistoryData[];
+}
+
+export type EventDetails =
+  | { code: 'SSTA' }
+  | { code: 'SEND' }
+  | { code: 'FTLP'; vehicleIdx: number; lapTime: number }
+  | { code: 'RTMT'; vehicleIdx: number; reason: number }
+  | { code: 'DRSE' }
+  | { code: 'DRSD'; reason: number }
+  | { code: 'TMPT'; vehicleIdx: number }
+  | { code: 'CHQF' }
+  | { code: 'RCWN'; vehicleIdx: number }
+  | {
+      code: 'PENA';
+      penaltyType: number;
+      infringementType: number;
+      vehicleIdx: number;
+      otherVehicleIdx: number;
+      time: number;
+      lapNum: number;
+      placesGained: number;
+    }
+  | {
+      code: 'SPTP';
+      vehicleIdx: number;
+      speed: number;
+      isOverallFastestInSession: number;
+      isDriverFastestInSession: number;
+      fastestVehicleIdxInSession: number;
+      fastestSpeedInSession: number;
+    }
+  | { code: 'STLG'; numLights: number }
+  | { code: 'LGOT' }
+  | { code: 'DTSV'; vehicleIdx: number }
+  | { code: 'SGSV'; vehicleIdx: number; stopTime: number }
+  | { code: 'FLBK'; flashbackFrameIdentifier: number; flashbackSessionTime: number }
+  | { code: 'BUTN'; buttonStatus: number }
+  | { code: 'RDFL' }
+  | { code: 'OVTK'; overtakingVehicleIdx: number; beingOvertakenVehicleIdx: number }
+  | { code: 'SCAR'; safetyCarType: number; eventType: number }
+  | { code: 'COLL'; vehicle1Idx: number; vehicle2Idx: number; severity: number }
+  | { code: 'PMEN'; reason: number }
+  | { code: 'PMDI' }
+  | { code: 'OVEN' }
+  | { code: 'OVDI' }
+  | { code: 'UNKNOWN'; raw: string };
+
+export interface EventPacket {
+  header: PacketHeader;
+  event: EventDetails;
+}
+
+export type ParsedPacket =
+  | { kind: 'session'; packet: SessionPacket }
+  | { kind: 'lapData'; packet: LapDataPacket }
+  | { kind: 'event'; packet: EventPacket }
+  | { kind: 'participants'; packet: ParticipantsPacket }
+  | { kind: 'carStatus'; packet: CarStatusPacket }
+  | { kind: 'sessionHistory'; packet: SessionHistoryPacket };

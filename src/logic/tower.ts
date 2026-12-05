@@ -1,0 +1,183 @@
+import { PitStatus, ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts';
+import type { CarState, RaceState } from '../state/raceState.ts';
+import { teamInfo } from '../shared/teams.ts';
+import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerRowVM, TowerVM } from '../viewmodel/types.ts';
+import { displaySurname, driverCode, formatGap, formatLapped, tyreLabel, tyreLetter } from './format.ts';
+
+export interface TowerControls {
+  mode: TowerModeSetting;
+  /** 강조할 차량 인덱스 (운영자가 선택) */
+  highlightCarIndex: number | null;
+}
+
+export const defaultTowerControls: TowerControls = { mode: 'auto', highlightCarIndex: null };
+
+const MODE_TITLES: Record<TowerMode, string | null> = {
+  interval: null,
+  leader: null,
+  currentTyre: 'CURRENT TYRE',
+  startingTyres: 'STARTING TYRES',
+  gainedLost: 'GAINED / LOST',
+  pitStops: 'PIT STOPS',
+  names: null,
+};
+
+const OUT_STATUSES: ReadonlySet<number> = new Set([
+  ResultStatus.DidNotFinish,
+  ResultStatus.Disqualified,
+  ResultStatus.NotClassified,
+  ResultStatus.Retired,
+]);
+
+function outLabel(resultStatus: number): string | null {
+  switch (resultStatus) {
+    case ResultStatus.DidNotFinish:
+    case ResultStatus.Retired:
+      return 'OUT';
+    case ResultStatus.Disqualified:
+      return 'DSQ';
+    case ResultStatus.NotClassified:
+      return 'NC';
+    default:
+      return null;
+  }
+}
+
+/** 타워에 올릴 차량: 참가자가 있고, 결과 상태가 Invalid/Inactive가 아닌 차 (명세 FAQ 권고) */
+function isListed(car: CarState): car is CarState & { lap: NonNullable<CarState['lap']>; participant: NonNullable<CarState['participant']> } {
+  return (
+    car.lap !== null &&
+    car.participant !== null &&
+    car.lap.resultStatus !== ResultStatus.Invalid &&
+    car.lap.resultStatus !== ResultStatus.Inactive &&
+    car.lap.carPosition > 0
+  );
+}
+
+/** auto 모드 규칙: 포메이션 랩에는 STARTING TYRES, 그 외에는 INTERVAL */
+export function resolveMode(state: RaceState, setting: TowerModeSetting): TowerMode {
+  if (setting !== 'auto') return setting;
+  if (state.session?.safetyCarStatus === SafetyCarStatus.FormationLap) return 'startingTyres';
+  return 'interval';
+}
+
+/** 마샬 존의 시작 위치(랩 비율)를 섹터 번호로 바꾼다 (계산 값) */
+function sectorOfZone(state: RaceState, zoneStart: number): number | null {
+  const s = state.session;
+  if (!s || s.trackLength <= 0 || s.sector2LapDistanceStart <= 0) return null;
+  const d = zoneStart * s.trackLength;
+  if (d < s.sector2LapDistanceStart) return 1;
+  if (d < s.sector3LapDistanceStart) return 2;
+  return 3;
+}
+
+export function buildStatusBand(state: RaceState): StatusBandVM | null {
+  if (state.redFlag.active) {
+    return { kind: 'redFlag', label: 'RED FLAG', sublabel: null, estimated: false };
+  }
+  const sc = state.session?.safetyCarStatus;
+  const ending = state.safetyCarPhase === 'returning' || state.safetyCarPhase === 'returned';
+  if (sc === SafetyCarStatus.FormationLap) {
+    return { kind: 'formationLap', label: 'FORMATION LAP', sublabel: null, estimated: false };
+  }
+  if (sc === SafetyCarStatus.Full) {
+    return ending
+      ? { kind: 'safetyCarEnding', label: 'SAFETY CAR', sublabel: 'ENDING', estimated: false }
+      : { kind: 'safetyCar', label: 'SAFETY CAR', sublabel: null, estimated: false };
+  }
+  if (sc === SafetyCarStatus.Virtual) {
+    return ending
+      ? { kind: 'vscEnding', label: 'VIRTUAL SAFETY CAR', sublabel: 'ENDING', estimated: false }
+      : { kind: 'vsc', label: 'VIRTUAL SAFETY CAR', sublabel: null, estimated: false };
+  }
+  const yellow = state.session?.marshalZones.filter((z) => z.zoneFlag === ZoneFlag.Yellow) ?? [];
+  if (yellow.length > 0) {
+    const sectors = [...new Set(yellow.map((z) => sectorOfZone(state, z.zoneStart)).filter((n): n is number => n !== null))].sort();
+    const sublabel = sectors.length > 0 ? sectors.map((n) => `SECTOR ${n}`).join(' · ') : null;
+    return { kind: 'yellowFlag', label: 'YELLOW FLAG', sublabel, estimated: false };
+  }
+  return null;
+}
+
+/** totalDistance 차이로 몇 랩 뒤졌는지 계산 (계산 값). trackLength를 모르면 0 */
+function lapsBehind(state: RaceState, ahead: CarState, car: CarState): number {
+  const len = state.session?.trackLength ?? 0;
+  if (len <= 0 || !ahead.lap || !car.lap) return 0;
+  return Math.max(0, Math.floor((ahead.lap.totalDistance - car.lap.totalDistance) / len));
+}
+
+function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarState | null, ahead: CarState | null): RowValue {
+  const lap = car.lap!;
+  switch (mode) {
+    case 'interval': {
+      if (lap.carPosition === 1) return { kind: 'text', text: 'Leader' };
+      const behind = ahead ? lapsBehind(state, ahead, car) : 0;
+      if (behind >= 1) return { kind: 'lapped', text: formatLapped(behind), laps: behind };
+      return { kind: 'gap', text: formatGap(lap.deltaToCarInFrontInMS), seconds: lap.deltaToCarInFrontInMS / 1000 };
+    }
+    case 'leader': {
+      if (lap.carPosition === 1) return { kind: 'text', text: 'Leader' };
+      const behind = leader ? lapsBehind(state, leader, car) : 0;
+      if (behind >= 1) return { kind: 'lapped', text: formatLapped(behind), laps: behind };
+      return { kind: 'gap', text: formatGap(lap.deltaToRaceLeaderInMS), seconds: lap.deltaToRaceLeaderInMS / 1000 };
+    }
+    case 'currentTyre': {
+      const letter = tyreLetter(car.status?.visualTyreCompound);
+      return { kind: 'tyre', letter, label: tyreLabel(letter), ageLaps: car.status?.tyresAgeLaps ?? null, estimated: false };
+    }
+    case 'startingTyres': {
+      const letter = tyreLetter(car.startingTyre?.visualCompound);
+      return { kind: 'tyre', letter, label: tyreLabel(letter), ageLaps: null, estimated: car.startingTyre?.source === 'estimated' };
+    }
+    case 'gainedLost': {
+      if (lap.gridPosition === 0) return { kind: 'none' };
+      const places = lap.gridPosition - lap.carPosition;
+      const text = places > 0 ? `▲${places}` : places < 0 ? `▼${-places}` : '–';
+      return { kind: 'delta', text, places };
+    }
+    case 'pitStops':
+      return { kind: 'count', text: String(lap.numPitStops), count: lap.numPitStops };
+    case 'names':
+      return { kind: 'none' };
+  }
+}
+
+export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
+  const mode = resolveMode(state, controls.mode);
+  const listed = state.cars.filter(isListed);
+  const running = listed.filter((c) => !OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
+  const out = listed.filter((c) => OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
+  const leader = running.find((c) => c.lap.carPosition === 1) ?? running[0] ?? null;
+
+  const rows: TowerRowVM[] = [...running, ...out].map((car, i) => {
+    const isOut = OUT_STATUSES.has(car.lap.resultStatus);
+    const ahead = !isOut && i > 0 ? running[i - 1] ?? null : null;
+    const team = teamInfo(car.participant.teamId);
+    return {
+      carIndex: car.index,
+      position: i + 1,
+      code: driverCode(car.participant.name),
+      displayName: displaySurname(car.participant.name),
+      teamName: team.name,
+      teamColor: team.color,
+      value: isOut ? { kind: 'text', text: outLabel(car.lap.resultStatus) ?? '' } : rowValue(state, mode, car, leader, ahead),
+      highlighted: controls.highlightCarIndex === car.index,
+      inPit: car.lap.pitStatus !== PitStatus.None,
+      out: isOut,
+      outLabel: isOut ? outLabel(car.lap.resultStatus) : null,
+    };
+  });
+
+  const total = state.session?.totalLaps ?? 0;
+  const lapNum = leader ? Math.min(leader.lap.currentLapNum, total || leader.lap.currentLapNum) : 0;
+
+  return {
+    visible: rows.length > 0,
+    lap: total > 0 && lapNum > 0 ? { current: lapNum, total, text: `LAP ${lapNum} / ${total}` } : null,
+    status: buildStatusBand(state),
+    mode,
+    modeSetting: controls.mode,
+    modeTitle: MODE_TITLES[mode],
+    rows,
+  };
+}

@@ -1,0 +1,171 @@
+import { MAX_CARS, ResultStatus, SafetyCarEventType, SafetyCarStatus } from '../parser/constants.ts';
+import type {
+  CarStatusData,
+  EventDetails,
+  LapData,
+  ParsedPacket,
+  ParticipantData,
+  SessionPacket,
+} from '../parser/types.ts';
+
+/** 값의 출처. received = 게임이 보낸 값 그대로, estimated = 우리 로직이 추정한 값 */
+export type Source = 'received' | 'estimated';
+
+export interface StartingTyre {
+  visualCompound: number;
+  /** received: Session History 첫 스틴트 / estimated: 레이스 시작 무렵 Car Status에서 처음 관측한 값 */
+  source: Source;
+}
+
+export interface CarState {
+  index: number;
+  lap: LapData | null;
+  participant: ParticipantData | null;
+  status: CarStatusData | null;
+  startingTyre: StartingTyre | null;
+  /** RTMT 이벤트로 받은 리타이어 사유 (명세 Retirement.reason) */
+  retirementReason: number | null;
+}
+
+/**
+ * SCAR 이벤트로 받은 세이프티카 단계. 'returned'는 SC가 들어갔지만
+ * Session 패킷(2Hz)의 m_safetyCarStatus가 아직 0이 되기 전의 짧은 구간이다.
+ */
+export type SafetyCarPhase = 'deployed' | 'returning' | 'returned' | null;
+
+export interface RedFlagState {
+  active: boolean;
+  /**
+   * 명세에는 레드 플래그 "시작" 이벤트(RDFL)만 있고 해제 신호가 없다.
+   * 그래서 해제 시점은 추정이다 (KNOWN_ISSUES.md 참고).
+   */
+  clearedBy: 'LGOT' | 'SSTA' | null;
+}
+
+export interface LoggedEvent {
+  sessionTime: number;
+  event: EventDetails;
+}
+
+export interface RaceState {
+  sessionUID: bigint | null;
+  sessionTime: number;
+  session: SessionPacket | null;
+  numActiveCars: number;
+  cars: CarState[];
+  safetyCarPhase: SafetyCarPhase;
+  redFlag: RedFlagState;
+  /** 최근 이벤트 (최대 EVENT_LOG_LIMIT개). 2단계 이벤트 그래픽에서 사용 */
+  events: LoggedEvent[];
+}
+
+const EVENT_LOG_LIMIT = 100;
+
+function emptyCar(index: number): CarState {
+  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null };
+}
+
+export function createRaceState(): RaceState {
+  return {
+    sessionUID: null,
+    sessionTime: 0,
+    session: null,
+    numActiveCars: 0,
+    cars: Array.from({ length: MAX_CARS }, (_, i) => emptyCar(i)),
+    safetyCarPhase: null,
+    redFlag: { active: false, clearedBy: null },
+    events: [],
+  };
+}
+
+/** 레이스 시작 무렵(포메이션 랩 또는 1랩)인지. 시작 타이어 추정 관측 구간으로 쓴다. */
+function isRaceStartWindow(state: RaceState): boolean {
+  if (state.session?.safetyCarStatus === SafetyCarStatus.FormationLap) return true;
+  return state.cars.some((c) => c.lap !== null && c.lap.currentLapNum <= 1 && c.lap.resultStatus === ResultStatus.Active);
+}
+
+/**
+ * 파싱된 패킷 하나를 상태에 반영한다. 순수 함수가 아니라 state를 직접 갱신한다.
+ * 세션 UID가 바뀌면 상태를 초기화한다.
+ */
+export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
+  const header = parsed.packet.header;
+  if (state.sessionUID !== header.sessionUID) {
+    Object.assign(state, createRaceState());
+    state.sessionUID = header.sessionUID;
+  }
+  state.sessionTime = header.sessionTime;
+
+  switch (parsed.kind) {
+    case 'session': {
+      state.session = parsed.packet;
+      if (parsed.packet.safetyCarStatus === SafetyCarStatus.None) state.safetyCarPhase = null;
+      break;
+    }
+    case 'lapData': {
+      parsed.packet.lapData.forEach((lap, i) => {
+        const car = state.cars[i];
+        if (car) car.lap = lap;
+      });
+      break;
+    }
+    case 'participants': {
+      state.numActiveCars = parsed.packet.numActiveCars;
+      parsed.packet.participants.forEach((p, i) => {
+        const car = state.cars[i];
+        if (car) car.participant = p;
+      });
+      break;
+    }
+    case 'carStatus': {
+      const startWindow = isRaceStartWindow(state);
+      parsed.packet.carStatusData.forEach((s, i) => {
+        const car = state.cars[i];
+        if (!car) return;
+        car.status = s;
+        if (startWindow && car.startingTyre === null && s.visualTyreCompound !== 0) {
+          car.startingTyre = { visualCompound: s.visualTyreCompound, source: 'estimated' };
+        }
+      });
+      break;
+    }
+    case 'sessionHistory': {
+      const car = state.cars[parsed.packet.carIdx];
+      const first = parsed.packet.tyreStintsHistoryData[0];
+      if (car && first && first.tyreVisualCompound !== 0) {
+        car.startingTyre = { visualCompound: first.tyreVisualCompound, source: 'received' };
+      }
+      break;
+    }
+    case 'event': {
+      applyEvent(state, parsed.packet.event);
+      state.events.push({ sessionTime: header.sessionTime, event: parsed.packet.event });
+      if (state.events.length > EVENT_LOG_LIMIT) state.events.shift();
+      break;
+    }
+  }
+}
+
+function applyEvent(state: RaceState, e: EventDetails): void {
+  switch (e.code) {
+    case 'SCAR':
+      if (e.eventType === SafetyCarEventType.Deployed) state.safetyCarPhase = 'deployed';
+      else if (e.eventType === SafetyCarEventType.Returning) state.safetyCarPhase = 'returning';
+      else state.safetyCarPhase = 'returned'; // 2 = Returned, 3 = Resume Race
+      break;
+    case 'RDFL':
+      state.redFlag = { active: true, clearedBy: null };
+      break;
+    case 'LGOT':
+    case 'SSTA':
+      if (state.redFlag.active) state.redFlag = { active: false, clearedBy: e.code };
+      break;
+    case 'RTMT': {
+      const car = state.cars[e.vehicleIdx];
+      if (car) car.retirementReason = e.reason;
+      break;
+    }
+    default:
+      break;
+  }
+}

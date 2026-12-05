@@ -1,0 +1,101 @@
+/**
+ * 실행 진입점
+ *   npm start                       게임 UDP 수신 (기본 포트 20777) + Debug Renderer (8080)
+ *   npm start -- --record rec.f1rec 수신하면서 원본 패킷 녹화
+ *   npm run mock [-- --speed 5]     Mock 레이스를 실시간(배속)으로 재생
+ *   npm run mock -- --out m.f1rec   Mock 레이스를 녹화 파일로 저장만 한다
+ *   npm run mock -- --udp           Mock 패킷을 UDP로 127.0.0.1:20777에 보낸다 (수신부까지 검증)
+ *   npm run replay -- rec.f1rec [--speed 2]
+ *
+ * 공통 옵션: --http-port 8080, --udp-port 20777
+ */
+import dgram from 'node:dgram';
+import { OverlayEngine } from './engine.ts';
+import { startServer } from './server/server.ts';
+import { startUdpReceiver } from './udp/receiver.ts';
+import { generateMockRace } from './mock/scenario.ts';
+import { playRecording, readRecording, Recorder } from './replay/recording.ts';
+
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+const flag = (name: string) => process.argv.includes(`--${name}`);
+const num = (name: string, def: number) => Number(arg(name) ?? def);
+
+const command = process.argv[2] ?? 'live';
+const httpPort = num('http-port', 8080);
+const udpPort = num('udp-port', 20777);
+const speed = num('speed', 1);
+
+function startEngine(): OverlayEngine {
+  const engine = new OverlayEngine();
+  engine.on('parseError', (e) => {
+    if (engine.parseErrors <= 5) console.warn('[parse]', e.message);
+  });
+  engine.start();
+  startServer(engine, httpPort);
+  return engine;
+}
+
+async function main(): Promise<void> {
+  switch (command) {
+    case 'live':
+    case 'record': {
+      const engine = startEngine();
+      const recPath = arg('record') ?? (command === 'record' ? process.argv[3] : undefined);
+      const rec = recPath ? new Recorder(recPath) : null;
+      if (rec) console.log(`[record] ${recPath}`);
+      startUdpReceiver(udpPort, (buf) => {
+        rec?.write(buf);
+        engine.ingest(buf);
+      });
+      process.on('SIGINT', () => {
+        rec?.close();
+        if (rec) console.log(`[record] ${rec.count} packets saved`);
+        process.exit(0);
+      });
+      break;
+    }
+    case 'mock': {
+      const out = arg('out');
+      if (out) {
+        const rec = new Recorder(out);
+        for (const p of generateMockRace()) rec.write(p.data, p.t);
+        rec.close();
+        console.log(`[mock] ${rec.count} packets → ${out}`);
+        return;
+      }
+      const packets = [...generateMockRace()].map((p) => ({ elapsedMs: p.t, data: p.data }));
+      if (flag('udp')) {
+        const sock = dgram.createSocket('udp4');
+        console.log(`[mock] sending ${packets.length} packets to 127.0.0.1:${udpPort} at x${speed}`);
+        await playRecording(packets, (b) => sock.send(b, udpPort, '127.0.0.1'), speed);
+        sock.close();
+        return;
+      }
+      const engine = startEngine();
+      console.log(`[mock] playing ${packets.length} packets at x${speed}`);
+      await playRecording(packets, (b) => engine.ingest(b), speed);
+      console.log('[mock] finished (서버는 계속 떠 있음, Ctrl+C로 종료)');
+      break;
+    }
+    case 'replay': {
+      const file = process.argv[3];
+      if (!file || file.startsWith('--')) throw new Error('usage: npm run replay -- <file.f1rec> [--speed n]');
+      const packets = readRecording(file);
+      const engine = startEngine();
+      console.log(`[replay] ${file}: ${packets.length} packets at x${speed}`);
+      await playRecording(packets, (b) => engine.ingest(b), speed);
+      console.log('[replay] finished');
+      break;
+    }
+    default:
+      throw new Error(`unknown command: ${command}`);
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

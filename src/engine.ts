@@ -1,0 +1,64 @@
+import { EventEmitter } from 'node:events';
+import { parsePacket, PacketParseError } from './parser/packets.ts';
+import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
+import { buildTower, defaultTowerControls, type TowerControls } from './logic/tower.ts';
+import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
+
+export type ControlMessage =
+  | { type: 'setTowerMode'; mode: TowerModeSetting }
+  | { type: 'highlight'; carIndex: number | null };
+
+/**
+ * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
+ * 'vm' 이벤트로 View Model을 내보낸다 (최대 maxHz 빈도).
+ */
+export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [Error] }> {
+  readonly state: RaceState = createRaceState();
+  controls: TowerControls = { ...defaultTowerControls };
+  private dirty = false;
+  private timer: NodeJS.Timeout | null = null;
+  parseErrors = 0;
+
+  constructor(private readonly maxHz = 15) {
+    super();
+  }
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.flush(), 1000 / this.maxHz);
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  ingest(buf: Buffer): void {
+    try {
+      const parsed = parsePacket(buf);
+      if (!parsed) return;
+      applyPacket(this.state, parsed);
+      this.dirty = true;
+    } catch (err) {
+      this.parseErrors++;
+      if (err instanceof PacketParseError) this.emit('parseError', err);
+      else throw err;
+    }
+  }
+
+  control(msg: ControlMessage): void {
+    if (msg.type === 'setTowerMode') this.controls.mode = msg.mode;
+    if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
+    this.dirty = true;
+  }
+
+  viewModel(): OverlayVM {
+    return { sessionTime: this.state.sessionTime, tower: buildTower(this.state, this.controls) };
+  }
+
+  flush(): void {
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.emit('vm', this.viewModel());
+  }
+}

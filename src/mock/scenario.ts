@@ -1,0 +1,305 @@
+/**
+ * Mock Telemetry: 게임 없이 레이스 한 판을 흉내 낸 UDP 패킷 스트림을 만든다.
+ * 같은 seed면 항상 같은 패킷이 나온다 (재현 가능한 입력).
+ *
+ * 시나리오 (기본값)
+ *  - 22대, 트랙 5000m, 총 12랩
+ *  - 포메이션 랩 (safetyCarStatus = 3) → 출발
+ *  - 4랩에 세이프티카 출동, 5랩에 복귀 예고(ENDING), 6랩에 해제
+ *  - 3대가 5~7랩 사이 피트 스톱 (Medium → Hard)
+ *  - 인덱스 21 차량이 8랩에 리타이어
+ *  - 9랩에 섹터 2 옐로 플래그 15초
+ */
+import { ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts';
+import type { EventDetails, LapData } from '../parser/types.ts';
+import {
+  encodeCarStatus,
+  encodeEvent,
+  encodeLapData,
+  encodeParticipants,
+  encodeSession,
+  encodeSessionHistory,
+  type ParticipantInput,
+} from './encode.ts';
+
+export const MOCK_GRID: ParticipantInput[] = [
+  { name: 'VERSTAPPEN', teamId: 478, raceNumber: 3 },
+  { name: 'RUSSELL', teamId: 476, raceNumber: 63 },
+  { name: 'NORRIS', teamId: 484, raceNumber: 1 },
+  { name: 'HADJAR', teamId: 478, raceNumber: 6 },
+  { name: 'LINDBLAD', teamId: 482, raceNumber: 41 },
+  { name: 'ANTONELLI', teamId: 476, raceNumber: 12 },
+  { name: 'LAWSON', teamId: 482, raceNumber: 30 },
+  { name: 'GASLY', teamId: 481, raceNumber: 10 },
+  { name: 'COLAPINTO', teamId: 481, raceNumber: 43 },
+  { name: 'LECLERC', teamId: 477, raceNumber: 16 },
+  { name: 'HAMILTON', teamId: 477, raceNumber: 44 },
+  { name: 'HULKENBERG', teamId: 485, raceNumber: 27 },
+  { name: 'BORTOLETO', teamId: 485, raceNumber: 5 },
+  { name: 'ALBON', teamId: 479, raceNumber: 23 },
+  { name: 'CAMARA', teamId: 483, raceNumber: 51 },
+  { name: 'PEREZ', teamId: 486, raceNumber: 11 },
+  { name: 'PIASTRI', teamId: 484, raceNumber: 81 },
+  { name: 'ALONSO', teamId: 480, raceNumber: 14 },
+  { name: 'BOTTAS', teamId: 486, raceNumber: 77 },
+  { name: 'SAINZ', teamId: 479, raceNumber: 55 },
+  { name: 'STROLL', teamId: 480, raceNumber: 18 },
+  { name: 'BEARMAN', teamId: 483, raceNumber: 87 },
+];
+
+export interface MockOptions {
+  totalLaps?: number;
+  trackLength?: number;
+  /** 기준 랩타임 (초) */
+  lapTime?: number;
+  seed?: number;
+  /** 패킷 간격 (시뮬레이션 시간, ms) */
+  tickMs?: number;
+  formationSeconds?: number;
+}
+
+export interface MockPacket {
+  /** 시뮬레이션 시작 후 경과 ms */
+  t: number;
+  data: Buffer;
+}
+
+/** 결정적 난수 (mulberry32) */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface SimCar {
+  idx: number;
+  pace: number; // 1.0 = 기준. 클수록 빠름
+  dist: number; // totalDistance
+  grid: number;
+  visual: number;
+  stints: { endLap: number; visual: number }[];
+  tyreAge: number;
+  pitStops: number;
+  pitLap: number | null;
+  pitRemaining: number; // 남은 피트 시간 (초)
+  pitElapsed: number;
+  retired: boolean;
+  lastLapMs: number;
+  lapStartT: number;
+  laps: number[];
+}
+
+const SOFT = 16;
+const MEDIUM = 17;
+const HARD = 18;
+
+export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket> {
+  const totalLaps = opts.totalLaps ?? 12;
+  const trackLength = opts.trackLength ?? 5000;
+  const lapTime = opts.lapTime ?? 90;
+  const tick = opts.tickMs ?? 100;
+  const formation = opts.formationSeconds ?? 20;
+  const rand = rng(opts.seed ?? 7);
+  const uid = 0xf125n;
+  const baseSpeed = trackLength / lapTime; // m/s
+  const n = MOCK_GRID.length;
+
+  const cars: SimCar[] = MOCK_GRID.map((_, i) => {
+    const visual = i === 5 || i === 6 || i === n - 1 ? MEDIUM : SOFT;
+    return {
+      idx: i,
+      pace: 1.004 - i * 0.0006 + (rand() - 0.5) * 0.002,
+      dist: -(i * 8 + 10), // 그리드 위치 (출발선 뒤)
+      grid: i + 1,
+      visual,
+      stints: [{ endLap: 255, visual }],
+      tyreAge: 0,
+      pitStops: 0,
+      pitLap: i === 2 ? 5 : i === 6 ? 6 : i === 10 ? 7 : null,
+      pitRemaining: 0,
+      pitElapsed: 0,
+      retired: false,
+      lastLapMs: 0,
+      lapStartT: 0,
+      laps: [],
+    };
+  });
+  const retireIdx = n - 1;
+  const retireLap = 8;
+
+  let t = 0; // ms
+  let scStatus: number = SafetyCarStatus.FormationLap;
+  let scPhase: 'none' | 'deployed' | 'returning' = 'none';
+  let yellowUntil = -1;
+  let raceStarted = false;
+  let finished = false;
+  let lastSession = -Infinity;
+  let lastParticipants = -Infinity;
+  let historyCursor = 0;
+  const events: EventDetails[] = [];
+
+  const header = () => ({ sessionUID: uid, sessionTime: t / 1000, frameIdentifier: Math.floor(t / tick) });
+  const lapOf = (c: SimCar) => Math.max(1, Math.floor(c.dist / trackLength) + 1);
+
+  while (!finished) {
+    const dt = tick / 1000;
+    const leaderLap = Math.max(...cars.filter((c) => !c.retired).map(lapOf));
+
+    // --- 레이스 진행 이벤트 ---
+    if (!raceStarted && t >= formation * 1000) {
+      raceStarted = true;
+      scStatus = SafetyCarStatus.None;
+      for (let l = 1; l <= 5; l++) events.push({ code: 'STLG', numLights: l });
+      events.push({ code: 'LGOT' });
+      cars.forEach((c) => (c.lapStartT = t));
+    }
+    if (raceStarted && scPhase === 'none' && scStatus === SafetyCarStatus.None && leaderLap === 4) {
+      scStatus = SafetyCarStatus.Full;
+      scPhase = 'deployed';
+      events.push({ code: 'SCAR', safetyCarType: 1, eventType: 0 });
+    }
+    if (scPhase === 'deployed' && leaderLap === 5) {
+      scPhase = 'returning';
+      events.push({ code: 'SCAR', safetyCarType: 1, eventType: 1 });
+    }
+    if (scPhase === 'returning' && leaderLap === 6) {
+      scPhase = 'none';
+      scStatus = SafetyCarStatus.None;
+      events.push({ code: 'SCAR', safetyCarType: 1, eventType: 2 });
+    }
+    if (leaderLap === 9 && yellowUntil < 0) yellowUntil = t + 15_000;
+
+    // --- 차량 이동 ---
+    const order = [...cars].filter((c) => !c.retired).sort((a, b) => b.dist - a.dist);
+    for (const c of cars) {
+      if (c.retired) continue;
+      if (!raceStarted) {
+        // 포메이션 랩: 그리드 간격을 유지하며 천천히 한 바퀴. 거리는 음수 구간에서 진행한다고 가정
+        continue;
+      }
+      if (!c.retired && c.idx === retireIdx && lapOf(c) >= retireLap) {
+        c.retired = true;
+        events.push({ code: 'RTMT', vehicleIdx: c.idx, reason: 8 });
+        continue;
+      }
+      let speed = baseSpeed * c.pace * (1 + (rand() - 0.5) * 0.01);
+      if (scStatus === SafetyCarStatus.Full) {
+        // 세이프티카: 앞차 뒤 40m까지 따라붙는다
+        const pos = order.indexOf(c);
+        const ahead = pos > 0 ? order[pos - 1] : undefined;
+        speed = baseSpeed * 0.6;
+        if (ahead && ahead.dist - c.dist > 40) speed = baseSpeed * 0.75;
+      }
+      if (c.pitRemaining > 0) {
+        speed = 22; // 피트 레인 제한 속도 (m/s)
+        c.pitRemaining -= dt;
+        c.pitElapsed += dt;
+        if (c.pitRemaining <= 0) {
+          c.pitStops += 1;
+          c.stints[c.stints.length - 1]!.endLap = lapOf(c);
+          c.visual = HARD;
+          c.stints.push({ endLap: 255, visual: HARD });
+          c.tyreAge = 0;
+        }
+      } else if (c.pitLap !== null && lapOf(c) === c.pitLap && c.pitStops === 0) {
+        c.pitRemaining = 22;
+        c.pitElapsed = 0;
+        c.pitLap = null;
+      }
+      const before = lapOf(c);
+      c.dist += speed * dt;
+      if (lapOf(c) > before) {
+        c.lastLapMs = t - c.lapStartT;
+        c.laps.push(c.lastLapMs);
+        c.lapStartT = t;
+        c.tyreAge += 1;
+      }
+    }
+
+    // --- 패킷 만들기 ---
+    const running = cars.filter((c) => !c.retired).sort((a, b) => b.dist - a.dist);
+    const leader = running[0]!;
+    const posOf = new Map<number, number>();
+    running.forEach((c, i) => posOf.set(c.idx, i + 1));
+    let next = running.length + 1;
+    cars.filter((c) => c.retired).forEach((c) => posOf.set(c.idx, next++));
+
+    if (raceStarted && lapOf(leader) > totalLaps) {
+      events.push({ code: 'CHQF' }, { code: 'RCWN', vehicleIdx: leader.idx });
+      finished = true;
+    }
+
+    for (const e of events.splice(0)) yield { t, data: encodeEvent(e, header()) };
+
+    if (t - lastSession >= 500) {
+      lastSession = t;
+      const zones = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((zoneStart) => ({
+        zoneStart,
+        zoneFlag: t < yellowUntil && zoneStart === 0.45 ? ZoneFlag.Yellow : ZoneFlag.Green,
+      }));
+      yield {
+        t,
+        data: encodeSession({
+          ...header(),
+          totalLaps,
+          trackLength,
+          sessionType: 15,
+          trackId: 31,
+          safetyCarStatus: scStatus,
+          marshalZones: zones,
+          sector2LapDistanceStart: trackLength * 0.35,
+          sector3LapDistanceStart: trackLength * 0.7,
+        }),
+      };
+    }
+    if (t - lastParticipants >= 5000) {
+      lastParticipants = t;
+      yield { t, data: encodeParticipants(MOCK_GRID, header()) };
+    }
+
+    const lap: Partial<LapData>[] = cars.map((c) => {
+      const pos = posOf.get(c.idx)!;
+      const ahead = pos > 1 ? running[pos - 2] : undefined;
+      const toMs = (m: number) => Math.max(0, Math.round((m / (baseSpeed * 0.98)) * 1000));
+      return {
+        carPosition: pos,
+        currentLapNum: raceStarted ? Math.min(lapOf(c), totalLaps) : 1,
+        gridPosition: c.grid,
+        totalDistance: c.dist,
+        lapDistance: ((c.dist % trackLength) + trackLength) % trackLength,
+        deltaToCarInFrontInMS: c.retired || !ahead ? 0 : toMs(ahead.dist - c.dist),
+        deltaToRaceLeaderInMS: c.retired ? 0 : toMs(leader.dist - c.dist),
+        lastLapTimeInMS: c.lastLapMs,
+        currentLapTimeInMS: raceStarted ? t - c.lapStartT : 0,
+        numPitStops: c.pitStops,
+        pitStatus: c.pitRemaining > 0 ? 1 : 0,
+        pitLaneTimerActive: c.pitRemaining > 0 ? 1 : 0,
+        pitLaneTimeInLaneInMS: c.pitRemaining > 0 ? Math.round(c.pitElapsed * 1000) : 0,
+        resultStatus: c.retired ? ResultStatus.Retired : ResultStatus.Active,
+        driverStatus: 4,
+      };
+    });
+    yield { t, data: encodeLapData(lap, header()) };
+    yield {
+      t,
+      data: encodeCarStatus(
+        cars.map((c) => ({ visualTyreCompound: c.visual, actualTyreCompound: c.visual === HARD ? 19 : c.visual === MEDIUM ? 18 : 17, tyresAgeLaps: c.tyreAge })),
+        header(),
+      ),
+    };
+    // Session History: 명세처럼 차량을 돌아가며 한 대씩 보낸다
+    const hc = cars[historyCursor % n]!;
+    historyCursor++;
+    if (raceStarted) {
+      yield { t, data: encodeSessionHistory({ ...header(), carIdx: hc.idx, stints: hc.stints, lapTimesMs: hc.laps }) };
+    }
+
+    t += tick;
+  }
+  yield { t, data: encodeEvent({ code: 'SEND' }, header()) };
+}

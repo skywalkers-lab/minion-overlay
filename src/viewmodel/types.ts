@@ -1,0 +1,65 @@
+/**
+ * 렌더러가 받는 표준 View Model. Debug Renderer와 Broadcast Renderer가 같이 쓴다.
+ * 렌더러는 이 구조만 보고 그린다. 순위 계산, 표시 여부 판단은 모두 logic 계층에서 끝낸다.
+ */
+
+export type TowerMode =
+  | 'interval'
+  | 'leader'
+  | 'currentTyre'
+  | 'startingTyres'
+  | 'gainedLost'
+  | 'pitStops'
+  | 'names';
+
+export type TowerModeSetting = 'auto' | TowerMode;
+
+export type StatusKind = 'formationLap' | 'safetyCar' | 'safetyCarEnding' | 'vsc' | 'vscEnding' | 'redFlag' | 'yellowFlag';
+
+export interface StatusBandVM {
+  kind: StatusKind;
+  label: string;
+  sublabel: string | null;
+  /** 추정 값이 섞였는지 (예: 레드 플래그 해제 시점) */
+  estimated: boolean;
+}
+
+export type TyreLetter = 'S' | 'M' | 'H' | 'I' | 'W' | '?';
+
+export type RowValue =
+  | { kind: 'text'; text: string }
+  | { kind: 'gap'; text: string; seconds: number }
+  | { kind: 'lapped'; text: string; laps: number }
+  | { kind: 'tyre'; letter: TyreLetter; label: string; ageLaps: number | null; estimated: boolean }
+  | { kind: 'delta'; text: string; places: number }
+  | { kind: 'count'; text: string; count: number }
+  | { kind: 'none' };
+
+export interface TowerRowVM {
+  carIndex: number;
+  position: number;
+  code: string;
+  displayName: string;
+  teamName: string;
+  teamColor: string;
+  value: RowValue;
+  highlighted: boolean;
+  inPit: boolean;
+  out: boolean;
+  outLabel: string | null;
+}
+
+export interface TowerVM {
+  visible: boolean;
+  lap: { current: number; total: number; text: string } | null;
+  status: StatusBandVM | null;
+  mode: TowerMode;
+  modeSetting: TowerModeSetting;
+  modeTitle: string | null;
+  rows: TowerRowVM[];
+}
+
+export interface OverlayVM {
+  sessionTime: number;
+  tower: TowerVM;
+}
