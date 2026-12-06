@@ -278,6 +278,7 @@ function renderOthers(vm) {
   renderLapsToGo(vm.lapsToGo ?? null);
   renderBattleCard(vm.battleCard ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
+  renderPitWindow(vm.pitWindow ?? null);
 }
 
 
@@ -784,3 +785,24 @@ function renderTeamRadio(r) {
 }
 
 connect();
+
+// ───────── PIT WINDOW (AE 렌더 pit window.gif) ─────────
+let pwCur = null;
+function renderPitWindow(w) {
+  const layer = $('pitWindow');
+  if (pwCur && (!w || w.id !== pwCur.id)) { const old = pwCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 420); pwCur = null; }
+  if (!w) return;
+  const range = `${w.fromLap}-${w.toLap}`;
+  if (!pwCur) {
+    const root = el('div', 'pw');
+    const head = el('div', 'pw-head', 'PIT WINDOW');
+    const lap = el('div', 'pw-lap'); lap.append(el('span', 'l', 'LAP'), el('b', null, range));
+    const tyre = el('div', `pw-tyre t-${(w.tyre ?? 'none').toLowerCase()}`, w.tyre ?? '—');
+    root.append(head, lap, tyre, el('div', 'pw-cur', 'CURRENT TYRE'), el('i', 'pw-led'));
+    layer.append(root);
+    pwCur = { id: w.id, el: root, lap: lap.querySelector('b'), tyre };
+  }
+  if (pwCur.lap.textContent !== range) pwCur.lap.textContent = range;
+  const t = w.tyre ?? '—';
+  if (pwCur.tyre.textContent !== t) { pwCur.tyre.textContent = t; pwCur.tyre.className = `pw-tyre t-${(w.tyre ?? 'none').toLowerCase()}`; }
+}

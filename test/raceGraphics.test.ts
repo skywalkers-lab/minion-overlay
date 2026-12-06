@@ -113,3 +113,16 @@ test('팀 라디오: 운영자가 띄우면 헤더 → 2초 뒤 인용문, 10초
 test('상단 가운데: 배너와 LAPS TO GO는 동시에 뜨지 않는다', () => {
   assert.ok(frames.every((f) => !(f.vm.topBanner && f.vm.lapsToGo)));
 });
+
+test('PIT WINDOW: 플레이어가 이상 랩 2랩 전에 닿으면 자동으로 한 번, 9초간', () => {
+  const pw = frames.filter((f) => f.vm.pitWindow);
+  assert.ok(pw.length > 0);
+  const w = pw[0]!.vm.pitWindow!;
+  assert.equal(w.fromLap, 5);
+  assert.equal(w.toLap, 8);
+  assert.equal(w.tyre !== undefined, true);
+  const ids = new Set(pw.map((f) => f.vm.pitWindow!.id));
+  assert.equal(ids.size, 1);
+  const span = pw.at(-1)!.t - pw[0]!.t;
+  assert.ok(span >= 8 && span <= 9.5, `span ${span}`);
+});

@@ -264,6 +264,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
           trackLength,
           sessionType: 15,
           trackId: 31,
+          pitStopWindowIdealLap: Math.max(2, Math.round(totalLaps * 0.4)),
+          pitStopWindowLatestLap: Math.max(2, Math.round(totalLaps * 0.4)) + 3,
           safetyCarStatus: scStatus,
           marshalZones: zones,
           sector2LapDistanceStart: trackLength * 0.35,

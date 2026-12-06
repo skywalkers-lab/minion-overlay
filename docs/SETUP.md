@@ -76,6 +76,7 @@ OBS와 별개로, 게임하는 사람 모니터의 게임 화면 위에 같은 �
 | Ctrl+Alt+O | 오버레이 보이기/숨기기 |
 | Ctrl+Alt+T | 타워 보이기/숨기기 (애니메이션) |
 | Ctrl+Alt+H | 온보드 헤일로 HUD 켜기/끄기 |
+| Ctrl+Alt+P | PIT WINDOW 카드 띄우기 (자동으로도 이상 랩 2랩 전에 한 번 뜸) |
 | Ctrl+Alt+Q | 인게임 오버레이 종료 |
 
 - 모니터가 여러 대면 `npm run ingame -- --display 2`처럼 번호를 줍니다.

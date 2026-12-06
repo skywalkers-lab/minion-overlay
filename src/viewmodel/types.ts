@@ -242,6 +242,17 @@ export interface BattleCardVM {
 }
 
 /** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
+export type TyreLabel = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTER' | 'WET';
+
+/** PIT WINDOW 카드 (플레이어 차량 기준) */
+export interface PitWindowVM {
+  id: string;
+  fromLap: number;
+  toLap: number;
+  /** 현재 타이어 (모르면 null) */
+  tyre: TyreLabel | null;
+}
+
 export interface TeamRadioVM {
   id: string;
   lastName: string;
@@ -274,4 +285,5 @@ export interface OverlayVM {
   lapsToGo: LapsToGoVM | null;
   battleCard: BattleCardVM | null;
   teamRadio: TeamRadioVM | null;
+  pitWindow: PitWindowVM | null;
 }
