@@ -11,6 +11,7 @@
 //   Ctrl+Alt+T  타워 보이기/숨기기 (등장·퇴장 애니메이션)
 //   Ctrl+Alt+H  온보드(헤일로 HUD) 켜기/끄기
 //   Ctrl+Alt+P  피트 창 카드 띄우기
+//   Ctrl+Alt+S  섹터 최고 기록 패널 띄우기 (연습·퀄리, 7초)
 //   Ctrl+Alt+Q  종료
 const { app, BrowserWindow, globalShortcut, screen } = require('electron');
 const { spawn } = require('node:child_process');
@@ -110,8 +111,9 @@ app.whenReady().then(async () => {
   globalShortcut.register('Control+Alt+T', () => { towerOn = !towerOn; control({ type: 'towerVisible', on: towerOn }); });
   globalShortcut.register('Control+Alt+H', () => { onboard = !onboard; control({ type: 'onboard', on: onboard }); });
   globalShortcut.register('Control+Alt+P', () => control({ type: 'pitWindow', on: true }));
+  globalShortcut.register('Control+Alt+S', () => control({ type: 'fastestSectors', on: true }));
   globalShortcut.register('Control+Alt+Q', () => app.quit());
-  console.log('[ingame] 오버레이 표시 중. Ctrl+Alt+O 숨기기, Ctrl+Alt+T 타워, Ctrl+Alt+H 헤일로, Ctrl+Alt+P 피트 창, Ctrl+Alt+Q 종료');
+  console.log('[ingame] 오버레이 표시 중. Ctrl+Alt+O 숨기기, Ctrl+Alt+T 타워, Ctrl+Alt+H 헤일로, Ctrl+Alt+P 피트 창, Ctrl+Alt+S 섹터 최고, Ctrl+Alt+Q 종료');
 });
 
 app.on('will-quit', () => {

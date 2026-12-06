@@ -91,6 +91,8 @@ for (const [mode, label] of MODES) {
 $('towerVisible').onchange = (e) => send({ type: 'towerVisible', on: e.target.checked });
 $('onboard').onchange = (e) => send({ type: 'onboard', on: e.target.checked });
 $('radioOn').onclick = () => send({ type: 'teamRadio', carIndex: Number($('radioCar').value), quote: $('radioQuote').value || null });
+$('fsOn').onclick = () => send({ type: 'fastestSectors', on: true });
+$('fsOff').onclick = () => send({ type: 'fastestSectors', on: false });
 $('pitOn').onclick = () => send({ type: 'pitWindow', on: true });
 $('pitOff').onclick = () => send({ type: 'pitWindow', on: false });
 $('radioOff').onclick = () => send({ type: 'teamRadio', carIndex: null, quote: null });

@@ -691,3 +691,36 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .pw-led { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background-color: #7a1712;
   background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 160ms linear both; animation-delay: 440ms; }
 .pw.leaving { animation: fade-out 400ms linear both; }
+
+/* ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps)
+   f14–26: 좁은 평행사변형 태그가 기울어진 채 넓어지며 등장(보라 하프톤), f26–44: 직사각형으로 펴지고 하프톤이 식음,
+   +1.4s: 태그가 왼쪽 칸(작은 SECTOR n + 시간)으로 줄고 오른쪽에 어두운 이름 칸이 열림(10f), 퇴장: 페이드 ~16f */
+.fs-layer { position: absolute; left: 1480px; top: 610px; }
+.fs { display: grid; gap: 16px; }
+.fs-row { position: relative; width: 400px; height: 64px; }
+.fs-tag { position: absolute; left: 0; top: 0; bottom: 0; width: 400px; background: #9a12ad; color: #fff; overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  transition: width 200ms var(--out); animation: fs-tag-in 400ms var(--out) both; }
+@keyframes fs-tag-in {
+  0%   { transform: skewX(-42deg) scaleX(.18); opacity: 0; }
+  15%  { opacity: .7; }
+  60%  { transform: skewX(-38deg) scaleX(.8); opacity: 1; }
+  100% { transform: none; }
+}
+.fs-tag .big { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Position', 'DisplayWide', 'Display', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: .14em; transition: opacity 120ms linear; }
+.fs-tag .small, .fs-tag .time { position: absolute; left: 12px; opacity: 0; transition: opacity 160ms linear 120ms; }
+.fs-tag .small { top: 6px; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .04em; }
+.fs-tag .time { top: 25px; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: .06em; line-height: 1; }
+.fs-who { position: absolute; left: 142px; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end; overflow: hidden;
+  background: #1d1d25; background-image: repeating-linear-gradient(120deg, transparent 0 34px, rgba(255,255,255,.03) 34px 52px), linear-gradient(90deg, transparent 60%, color-mix(in srgb, var(--team, #888) 22%, transparent));
+  opacity: 0; transition: opacity 120ms linear; }
+.fs-who .nm { position: relative; z-index: 1; padding-right: 24px; font-weight: 700; font-size: 34px; color: var(--team, #fff); letter-spacing: .01em; }
+.fs-who .num { position: absolute; right: -4px; top: 50%; transform: translateY(-50%); font-family: 'Number', 'Display', sans-serif; font-style: normal; font-weight: 700; font-size: 70px; line-height: 1;
+  color: transparent; -webkit-text-stroke: 1.5px var(--team, #888); opacity: .55; }
+.fs.expanded .fs-tag { width: 142px; }
+.fs.expanded .fs-tag .big { opacity: 0; }
+.fs.expanded .fs-tag .small, .fs.expanded .fs-tag .time { opacity: 1; }
+.fs.expanded .fs-who { opacity: 1; transition-delay: 60ms; }
+.fs-led { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background-color: #b030c8;
+  background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 360ms linear both; animation-delay: 160ms; }
+.fs.leaving { animation: fade-out 320ms linear both; }

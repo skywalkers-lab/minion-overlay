@@ -23,3 +23,10 @@
 - 공식 서체·팀 로고 로컬 에셋 지원(`npm run assets`, `--assets`), 없으면 무료 서체·색 칩. 방송 렌더러 60fps 구조로 재작성, VM 30Hz.
 - VM 행에 간격 모드용 현재 타이어 글자(`tyre`) 추가.
 - 1단계: UDP 수신, 2026 포맷 파서(6개 패킷), 레이스 상태, 타이밍 타워(7개 모드 + auto), 랩 카운터, 세션 상태 띠, 디버그 렌더러, Mock/녹화/재생, 테스트.
+
+## 2026-12-06 (Renders 자료 반영)
+- FASTEST LAP 배너를 AE 렌더·2026 중계에 맞춰 다시 그림 (한 장 본체, 그라데이션 태그, 쉐브론, KH Interference 태그 서체).
+- 드라이버 번호 서체 Chakra Petch (로컬 에셋 `fonts/number-*`).
+- PIT WINDOW 카드 (게임 피트 창 값, 이상 랩 2랩 전 자동 / Ctrl+Alt+P).
+- FASTEST SECTORS 패널 (연습·퀄리, Ctrl+Alt+S / 디버그 버튼).
+- NEW RACE LEADER 사진 흉상 자동 크롭 (?bust=).

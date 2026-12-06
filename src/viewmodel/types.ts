@@ -253,6 +253,14 @@ export interface PitWindowVM {
   tyre: TyreLabel | null;
 }
 
+/** FASTEST SECTORS 패널 (연습·퀄리, 운영자 표시) */
+export interface FastestSectorsVM {
+  id: string;
+  /** false: SECTOR n 태그만 / true: 시간·이름으로 펼침 */
+  expanded: boolean;
+  rows: { sector: 1 | 2 | 3; time: string | null; lastName: string | null; raceNumber: number | null; teamColor: string | null }[];
+}
+
 export interface TeamRadioVM {
   id: string;
   lastName: string;
@@ -286,4 +294,5 @@ export interface OverlayVM {
   battleCard: BattleCardVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
+  fastestSectors: FastestSectorsVM | null;
 }

@@ -279,6 +279,7 @@ function renderOthers(vm) {
   renderBattleCard(vm.battleCard ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
+  renderFastestSectors(vm.fastestSectors ?? null);
 }
 
 
@@ -805,4 +806,36 @@ function renderPitWindow(w) {
   if (pwCur.lap.textContent !== range) pwCur.lap.textContent = range;
   const t = w.tyre ?? '—';
   if (pwCur.tyre.textContent !== t) { pwCur.tyre.textContent = t; pwCur.tyre.className = `pw-tyre t-${(w.tyre ?? 'none').toLowerCase()}`; }
+}
+
+// ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────
+let fsCur = null;
+function renderFastestSectors(v) {
+  const layer = $('fastestSectors');
+  if (fsCur && (!v || v.id !== fsCur.id)) { const old = fsCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 340); fsCur = null; }
+  if (!v) return;
+  if (!fsCur) {
+    const root = el('div', 'fs');
+    const rows = v.rows.map((r) => {
+      const row = el('div', 'fs-row');
+      const tag = el('div', 'fs-tag');
+      tag.append(el('span', 'big', `SECTOR ${r.sector}`), el('span', 'small', `SECTOR ${r.sector}`), el('b', 'time', r.time ?? '—'));
+      const who = el('div', 'fs-who');
+      if (r.teamColor) who.style.setProperty('--team', r.teamColor);
+      who.append(el('span', 'nm', r.lastName ?? ''), el('i', 'num', r.raceNumber != null ? String(r.raceNumber) : ''));
+      row.append(who, tag, el('i', 'fs-led'));
+      root.append(row);
+      return { row, time: tag.querySelector('.time'), nm: who.querySelector('.nm'), num: who.querySelector('.num'), who };
+    });
+    layer.append(root);
+    fsCur = { id: v.id, el: root, rows };
+  }
+  fsCur.el.classList.toggle('expanded', v.expanded);
+  v.rows.forEach((r, i) => {
+    const d = fsCur.rows[i]; if (!d) return;
+    const t = r.time ?? '—'; if (d.time.textContent !== t) d.time.textContent = t;
+    const n = r.lastName ?? ''; if (d.nm.textContent !== n) d.nm.textContent = n;
+    const num = r.raceNumber != null ? String(r.raceNumber) : ''; if (d.num.textContent !== num) d.num.textContent = num;
+    if (r.teamColor) d.who.style.setProperty('--team', r.teamColor);
+  });
 }
