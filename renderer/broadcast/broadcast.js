@@ -101,7 +101,8 @@ class Row {
     this.fxClass = '';
   }
   setLogo(ok) { this.li.classList.toggle('has-logo', ok); }
-  update(r, t, y, battle = false) {
+  update(r, t, y, battle = false, i = 0) {
+    if (this.i !== i) { this.i = i; this.li.style.setProperty('--i', i); }
     if (this.teamKey !== r.teamKey) {
       this.teamKey = r.teamKey;
       this.chip.style.background = r.teamColor;
@@ -111,16 +112,16 @@ class Row {
     const now = performance.now();
     if (this.prevPos !== null && this.prevPos !== r.position && !r.out) {
       this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
-      this.fxUntil = now + 1400;
+      this.fxUntil = now + 3000; // ▲▼ 약 3초 유지 (06_tower_swap)
     }
     this.prevPos = r.position;
     const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
-    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle ? ' battle' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
+    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
     setText(this.pos, String(r.position));
-    setText(this.name, t.mode === 'names' || r.highlighted || battle ? r.displayName.toUpperCase() : r.code);
+    setText(this.name, t.mode === 'names' || r.highlighted || battle === true ? r.displayName.toUpperCase() : r.code);
     this.pit.hidden = !(r.inPit && !r.out);
     const gapMode = t.mode === 'interval' || t.mode === 'leader' || t.mode === 'qualifying';
-    renderValue(this.val, r.value, t.mode === 'names' || battle || (r.highlighted && gapMode));
+    renderValue(this.val, r.value, t.mode === 'names' || battle === true || (r.highlighted && gapMode));
     const letter = t.mode !== 'names' && r.tyre ? r.tyre.letter : '';
     setText(this.tyre, letter);
     setClass(this.tyre, letter ? `tyre t-${letter}` : 'tyre');
@@ -152,10 +153,52 @@ function renderStatus(s) {
   if (s.sublabel) box.append(el('div', 'sub', s.sublabel));
 }
 
+// 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
+let towerShown = false, towerTimer = 0;
+function setTowerVisible(on, rowCount) {
+  const tower = $('tower');
+  if (on === towerShown) return;
+  towerShown = on;
+  clearTimeout(towerTimer);
+  tower.style.setProperty('--n', rowCount);
+  tower.classList.remove('intro', 'outro');
+  void tower.offsetWidth;
+  if (on) {
+    tower.hidden = false;
+    tower.classList.add('intro');
+    towerTimer = setTimeout(() => tower.classList.remove('intro'), 1500);
+  } else {
+    tower.classList.add('outro');
+    towerTimer = setTimeout(() => { tower.hidden = true; tower.classList.remove('outro'); }, 1470);
+  }
+}
+
+// 선두 배틀 단계 (08_battle_tower, 진입·해제 각 72f)
+// 진입: 흰 와이프 12f → (15f 뒤) 헤더가 내려오고 간격이 벌어짐 → 갭 칸 채움. 해제: 갭 칸 접힘·헤더 제거 → 흰 행이 붙은 채 32f → 사선으로 걷힘 15f
+const BATTLE_OPEN_AFTER = 250, BATTLE_UNWIPE_AT = 870, BATTLE_DONE_AT = 1120;
+let battleSince = 0, battleEndedAt = 0, lastBattle = null;
+function battlePhase(bt, now) {
+  if (bt) {
+    if (!lastBattle || battleEndedAt) { battleSince = now; battleEndedAt = 0; }
+    lastBattle = bt;
+    return { bt, open: now - battleSince >= BATTLE_OPEN_AFTER, rowsState: true };
+  }
+  if (!lastBattle) return { bt: null, open: false, rowsState: false };
+  if (!battleEndedAt) battleEndedAt = now;
+  const dt = now - battleEndedAt;
+  if (dt >= BATTLE_DONE_AT) { lastBattle = null; battleEndedAt = 0; return { bt: null, open: false, rowsState: false }; }
+  return { bt: lastBattle, open: false, rowsState: dt >= BATTLE_UNWIPE_AT ? 'unwipe' : true };
+}
+
 function render(vm) {
   const t = vm.tower;
   const tower = $('tower');
-  tower.hidden = !t.visible;
+  setTowerVisible(!!t.visible, t.rows.length);
+  if (!t.visible) {
+    // 퇴장 중에도 나머지 그래픽은 그린다
+    renderOthers(vm);
+    return;
+  }
   const dense = !!t.status || !!t.modeTitle;
   tower.classList.toggle('dense', dense);
   const rowH = dense ? 35 : 39; // 참고 템플릿: 39px, 상태 띠가 있으면 촘촘하게
@@ -172,10 +215,15 @@ function render(vm) {
     $('status').hidden = !t.status;
     if (t.status) renderStatus(t.status);
   }
-  if ((t.modeTitle ?? '') !== lastTitle) {
-    lastTitle = t.modeTitle ?? '';
-    $('modeTitle').hidden = !t.modeTitle;
-    $('modeTitle').textContent = lastTitle;
+  const now = performance.now();
+  const bp = battlePhase(t.battle, now);
+  // 배틀 헤더는 간격이 벌어질 때 함께 내려온다
+  const title = t.battle ? (bp.open ? t.modeTitle ?? '' : '') : bp.bt ? '' : t.modeTitle ?? '';
+  if (title !== lastTitle) {
+    lastTitle = title;
+    $('modeTitle').hidden = !title;
+    $('modeTitle').textContent = title;
+    $('modeTitle').classList.toggle('battle', !!t.battle);
   }
 
   const rows = $('rows');
@@ -183,19 +231,24 @@ function render(vm) {
   const elimAt = t.eliminationFrom; // 이 순위부터 탈락
   const ELIM_H = 26;
   const elim = $('elimLabel');
+  if (elimAt && elim.hidden) { // 처음 생길 때 틈은 4f 스냅
+    rows.classList.add('snap');
+    setTimeout(() => rows.classList.remove('snap'), 150);
+  }
   elim.hidden = !elimAt;
   if (elimAt) elim.style.transform = `translate3d(0, ${(elimAt - 1) * rowH}px, 0)`;
-  // 선두 배틀: 맨 위 count대는 얇은 풀네임 바, 그 사이에 큰 간격 칸
-  const bt = t.battle;
-  const BATTLE_ROW = 28, GAP_H = 46;
-  renderBattleGaps(bt, rowH, BATTLE_ROW, GAP_H);
+  // 선두 배틀: 맨 위 count대는 흰 풀네임 행, 그 사이에 큰 간격 칸 (열린 뒤에만 높이를 차지)
+  const bt = bp.bt;
+  const BATTLE_ROW = 32, GAP_H = 64;
+  const gapH = bp.open ? GAP_H : 0;
+  renderBattleGaps(bt, bp.open, BATTLE_ROW, GAP_H);
   let y = 0;
   const keep = new Set();
   t.rows.forEach((r, i) => {
     const inBattle = !!bt && i < bt.count;
     if (elimAt && r.position === elimAt) y += ELIM_H;
     const rowY = y;
-    y += inBattle ? BATTLE_ROW + (i < bt.count - 1 ? GAP_H : 0) : rowH;
+    y += inBattle ? BATTLE_ROW + (i < bt.count - 1 ? gapH : 0) : rowH;
     let row = rowEls.get(r.carIndex);
     if (!row) {
       row = new Row(r.carIndex);
@@ -204,11 +257,15 @@ function render(vm) {
       rows.append(row.li);
       requestAnimationFrame(() => requestAnimationFrame(() => (row.li.style.transition = '')));
     }
-    row.update(r, t, rowY, inBattle);
+    row.update(r, t, rowY, inBattle ? bp.rowsState : false, i);
     keep.add(r.carIndex);
   });
   rows.style.height = `${y}px`;
   for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
+  renderOthers(vm);
+}
+
+function renderOthers(vm) {
   if (vm.lapTimers) renderLapTimers(vm.lapTimers);
   renderSectorFlag(vm.sectorFlag ?? null);
   renderResultCard(vm.resultCard ?? null);
@@ -221,27 +278,30 @@ function render(vm) {
 
 // 배틀 간격 칸: 팀 색 하프톤이 왼쪽→오른쪽으로 쓸고, 숫자가 굴러서 확정된 뒤 어둡게 식는다
 const battleGapEls = [];
-function renderBattleGaps(bt, rowH, rowB, gapH) {
+function renderBattleGaps(bt, open, rowB, gapH) {
   const rows = $('rows');
   const n = bt ? bt.count - 1 : 0;
   while (battleGapEls.length < n) {
-    const g = el('li', 'battle-gap'); const v = el('span', 'v'); g.append(v, el('i', 'sweep'));
+    const g = el('li', 'battle-gap closed'); g.hidden = true; const v = el('span', 'v'); g.append(v, el('i', 'sweep'));
     rows.append(g); battleGapEls.push({ g, v });
   }
   battleGapEls.forEach((b, i) => {
     const on = i < n;
     if (!on) { if (!b.g.hidden) b.g.hidden = true; return; }
-    if (b.g.hidden) { b.g.hidden = false; b.g.classList.remove('enter'); void b.g.offsetWidth; b.g.classList.add('enter'); }
+    if (b.g.hidden) { b.g.hidden = false; b.g.classList.add('closed'); b.g.classList.remove('enter'); b.wasOpen = false; }
+    if (open && !b.wasOpen) { b.g.classList.remove('closed'); void b.g.offsetWidth; b.g.classList.add('enter'); }
+    if (!open && b.wasOpen) b.g.classList.add('closed');
+    b.wasOpen = open;
     b.g.style.setProperty('--accent', bt.colors[i]);
-    b.g.style.transform = `translate3d(0, ${(i + 1) * rowB + i * gapH}px, 0)`;
+    b.g.style.transform = `translate3d(0, ${(i + 1) * rowB + i * (open ? gapH : 0)}px, 0)`;
     setText(b.v, bt.gaps[i]);
   });
 }
 
 // ───────── 하단 랩 타이머 ─────────
 // 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
-const LT_COLUMNS = { 1: [516], 2: [516, 1161], 3: [390, 775, 1161] };
-const LT_REFLOW_PAUSE = 580; // 기존 칸이 자리를 옮기고(300ms) 잠깐 쉰 뒤(280ms) 새 칸 등장
+const LT_COLUMNS = { 1: [515], 2: [515, 1163], 3: [402, 777, 1152] };
+const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)
 const ltSlots = new Map(); // id → { el, parts, phase, time, column }
 
 const sponsorImg = new Image();
@@ -288,8 +348,8 @@ function ltSetTime(slot, s) {
     return;
   }
   // 단계가 바뀌면 세로 롤 (랩 완료는 내려앉기)
-  for (const old of [...box.children]) { old.className = 'out'; setTimeout(() => old.remove(), 120); }
-  const n = el('span', s.phase === 'finished' ? 'land' : 'in', s.time);
+  for (const old of [...box.children]) { old.className = 'out'; setTimeout(() => old.remove(), 320); }
+  const n = el('span', 'in', s.time);
   box.append(n);
 }
 
@@ -337,8 +397,11 @@ function renderLapTimers(lt) {
   for (const [id, slot] of ltSlots) {
     if (seen.has(id)) continue;
     ltSlots.delete(id);
+    // 퇴장 순서 (01_laptimer exit): 탭 페이드 → 섹터 바 노랑 → 본체 12f 페이드
     slot.el.classList.add('leaving');
-    setTimeout(() => slot.el.remove(), 200);
+    setTimeout(() => slot.el.classList.add('warn'), 600);
+    setTimeout(() => slot.el.classList.add('gone'), 900);
+    setTimeout(() => slot.el.remove(), 1120);
   }
 }
 
@@ -452,6 +515,7 @@ function renderLiveSpeed(v) {
     lsCur = { id: v.id, el: root, hn, kv, mv };
   }
   lsCur.el.classList.toggle('named', v.header === 'name');
+  lsCur.el.classList.toggle('fast', v.gauge.speedKmh >= 200);
   setText(lsCur.hn, v.gauge.name);
   lsCur.hn.style.color = v.gauge.teamColor;
   setText(lsCur.kv, String(v.gauge.speedKmh));
@@ -567,7 +631,7 @@ function renderTopBanner(b) {
   if (b.kind === 'penalty') tbCur.el.classList.toggle('expanded', b.expanded);
 }
 
-// ───────── N LAPS TO GO (4-7): 빨간 사선 조각 두 개가 내려와 합쳐지고 글리치 조립 후 글자 ─────────
+// ───────── N LAPS TO GO (10_laps_to_go): 빨간 평면 플립 → 양끝 LED 블록이 모임 → 글자 가운데부터, 유지 중 빨강 스윕 반복 ─────────
 let ltgCur = null;
 function renderLapsToGo(v) {
   const layer = $('lapsToGo');
@@ -578,7 +642,7 @@ function renderLapsToGo(v) {
     const txt = el('div', 'tx');
     if (v.laps !== null) { txt.append(el('b', null, String(v.laps)), el('span', null, v.text.replace(/^\d+\s*/, ''))); }
     else txt.append(el('span', null, v.text));
-    root.append(el('i', 'shard a'), el('i', 'shard b'), el('i', 'glitch'), txt);
+    root.append(el('i', 'red'), el('i', 'px l'), el('i', 'px r'), txt);
     layer.append(root);
     ltgCur = { id: v.id, el: root };
   }

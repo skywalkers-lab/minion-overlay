@@ -18,9 +18,24 @@
   --accent: #e10600;
   --yellow: #ffd600;
   --tower-w: 252px;
-  --swap: 730ms;            /* AE 템플릿: 순위 교체 22프레임 */
-  --ease: cubic-bezier(.5, 0, .15, 1);
+  --swap: 340ms;            /* 중계 실측: 순위 교체 15–20f(60fps), 감속 */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --out: cubic-bezier(.25, .55, .3, 1); /* 플립인·확장 공통 감속 (실측: 3f마다 크기 .3/.45/.6/.8/.95/1) */
 }
+/* 하프톤 LED 덮개: screen 합성이라 어두운 바탕은 강조색 점무늬, 흰 글자는 그대로 비친다 (중계처럼 글자가 하프톤 위로 보임) */
+.lt-led, .rc-led, .ls-led, .tb-led, .sf-led { mix-blend-mode: screen; }
+/* 공통 모션 (clips/INDEX.md 실측)
+   등장: 눕힌 평면이 일어서며 넓어짐 18f + 강조색 하프톤이 차콜로 식음 6–12f
+   퇴장: 이동 없는 opacity 페이드 9–12f */
+@keyframes flip-in {
+  0%   { transform: perspective(700px) rotateX(80deg) scale(.55, .35) skewX(-28deg); opacity: 0; }
+  6%   { transform: perspective(700px) rotateX(76deg) scale(.58, .40) skewX(-26deg); opacity: .45; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes led-cool { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wipe-lr { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; overflow: hidden; }
 body.preview { background: #3a3d44 linear-gradient(135deg, #2a2d33, #4a4f58); }
@@ -70,7 +85,14 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lap b { font-weight: 700; font-size: 27px; }
 .lap .total { color: rgba(255,255,255,.8); }
 
-.status { text-align: center; text-transform: uppercase; animation: wipe .4s var(--ease); }
+.status { text-align: center; text-transform: uppercase; }
+/* 상태 띠 (중계 14_sc_tower): 목록이 밀려 내려가며 띠가 열리고(감속) 어두운 올리브 → 노랑으로 밝아짐 20f,
+   아래 줄은 위에서 펼쳐짐. 띠 내용이 바뀌면(YELLOW → SC) 새 내용이 같은 방식으로 겹쳐 들어온다 */
+.status .main, .status .sub { overflow: hidden; animation: st-open 330ms var(--out) both; }
+.status .sub { animation-delay: 200ms; animation-duration: 200ms; }
+@keyframes st-open { from { max-height: 0; opacity: .35; } to { max-height: 100px; opacity: 1; } }
+.status.yellowFlag .main, .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main { animation-name: st-open, st-yellow; }
+@keyframes st-yellow { from { background-color: #5d5520; } to { background-color: var(--yellow); } }
 .status .main { display: block; padding: 7px 10px 5px; font-weight: 900; font-size: 24px; line-height: 1; }
 .status .sub { display: block; padding: 6px 10px 4px; background: var(--panel); font-size: 19px; }
 .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main, .status.yellowFlag .main { background: var(--yellow); color: #111; }
@@ -87,6 +109,10 @@ body.has-brand-logo .brand-fallback { display: none; }
   font-weight: 700; font-size: 21px; text-transform: uppercase; border-bottom: 3px solid var(--accent);
   animation: wipe .4s var(--ease);
 }
+/* BATTLE FOR 1ST 헤더 (중계 08_battle_tower): 남색 40px, 위에서 내려오며 생김 */
+.mode-title.battle { height: 40px; line-height: 42px; background: #150f1f; border-bottom: 0; font-size: 20px;
+  animation: mt-drop 230ms var(--out) both; transform-origin: 50% 0; }
+@keyframes mt-drop { from { transform: translateY(-40%) scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* 행: 절대 위치 + transform 이동 (60fps 합성) */
@@ -99,7 +125,7 @@ body.has-brand-logo .brand-fallback { display: none; }
   transition: transform var(--swap) var(--ease), width .3s var(--ease), background-color .3s, color .3s;
 }
 .tower.dense .row { font-size: 20px; }
-.row .pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 21px; padding-top: 2px; }
+.row .pos { position: relative; height: 100%; display: grid; transition: color 130ms; place-items: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 21px; padding-top: 2px; }
 .row.p1 .pos { background: var(--accent); }
 .row .team { position: relative; height: 100%; display: grid; place-items: center; }
 .row .chip { width: 20px; height: 16px; transform: skewX(-18deg); border-radius: 2px; }
@@ -134,22 +160,49 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row.out { color: var(--muted); }
 .row.out .team { opacity: .4; }
 
-/* 순위 변동 표시 (AE 템플릿의 Gain/Lose Position Effect 자리) */
-.row.gain::after, .row.lose::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; animation: flash 1.4s ease-out forwards; }
-.row.gain::after { background: #2fd36b; }
-.row.lose::after { background: var(--accent); }
-@keyframes flash { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+/* 순위 변동 ▲▼ (중계 06_tower_swap): 교체와 동시에 순위 숫자 대신 ▲(초록)/▼(빨강) 약 3초,
+   새 1위는 0.7초 뒤 칸이 빨강으로 채워짐(5f). 숫자 복귀는 8f 크로스 페이드 */
+.row.gain .pos, .row.lose .pos { color: transparent !important; transition: none; }
+.row.gain .pos::before, .row.lose .pos::before { content: ''; position: absolute; left: 50%; top: 50%; margin: -5px 0 0 -7px;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; }
+.row.gain .pos::before { border-bottom: 11px solid #30c040; }
+.row.lose .pos::before { border-top: 11px solid #c8102e; }
+.row.p1.gain .pos { animation: p1-fill 780ms linear both; }
+.row.p1.gain .pos::before { border-bottom-color: #fff; }
+@keyframes p1-fill { 0%, 90% { background-color: rgba(225, 6, 0, 0); } 100% { background-color: var(--accent); } }
+
+/* 타워 등장 (중계 04_tower_quali enter, 88f): 패널이 위에서 내려옴 16f → 빨간 세로 줄 2개가 자랐다 위에서 걷힘
+   → 행 내용이 아래에서 위로 스크롤(슬롯머신) 16f, 행마다 시차 → 1위 배지 */
+.tower.intro .rows { animation: tw-drop 270ms var(--out) both; animation-delay: 60ms; }
+@keyframes tw-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.tower.intro .rows::before { content: ''; position: absolute; z-index: 5; left: 60px; top: 0; width: 30px; height: 100%;
+  background: linear-gradient(90deg, #e10600 0 10px, transparent 10px 20px, #e10600 20px 30px);
+  animation: tw-stripes 470ms linear both; animation-delay: 200ms; }
+@keyframes tw-stripes { 0% { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); } 43% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 14px)); }
+  60% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 14px)); } 100% { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); } }
+.tower.intro .row > * { animation: tw-scroll 270ms var(--out) both; animation-delay: calc(530ms + var(--i, 0) * 12ms); }
+@keyframes tw-scroll { from { transform: translateY(calc(var(--row-h) * 2)); opacity: 0; } 40% { opacity: .5; } to { transform: none; opacity: 1; } }
+.tower.intro .row.p1 > .pos { animation: tw-scroll 270ms var(--out) both, p1-fill 1000ms linear both; animation-delay: calc(530ms + var(--i, 0) * 12ms), 0ms; }
+/* 타워 퇴장 (88f): 행 내용이 위로 스크롤되며 빠짐 → 빈 패널이 위로 말려 올라감 → 헤더가 사선으로 잘려 사라짐 */
+.tower.outro .row > * { animation: tw-scroll-out 400ms ease-in both; animation-delay: calc(var(--n, 20) * 10ms - var(--i, 0) * 10ms); }
+@keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
+.tower.outro .rows, .tower.outro .status, .tower.outro .mode-title { animation: tw-roll-up 470ms cubic-bezier(.6, 0, .3, 1) both; animation-delay: 530ms; }
+@keyframes tw-roll-up { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+.tower.outro .brand, .tower.outro .lap { animation: tw-diag-out 200ms ease-in both; animation-delay: 1070ms; }
+@keyframes tw-diag-out { from { clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%); } to { clip-path: polygon(0 100%, 0 100%, -40% 100%, 0 100%); } }
 
 .conn { position: fixed; right: 8px; bottom: 8px; font: 12px sans-serif; color: #fff; background: rgba(200,0,0,.8); padding: 2px 6px; border-radius: 3px; }
 
 /* ───────── 하단 랩 타이머 (퀄리파잉) ─────────
    치수: 중계 1080p 실측. 슬롯 370x132, 위쪽 y=897.
-   모션: graphics_analysis.md 1장. 플립인 18f, 하프톤 → 차콜 12f(6f 지연), 이름 마스크, 부가 요소 시간차, 숫자 롤 6f, 퇴장 10f 페이드 */
+   모션: clips/01_laptimer 실측 (60fps). 플립인 18f → 하프톤 강조색이 차콜로 12f, 이름은 오른쪽부터 마스크 리빌,
+   로고·타이어 +18f, 언더라인 가운데서 양옆 +18f(3f), 순위·섹터 라벨 +24f. 재배치 24f 감속 후 9f 쉬고 새 칸.
+   섹터 통과: 라벨 먼저 → 9f 뒤 값이 위에서 내려오는 롤 9f + 착지 6f. 퇴장: 스폰서 탭 15f → 섹터 바 노랑 → 본체 12f 페이드 */
 .lap-timers { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
 .lt-slot {
   --accent: #e10600;
   position: absolute; left: 0; top: 897px; width: 370px;
-  transition: transform 300ms cubic-bezier(.2,.8,.2,1);
+  transition: transform 400ms cubic-bezier(.1, .75, .2, 1);
   will-change: transform;
 }
 .lt-body {
@@ -157,40 +210,33 @@ body.has-brand-logo .brand-fallback { display: none; }
   background-color: rgba(34, 34, 40, 0.9);
   background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.025) 0 2px, transparent 2px 9px);
   transform-origin: 50% 100%;
-  animation: lt-flip 300ms cubic-bezier(.2,.8,.2,1) both;
+  animation: flip-in 300ms var(--out) both;
   animation-delay: var(--enter-delay, 0ms);
-}
-@keyframes lt-flip {
-  0%   { transform: perspective(700px) rotateX(80deg) scale(.55, .35) skewX(-28deg); opacity: 0; }
-  4%   { transform: perspective(700px) rotateX(78deg) scale(.56, .37) skewX(-27deg); opacity: .35; }
-  60%  { opacity: 1; }
-  100% { transform: none; opacity: 1; }
 }
 /* 하프톤 LED: 강조색 점무늬가 덮였다가 식는다 */
 .lt-led {
   position: absolute; inset: 0; z-index: 3; pointer-events: none;
-  background-color: var(--accent);
+  background-color: #d0102a; /* 랩 타이머 하프톤은 팀과 무관하게 빨강 (ALONSO/애스턴도 빨강) */
   background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%);
   background-size: 5px 5px;
-  animation: lt-led 500ms linear both;
-  animation-delay: var(--enter-delay, 0ms);
+  animation: led-cool 200ms linear both;
+  animation-delay: calc(var(--enter-delay, 0ms) + 250ms);
 }
-@keyframes lt-led { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 
 .lt-head { height: 42px; display: grid; grid-template-columns: 34px 36px 1fr 34px; align-items: center; background: rgba(30, 30, 36, .92); }
 .lt-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 22px; background: rgba(255,255,255,.06); }
-.lt-pos.p1 { background: #e10600; }
-.lt-pos.has-pos { animation: lt-pop 200ms cubic-bezier(.2,.8,.2,1); }
+.lt-pos.p1 { background: #e10600; animation: lt-badge 100ms linear both; }
+@keyframes lt-badge { from { background-color: rgba(225,6,0,.3); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 4px 4px; } to { background-color: #e10600; } }
 .lt-team { display: grid; place-items: center; }
 .lt-team img { max-width: 26px; max-height: 18px; object-fit: contain; }
 .lt-team .chip { width: 16px; height: 14px; transform: skewX(-18deg); border-radius: 2px; }
 .lt-name { font-weight: 700; font-size: 22px; letter-spacing: .02em; padding-top: 2px; white-space: nowrap; overflow: hidden;
-  animation: lt-reveal 140ms linear both; animation-delay: calc(var(--enter-delay, 0ms) + 130ms); }
+  animation: lt-reveal 150ms linear both; animation-delay: calc(var(--enter-delay, 0ms) + 100ms); }
 @keyframes lt-reveal { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
-.lt-tyre { text-align: center; font-weight: 700; font-size: 18px; animation: lt-fade 120ms both; animation-delay: calc(var(--enter-delay, 0ms) + 250ms); }
-.lt-pos, .lt-team { animation: lt-fade 120ms both; animation-delay: calc(var(--enter-delay, 0ms) + 250ms); }
-.lt-pos { animation-delay: calc(var(--enter-delay, 0ms) + 380ms); }
-.lt-line { height: 3px; background: var(--accent); transform-origin: 50% 50%; animation: lt-grow 160ms ease-out both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
+.lt-tyre { text-align: center; font-weight: 700; font-size: 18px; animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
+.lt-team { animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
+.lt-head > .lt-pos { animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 400ms); }
+.lt-line { height: 3px; background: var(--accent); transform-origin: 50% 50%; animation: lt-grow 70ms ease-out both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
 @keyframes lt-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes lt-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lt-pop { from { transform: scale(.6); } to { transform: scale(1); } }
@@ -199,25 +245,32 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-slot.has-ref .lt-main { justify-content: flex-start; padding-left: 26px; }
 .lt-time { position: relative; height: 42px; display: inline-grid; overflow: hidden; font-weight: 700; font-size: 34px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lt-time span { grid-area: 1 / 1; line-height: 44px; }
-.lt-time span.in { animation: lt-roll-in 100ms ease-out both; }
-.lt-time span.out { animation: lt-roll-out 100ms ease-in both; }
-.lt-time span.land { animation: lt-land 140ms ease-out both; }
-@keyframes lt-roll-in { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes lt-roll-out { from { transform: none; } to { transform: translateY(-100%); } }
-@keyframes lt-land { from { transform: translateY(-5px); color: rgba(255,255,255,.45); } to { transform: none; color: #fff; } }
+/* 세로 롤: 새 값이 위에서 내려오고 이전 값은 아래로 빠진다 (9f), 9f 늦게 시작. 끝에 3–5px 내려앉으며 밝아짐 (6f) */
+.lt-time span.in { animation: lt-roll-in 250ms linear both; animation-delay: 150ms; }
+.lt-time span.out { animation: lt-roll-out 150ms ease-in both; animation-delay: 150ms; }
+@keyframes lt-roll-in {
+  0%   { transform: translateY(-100%); color: rgba(255,255,255,.45); animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+  60%  { transform: translateY(-5px); color: rgba(255,255,255,.6); animation-timing-function: ease-out; }
+  100% { transform: none; color: #fff; }
+}
+@keyframes lt-roll-out { from { transform: none; } to { transform: translateY(100%); } }
 .lt-slot.invalid .lt-time { color: rgba(255,255,255,.45); text-decoration: line-through; text-decoration-thickness: 2px; }
 .lt-delta { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; animation: lt-fade 100ms both; }
 .lt-delta.faster { color: #2fd36b; }
 .lt-delta.slower { color: #ffd600; }
 .lt-delta:empty { display: none; }
-.lt-ref { margin-left: auto; padding-right: 14px; text-align: right; line-height: 1.1; animation: lt-fade 170ms both; animation-delay: 600ms; }
+.lt-ref { margin-left: auto; padding-right: 14px; text-align: right; line-height: 1.1; animation: lt-fade 200ms both; }
 .lt-ref:empty { display: none; }
 .lt-ref .t { font-size: 17px; font-variant-numeric: tabular-nums; }
 .lt-ref .n { font-size: 13px; color: rgba(255,255,255,.6); font-weight: 700; letter-spacing: .03em; }
 
 .lt-sectors { position: relative; height: 32px; display: grid; grid-template-columns: repeat(3, 1fr); }
 .lt-sec { position: relative; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.55); letter-spacing: .04em;
-  animation: lt-fade 150ms both; animation-delay: calc(var(--enter-delay, 0ms) + 380ms); }
+  animation: lt-fade 100ms both; animation-delay: calc(var(--enter-delay, 0ms) + 400ms); }
+/* 처음엔 S2 하나만 보이다가 S1·S3가 양옆으로 펼쳐짐 */
+.lt-sec:nth-child(1) { animation-name: lt-sec-l; } .lt-sec:nth-child(3) { animation-name: lt-sec-r; }
+@keyframes lt-sec-l { from { opacity: 0; transform: translateX(60%); } to { opacity: 1; transform: none; } }
+@keyframes lt-sec-r { from { opacity: 0; transform: translateX(-60%); } to { opacity: 1; transform: none; } }
 .lt-sec::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.42); transition: background-color .15s; }
 .lt-sec.active { color: #fff; }
 .lt-sec.overall { color: #b23cff; } .lt-sec.overall::after { background: #a020f0; }
@@ -225,14 +278,17 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-sec.slower { color: #ffd600; } .lt-sec.slower::after { background: #e8c200; }
 
 /* 랩 완료 후 위에 붙는 스폰서 탭 (로컬 에셋 있을 때만) */
-.lt-tag { position: absolute; left: 0; bottom: 100%; height: 26px; padding: 4px 10px; background: rgba(18,18,22,.95); display: none; }
+.lt-tag { position: absolute; left: 10px; bottom: 100%; margin-bottom: 2px; height: 26px; padding: 4px 10px; background: rgba(18,18,22,.95); display: none; opacity: 0; transition: opacity 250ms linear; }
 .lt-tag img { height: 18px; }
-body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: lt-fade 200ms both; animation-delay: 250ms; }
+/* 섹터 통과·랩 완료 때 슬롯 위에 붙는 스폰서 탭: 15–20f 페이드 */
+body.has-timing-sponsor .lt-tag { display: block; }
+.lt-slot.split .lt-tag, .lt-slot.finished .lt-tag { opacity: 1; transition-duration: 300ms; transition-delay: 50ms; }
 
-/* 퇴장: 10f 페이드, 유리처럼 밝아짐 */
-.lt-slot.leaving .lt-tag { display: none !important; }
-.lt-slot.leaving .lt-body { animation: lt-leave 170ms ease-in both; }
-@keyframes lt-leave { from { opacity: 1; filter: none; } to { opacity: 0; filter: brightness(1.8) saturate(.2); } }
+/* 퇴장 순서: 탭 15f 페이드 → 섹터 바 노랑 → 본체 12f 페이드(반투명 유리처럼 밝아지며) */
+.lt-slot.leaving .lt-tag { opacity: 0; transition-duration: 250ms; transition-delay: 0ms; }
+.lt-slot.leaving.warn .lt-sec::after { background: #e8c200; }
+.lt-slot.leaving.gone .lt-body { animation: lt-leave 200ms linear both; }
+@keyframes lt-leave { from { opacity: 1; filter: none; } 40% { opacity: .7; filter: brightness(1.6) saturate(.3); } to { opacity: 0; filter: brightness(1.8) saturate(.2); } }
 
 /* ───────── 퀄리 타워 ───────── */
 .lap.clock { text-align: left; padding-left: 16px; font-size: 19px; }
@@ -248,6 +304,9 @@ body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: l
   transition: transform var(--swap) var(--ease); will-change: transform;
 }
 .elim-label[hidden] { display: none; }
+.elim-label:not([hidden]) { animation: fade-in 130ms linear both; animation-delay: 130ms; }
+/* 탈락 구역이 처음 생길 때 틈은 4f 안에 스냅 (중계 04_tower_quali elim_zone) */
+.rows.snap .row, .rows.snap .elim-label { transition-duration: 70ms !important; }
 
 /* ───────── 최고 섹터 플래그 (중계 3-3) ───────── */
 .sector-flag-layer { position: absolute; left: 384px; top: 42px; }
@@ -256,8 +315,8 @@ body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: l
   position: absolute; left: 0; top: 10px; width: 390px; height: 30px; overflow: hidden;
   background-color: var(--purple);
   background-image: repeating-linear-gradient(-60deg, rgba(255,255,255,.07) 0 6px, transparent 6px 22px);
-  transform-origin: 0 50%;
-  animation: sf-flip 300ms cubic-bezier(.2,.8,.2,1) both;
+  transform-origin: 50% 50%; /* 가운데에서 좌우로 넓어짐 (04b_sector_flag) */
+  animation: sf-flip 300ms var(--out) both;
   transition: width 260ms cubic-bezier(.2,.8,.2,1), height 260ms cubic-bezier(.2,.8,.2,1), top 260ms cubic-bezier(.2,.8,.2,1);
 }
 @keyframes sf-flip {
@@ -265,7 +324,7 @@ body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: l
   5%   { opacity: .5; }
   100% { transform: none; opacity: 1; }
 }
-.sf-led { position: absolute; inset: 0; background-color: var(--purple); background-image: radial-gradient(circle, rgba(255,255,255,.35) 36%, transparent 42%); background-size: 5px 5px; animation: lt-led 600ms linear both; }
+.sf-led { position: absolute; inset: 0; background-color: var(--purple); background-image: radial-gradient(circle, rgba(255,255,255,.35) 36%, transparent 42%); background-size: 5px 5px; animation: led-cool 120ms linear both; animation-delay: 330ms; }
 .sf-sec .lbl { position: absolute; left: 0; right: 0; top: 0; line-height: 31px; text-align: center; font-weight: 700; font-size: 19px; letter-spacing: .05em; transition: top 260ms, line-height 260ms, font-size 260ms, text-align 0s 130ms, padding 260ms; }
 .sf-sec .t { position: absolute; left: 10px; top: 20px; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(10px); transition: opacity 180ms 120ms, transform 220ms 120ms cubic-bezier(.2,.8,.2,1); }
 .sf.expanded .sf-sec { width: 135px; height: 50px; top: 0; }
@@ -279,7 +338,7 @@ body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: l
 .sf.expanded .sf-name { clip-path: inset(0 0 0 0); }
 .sf-name .n { position: absolute; left: 22px; top: 0; line-height: 54px; font-weight: 700; font-size: 26px; letter-spacing: .02em; }
 .sf-name .num { position: absolute; right: 10px; top: -10px; font-style: normal; font-weight: 900; font-size: 66px; line-height: 1; color: transparent; -webkit-text-stroke: 1.5px; opacity: .45; }
-.sf.leaving { animation: lt-leave 170ms ease-in both; }
+.sf.leaving { animation: fade-out 150ms linear both; } /* 9f */
 
 /* ───────── 랩 결과 카드 (중계 3-4) ───────── */
 .result-card-layer { position: absolute; left: 570px; top: 942px; }
@@ -290,12 +349,14 @@ body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: l
   background-color: rgba(28, 30, 44, .93);
   background-image: linear-gradient(105deg, transparent 62%, rgba(255,255,255,.035) 62% 74%, transparent 74%);
   transform-origin: 50% 100%;
-  animation: lt-flip 300ms cubic-bezier(.2,.8,.2,1) both;
+  animation: flip-in 300ms var(--out) both;
 }
-.rc-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: rc-led 520ms linear both; }
-@keyframes rc-led { 0%, 30% { opacity: .9; } 100% { opacity: 0; } }
-.rc-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 44px; background: rgba(255,255,255,.06);
-  animation: rc-wipe 160ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 120ms; }
+/* 05_result_card: 기하 18f, 팀 색 하프톤은 f81–102(21f)에 걸쳐 식고, 순위 칸은 줄무늬 하프톤 → 단색으로 채워지며 숫자가 커짐 */
+.rc-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 350ms linear both; animation-delay: 300ms; }
+.rc-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 44px; background-color: rgba(255,255,255,.06);
+  animation: rc-wipe 160ms var(--out) both; animation-delay: 120ms; }
+.rc-pos.p1, .rc-pos.elim { animation: rc-wipe 160ms var(--out) both, rc-fill 650ms linear both; animation-delay: 120ms, 0ms; }
+@keyframes rc-fill { 0%, 45% { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.25) 0 2px, transparent 2px 5px); background-color: color-mix(in srgb, var(--accent) 50%, transparent); font-size: 32px; } 100% { font-size: 44px; } }
 .rc-pos.elim { background: #6d0f1f repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 7px); }
 .rc-pos.p1 { background: #e10600; }
 @keyframes rc-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -314,65 +375,74 @@ body.has-timing-sponsor .lt-slot.finished .lt-tag { display: block; animation: l
 .rc-tyre .w { font-size: 18px; }
 .rc-tag { position: absolute; left: 6px; bottom: 100%; margin-bottom: 4px; height: 34px; padding: 6px 12px; background: rgba(18,18,22,.95); display: none; }
 .rc-tag img { height: 22px; }
-body.has-timing-sponsor .rc-tag { display: block; animation: lt-fade 250ms both; animation-delay: 850ms; }
-.rc.leaving { animation: lt-leave 170ms ease-in both; }
+/* 탭: 카드 안정 후 +20f 슬라이드업 페이드(≈20f), 본체보다 먼저 15f 페이드로 빠짐 */
+body.has-timing-sponsor .rc-tag { display: block; animation: rc-tag-in 330ms var(--out) both, fade-out 250ms linear forwards; animation-delay: 850ms, 6100ms; }
+@keyframes rc-tag-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rc.leaving { animation: fade-out 150ms linear both; } /* 9f */
 /* 카드가 떠 있는 동안 하단 랩 타이머는 숨긴다 (같은 자리) */
 .lap-timers { transition: opacity 170ms; }
 body.result-card-on .lap-timers { opacity: 0; }
 
 /* ───────── 라이브 스피드 (중계 1-6) ───────── */
-.live-speed-layer { position: absolute; left: 1598px; top: 838px; }
+.live-speed-layer { position: absolute; left: 1586px; top: 786px; }
 .ls { position: absolute; left: 0; top: 0; width: 244px; }
+/* 02_speedbox: 거의 선 하나 같은 45° 띠가 평행사변형으로 펼쳐짐 18f + 빨간 하프톤 식음 12f, 스폰서 탭은 +3f부터 36f 와이프 */
 .ls-body {
-  position: relative; height: 124px; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 92%, 96% 100%, 0 100%);
+  position: relative; height: 180px; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 92%, 96% 100%, 0 100%);
   background: linear-gradient(160deg, rgba(58, 18, 30, .94), rgba(26, 24, 34, .94) 70%);
   transform-origin: 0 100%;
-  animation: ls-flip 220ms cubic-bezier(.2,.8,.2,1) both;
+  animation: ls-flip 300ms var(--out) both;
 }
 @keyframes ls-flip {
   0%   { transform: perspective(500px) rotateX(84deg) scale(.15, .3) skewX(-48deg); opacity: 0; }
   6%   { opacity: .6; }
   100% { transform: none; opacity: 1; }
 }
-.ls-led { position: absolute; inset: 0; pointer-events: none; background-color: #c4122b; background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%); background-size: 5px 5px; animation: ls-cool 450ms linear both; }
-@keyframes ls-cool { 0%, 45% { opacity: .85; } 100% { opacity: 0; } }
-.ls-head { position: relative; height: 38px; line-height: 40px; padding-left: 16px; border-bottom: 1px solid rgba(255,255,255,.14); font-weight: 700; font-size: 21px; overflow: hidden; }
-.ls-head span { position: absolute; left: 16px; top: 0; transition: transform 220ms cubic-bezier(.2,.8,.2,1), opacity 180ms; }
-.ls-head .name { transform: translateY(100%); opacity: 0; letter-spacing: .02em; }
-.ls.named .ls-head .live { transform: translateY(-100%); opacity: 0; }
-.ls.named .ls-head .name { transform: none; opacity: 1; }
+.ls-led { position: absolute; inset: 0; pointer-events: none; background-color: #c4122b; background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 200ms linear both; animation-delay: 200ms; }
+.ls-head { position: relative; height: 40px; line-height: 42px; padding-left: 16px; border-bottom: 1px solid rgba(255,255,255,.14); font-weight: 700; font-size: 21px; overflow: hidden; }
+/* 헤더 LIVE SPEED → 이름: 글자 단위로 왼쪽부터 교체 18f */
+.ls-head span { position: absolute; left: 16px; top: 0; transition: clip-path 300ms steps(9, end); white-space: nowrap; }
+.ls-head .live { clip-path: inset(0 0 0 0); }
+.ls-head .name { clip-path: inset(0 100% 0 0); letter-spacing: .02em; }
+.ls.named .ls-head .live { clip-path: inset(0 0 0 100%); }
+.ls.named .ls-head .name { clip-path: inset(0 0 0 0); }
 .ls-row { display: flex; align-items: baseline; gap: 10px; padding-left: 16px; }
 .ls-row .led {
-  color: #ff2338; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.1em;
+  color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.1em;
   -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 70%); -webkit-mask-size: 3px 3px;
   mask-image: radial-gradient(circle, #000 62%, transparent 70%); mask-size: 3px 3px;
 }
-.ls-row.big { height: 46px; } .ls-row.big .led { font-size: 44px; line-height: 50px; }
-.ls-row.small .led { font-size: 32px; color: #c51d2e; line-height: 34px; }
+/* 200 km/h 이상이면 빨강, 미만이면 흰색 (즉시 전환) */
+.ls-row.big { height: 72px; align-items: center; } .ls-row.big .led { font-size: 58px; line-height: 64px; }
+.ls-row.small { height: 54px; align-items: center; } .ls-row.small .led { font-size: 42px; line-height: 46px; color: #d8d8dc; }
+.ls.fast .ls-row.big .led { color: #e02020; } .ls.fast .ls-row.small .led { color: #c51d2e; }
 .ls-row .u { font-weight: 700; font-size: 17px; }
 .ls-row.small .u { font-weight: 400; color: rgba(255,255,255,.85); }
-.ls-tag { position: absolute; left: 40px; bottom: 100%; margin-bottom: 3px; height: 26px; padding: 3px 12px; background: #0d5fb0; display: none; }
-.ls-tag img { height: 20px; }
-body.has-speed-sponsor .ls-tag { display: block; animation: lt-fade 250ms both; animation-delay: 500ms; }
-.ls.leaving { animation: lt-leave 170ms ease-in both; }
+.ls-tag { position: absolute; left: 64px; width: 179px; bottom: 100%; margin-bottom: 7px; height: 27px; padding: 3px 12px; background: #1b8ee0; display: none; }
+.ls-tag img { height: 21px; }
+body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms linear both, fade-out 150ms linear forwards; animation-delay: 350ms, 8000ms; }
+@keyframes ls-tag-in { from { opacity: .35; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.ls.leaving { animation: fade-out 150ms linear both; } /* 9f */
 
-/* ───────── 헤일로 HUD (중계 2장, 2026 온보드 실측) ───────── */
+/* ───────── 헤일로 HUD (중계 2장, 2026 온보드 실측) ─────────
+   03_halo 부팅 88f: 팀 색 점 깜빡임 0–8f → 원판 확장 12–36f → 탈색 40f → 숫자 40–52f → 가이드 호 48–60f
+   → 브레이크/스로틀 게이지 56–72f → 양옆 라벨 72–88f. 퇴장은 카메라 컷과 함께 즉시 */
 .halo-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .halo { position: absolute; left: 0; top: 0; --navy: rgba(14, 24, 40, .86); --line: rgba(205, 215, 235, .85); }
 .h-guide { position: absolute; left: -450px; top: -150px; width: 900px; height: 120px; overflow: visible; }
-.h-guide path { fill: none; stroke: rgba(235,240,255,.8); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: h-draw 300ms ease-out forwards; animation-delay: 800ms; }
+.h-guide path { fill: none; stroke: rgba(235,240,255,.8); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: h-draw 200ms ease-out forwards; animation-delay: 800ms; }
 @keyframes h-draw { to { stroke-dashoffset: 0; } }
-.h-boot { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 6px solid var(--accent); box-sizing: border-box; animation: h-blink 300ms steps(1) both; }
+.h-boot { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 6px solid var(--accent); box-sizing: border-box; animation: h-blink 140ms steps(1) both; }
 @keyframes h-blink { 0% { opacity: 1; } 25% { opacity: 0; } 50% { opacity: 1; } 75%, 100% { opacity: 0; } }
 .h-disc { position: absolute; left: -100px; top: -100px; width: 200px; height: 200px; border-radius: 50%;
   background: radial-gradient(circle, transparent 0 22%, var(--accent) 22% 27%, transparent 27% 48%, var(--accent) 48% 53%, transparent 53%), color-mix(in srgb, var(--accent) 55%, transparent);
-  animation: h-disc 420ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 300ms; }
-@keyframes h-disc { 0% { transform: scale(.18); opacity: 0; } 12% { opacity: .95; } 70% { transform: scale(1); opacity: .95; } 100% { transform: scale(1); opacity: 0; } }
+  animation: h-disc 520ms linear both; animation-delay: 200ms; }
+@keyframes h-disc { 0% { transform: scale(.2); opacity: 0; animation-timing-function: cubic-bezier(.15,.75,.25,1); } 8% { opacity: .95; } 77% { transform: scale(1); opacity: .95; } 100% { transform: scale(1); opacity: 0; } }
 .h-core { position: absolute; left: -100px; top: -100px; width: 200px; height: 200px; border-radius: 50%; box-sizing: border-box;
   background: radial-gradient(circle at 50% 40%, rgba(30, 44, 66, .9), var(--navy) 70%); border: 3px solid var(--line);
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 26px;
   animation: lt-fade 120ms both; animation-delay: 600ms; }
-.h-core > * { animation: h-rise 180ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 680ms; }
+.h-core > * { animation: h-rise 200ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 670ms; }
 @keyframes h-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .h-core .u, .h-core .u2 { font-weight: 700; font-size: 13px; letter-spacing: .04em; line-height: 1; }
 .h-core .spd { font-weight: 700; font-size: 42px; line-height: 44px; font-variant-numeric: tabular-nums; }
@@ -386,10 +456,11 @@ body.has-speed-sponsor .ls-tag { display: block; animation: lt-fade 250ms both; 
 .h-core .bat { position: absolute; left: 50%; bottom: -12px; width: 70px; height: 22px; margin-left: -35px; border-radius: 5px; border: 2px solid #3aa0ff; background: var(--navy); overflow: hidden; }
 .h-core .bat i { position: absolute; inset: 0; background: rgba(58,160,255,.45); transform-origin: 0 50%; transition: transform .3s; }
 .h-core .bat b { position: relative; display: block; text-align: center; font-size: 13px; line-height: 18px; color: #7cc4ff; }
-.h-side { position: absolute; top: -72px; display: flex; align-items: center; gap: 10px; animation: h-side 220ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 820ms; }
+.h-side { position: absolute; top: -72px; display: flex; align-items: center; gap: 10px; animation: h-side 270ms linear both; animation-delay: 930ms; }
 .h-side.left { right: 108px; transform-origin: 100% 50%; }
 .h-side.right { left: 108px; transform-origin: 0 50%; }
-@keyframes h-side { from { opacity: 0; transform: scaleX(.3); } to { opacity: 1; transform: none; } }
+@keyframes h-side { from { opacity: 0; clip-path: inset(100% 0 0 0); } 20% { opacity: 1; } to { opacity: 1; clip-path: inset(0 0 0 0); } } /* 게이지는 아래→위로 차오름 */
+.h-side .lbl { animation: lt-fade 270ms both; animation-delay: 1200ms; }
 .h-side .cap { writing-mode: vertical-rl; text-orientation: upright; width: 30px; height: 118px; display: grid; place-items: center; border: 2px solid rgba(58,160,255,.8); border-radius: 15px; background: var(--navy);
   font-size: 11px; font-weight: 700; letter-spacing: -1px; color: rgba(120,190,255,.75); transition: background-color .15s, color .15s; }
 .h-side .cap.on { background: rgba(40,120,230,.75); color: #fff; }
@@ -402,79 +473,115 @@ body.has-speed-sponsor .ls-tag { display: block; animation: lt-fade 250ms both; 
 .h-slats i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.12); transition: background-color 60ms; }
 .h-slats.brake i.on { background: #ff2338; }
 .h-slats.throttle i.on { background: #3dff6a; }
-.h-aero { position: absolute; left: 330px; top: -78px; padding: 8px 10px; background: var(--navy); border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 1.15; color: rgba(255,255,255,.35); transform: perspective(300px) rotateY(-28deg); animation: lt-fade 200ms both; animation-delay: 900ms; }
+.h-aero { position: absolute; left: 330px; top: -78px; padding: 8px 10px; background: var(--navy); border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 1.15; color: rgba(255,255,255,.35); transform: perspective(300px) rotateY(-28deg); animation: lt-fade 270ms both; animation-delay: 930ms; }
 .h-aero.straight { color: #fff; }
 .h-aero .ic { display: inline-block; width: 18px; height: 10px; margin-right: 6px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; vertical-align: 2px; }
 
 /* ───────── 레이스: 타워 페널티 '!' · 선두 배틀 (중계 4-3, 4-5) ───────── */
-.row .pen { display: none; position: absolute; left: 100%; top: 50%; width: 14px; height: 22px; margin: -11px 0 0 3px; background: #e10600; color: #fff; font-weight: 700; font-size: 16px; line-height: 23px; text-align: center; }
-.row.has-pen .pen { display: block; animation: lt-fade 200ms both; }
-.row.battle { height: 28px; background: #f2f2f4; color: #15151f; font-size: 17px; grid-template-columns: 42px 34px 1fr 0 0; }
-.row.battle .pos { font-size: 17px; }
-.row.battle.p1 .pos { color: #fff; }
+/* 타워 '!' (09_fia_penalty tower_icon): 세로선에서 왼→오로 넓어지며 살짝 튕김 12f */
+.row .pen { display: none; position: absolute; left: 100%; top: 50%; width: 20px; height: 26px; margin: -13px 0 0 3px; background: #e10600; color: #fff; font-weight: 700; font-size: 18px; line-height: 27px; text-align: center; transform-origin: 0 50%; }
+.row.has-pen .pen { display: block; animation: pen-in 200ms linear both; }
+@keyframes pen-in { 0% { transform: scaleX(.08); } 70% { transform: scaleX(1.12); } 100% { transform: none; } }
+/* BATTLE FOR 1ST (08_battle_tower): 흰 풀네임 행 32px, 흰 바탕은 사선 와이프로 왼→오 12f.
+   해제 때는 같은 사선이 오른쪽으로 걷히며 일반 행으로 돌아간다 */
+.row.battle { height: 32px; color: #15151f; font-size: 18px; grid-template-columns: 42px 34px 1fr 0 0; }
+.row.battle::before, .row.unwipe::before { content: ''; position: absolute; z-index: -1; inset: 0; background: #f0eef2; }
+.row.battle::before { animation: bt-wipe 200ms linear both; }
+.row.unwipe::before { animation: bt-unwipe 250ms linear both; }
+@keyframes bt-wipe { from { clip-path: polygon(0 0, 0 0, -20% 100%, -20% 100%); } to { clip-path: polygon(0 0, 120% 0, 100% 100%, -20% 100%); } }
+@keyframes bt-unwipe { from { clip-path: polygon(0 0, 120% 0, 100% 100%, -20% 100%); } to { clip-path: polygon(120% 0, 120% 0, 100% 100%, 100% 100%); } }
+.row.battle .pos { font-size: 18px; background: #c9c8cf; color: #15151f; }
+.row.battle.p1 .pos { color: #15151f; }
 .row.battle .code { font-weight: 700; }
 .row.battle .tyre, .row.battle .val { display: none; }
-.battle-gap { position: absolute; left: 0; top: 0; width: var(--tower-w); height: 46px; list-style: none; overflow: hidden; background: var(--panel);
-  display: grid; place-items: center; transition: transform var(--swap) var(--ease); will-change: transform; }
+.battle-gap { position: absolute; left: 0; top: 0; width: var(--tower-w); height: 64px; list-style: none; overflow: hidden; background: #07060d;
+  display: grid; place-items: center; transform-origin: 50% 0; transition: transform var(--swap) var(--ease), height 200ms var(--out); will-change: transform; }
+.battle-gap.closed { height: 0; }
 .battle-gap[hidden] { display: none; }
-.battle-gap .v { position: relative; z-index: 2; font-weight: 700; font-size: 30px; font-variant-numeric: tabular-nums; }
+.battle-gap .v { position: relative; z-index: 2; font-weight: 700; font-size: 40px; font-variant-numeric: tabular-nums; }
 .battle-gap .sweep { position: absolute; inset: 0; z-index: 1; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; opacity: 0; }
-.battle-gap.enter .sweep { animation: bg-sweep 900ms ease-out both; }
-.battle-gap.enter .v { animation: bg-roll 500ms steps(6) both; animation-delay: 350ms; }
-@keyframes bg-sweep { 0% { opacity: 1; clip-path: inset(0 100% 0 0); } 35% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
-@keyframes bg-roll { 0% { transform: translateY(60%); opacity: 0; filter: blur(2px); } 100% { transform: none; opacity: 1; filter: none; } }
+/* 갭 칸: 열린 뒤(12f) 앞차 팀 색 하프톤이 왼→오로 채워지며 숫자 스크램블 18f → 확정되고 검정으로 식음 6f */
+.battle-gap.enter .sweep { animation: bg-sweep 500ms linear both; animation-delay: 200ms; }
+.battle-gap.enter .v { animation: bg-roll 300ms steps(6) both; animation-delay: 250ms; }
+@keyframes bg-sweep { 0% { opacity: 1; clip-path: inset(0 100% 0 0); } 60% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
+@keyframes bg-roll { 0% { transform: translateY(40%); opacity: 0; filter: blur(3px); } 50% { opacity: .7; } 100% { transform: none; opacity: 1; filter: none; } }
 
-/* ───────── 상단 배너 (중계 4-2, 4-5) ───────── */
+/* ───────── 상단 배너 (중계 4-2, 4-5) ─────────
+   07_new_leader: 플립인 18f(가로로 넓어지며) + 팀 색 하프톤 6f, 얼굴 컷아웃은 +9f 오른쪽에서. 퇴장 9f 페이드.
+   09_fia_penalty: 플립인 28f, 페널티 칸 깜빡임 16f 주기 3–4회, '!' 탭 +36f에 선에서 8f로 넓어지며 배너가 가운데 정렬 유지,
+   두 줄 확장 32f(글자 4f 페이드 → 한 패널로 합쳐져 좌우로 넓어짐 → 글자 왼→오 리빌) */
 .top-banner-layer { position: absolute; left: 960px; top: 44px; }
-.tb { position: absolute; left: 0; top: 0; transform: translateX(-50%); height: 54px; display: flex; align-items: stretch; white-space: nowrap; }
-.tb.leaving { animation: tb-leave 170ms ease-in both; }
-@keyframes tb-leave { to { opacity: 0; filter: brightness(1.8) saturate(.2); } }
-.tb-led { position: absolute; inset: 0; pointer-events: none; z-index: 4; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: tb-cool 700ms linear both; }
-@keyframes tb-cool { 0%, 45% { opacity: .95; } 100% { opacity: 0; } }
-/* 새 선두: 오른쪽(헤드샷) 고정, 왼쪽으로 펼쳐짐 */
-.tb-leader .tb-box { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 22px 0 26px; background: rgba(20, 26, 40, .94);
-  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); animation: tb-unfold 280ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 60ms; }
-@keyframes tb-unfold { from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); } }
-.tb-leader .nm, .tb-leader .tx { font-weight: 700; font-size: 28px; letter-spacing: .01em; }
-.tb-shot { position: relative; width: 66px; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 55%, #10151f); animation: lt-fade 120ms both; animation-delay: 200ms; }
+.tb { position: absolute; left: 0; top: 0; transform: translateX(-50%); height: 63px; display: flex; align-items: stretch; white-space: nowrap; transform-origin: 50% 100%; }
+.tb.leaving { animation: tb-leave 150ms linear both; }
+@keyframes tb-leave { from { opacity: 1; } to { opacity: 0; } }
+.tb-led { position: absolute; inset: 0; pointer-events: none; z-index: 4; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 100ms linear both; animation-delay: 300ms; }
+@keyframes tb-flip {
+  0%   { transform: translateX(-50%) perspective(700px) rotateX(80deg) scale(.5, .35) skewX(-30deg); opacity: 0; }
+  6%   { opacity: .5; }
+  100% { transform: translateX(-50%); opacity: 1; }
+}
+/* 새 선두 */
+.tb-leader { top: 11px; height: 53px; animation: tb-flip 300ms var(--out) both; }
+.tb-leader .tb-box { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 22px 0 26px; background: rgba(30, 27, 33, .93);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
+.tb-leader .nm, .tb-leader .tx { font-weight: 700; font-size: 30px; letter-spacing: .01em; }
+.tb-leader .tx { color: #e3e1ec; }
+.tb-shot { position: relative; width: 80px; overflow: visible; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 55%, #10151f); animation: tb-shot-in 120ms var(--out) both; animation-delay: 150ms; }
+@keyframes tb-shot-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 .tb-shot.photo { background: linear-gradient(160deg, transparent 50%, var(--accent) 50%); }
-.tb-shot img { position: absolute; bottom: 0; left: 50%; height: 120%; transform: translateX(-50%); }
+.tb-shot img { position: absolute; bottom: 0; left: 50%; height: 130%; transform: translateX(-50%); }
 .tb-shot .num { font-weight: 900; font-size: 34px; color: #fff; }
 /* FIA 페널티 */
-.tb-penalty { animation: tb-flip 280ms cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 100%; }
-@keyframes tb-flip { from { transform: translateX(-50%) perspective(600px) rotateX(80deg) scale(.6, .4) skewX(-30deg); opacity: 0; } 8% { opacity: .6; } to { transform: translateX(-50%); opacity: 1; } }
-.tb-fia { width: 70px; display: grid; place-items: center; background: rgba(20, 26, 40, .96); }
-.tb-fia img { height: 36px; animation: tb-pop 180ms cubic-bezier(.2,.8,.2,1.4) both; animation-delay: 400ms; }
-@keyframes tb-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
-.tb-red { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 20px; min-width: 200px; background: #e10600; font-weight: 700; font-size: 19px; line-height: 21px; animation: tb-blink 260ms steps(2) both; animation-delay: 700ms; }
-@keyframes tb-blink { 0% { color: rgba(255,255,255,.35); } 100% { color: #fff; } }
-.tb-who { display: flex; align-items: center; gap: 8px; padding: 0 18px; background: rgba(20, 26, 40, .96); font-size: 22px; }
-.tb-who b { font-weight: 700; font-size: 24px; }
-.tb-who img { height: 22px; max-width: 34px; object-fit: contain; }
-.tb-bang { width: 22px; display: grid; place-items: center; background: #e10600; font-weight: 700; font-size: 24px; animation: lt-fade 150ms both; animation-delay: 1100ms; }
+.tb-penalty { animation: tb-flip 470ms var(--out) both; }
+.tb-penalty > .tb-led { animation-delay: 330ms; }
+.tb-fia { width: 80px; display: grid; place-items: center; background: #1e2a50; }
+.tb-fia img { height: 38px; }
+.tb-red { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 20px; min-width: 160px; background: #d0071c; font-weight: 700; font-size: 20px; line-height: 22px; }
+.tb-red > div, .tb-bang { animation: tb-blink 267ms ease-in-out 4 both; animation-delay: 400ms; }
+@keyframes tb-blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.tb-who { display: flex; align-items: center; gap: 8px; padding: 0 18px; background: #1e2a50; font-size: 24px; }
+.tb-who b { font-weight: 700; font-size: 26px; }
+.tb-who img { height: 24px; max-width: 36px; object-fit: contain; }
+.tb-bang { width: 52px; overflow: hidden; display: grid; place-items: center; background: #d00014; font-weight: 700; font-size: 30px; }
+.tb-bang { animation: tb-bang-in 130ms var(--out) both, tb-blink 267ms ease-in-out 3 both; animation-delay: 600ms, 730ms; }
+@keyframes tb-bang-in { from { width: 2px; } to { width: 52px; } }
 .tb-long { display: none; }
-/* 확장: 글자 페이드 → FIA·'!'만 남은 바가 좌우로 넓어지며 두 줄 */
 .tb-penalty.expanded .tb-red, .tb-penalty.expanded .tb-who { display: none; }
-.tb-penalty.expanded .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 26px; background: rgba(20, 26, 40, .96); animation: tb-widen 400ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes tb-widen { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
-.tb-long .l1 { font-weight: 700; font-size: 19px; color: #fff; animation: lt-fade 200ms both; animation-delay: 300ms; }
-.tb-long .l2 { font-size: 17px; color: rgba(255,255,255,.85); animation: lt-fade 200ms both; animation-delay: 380ms; }
+.tb-penalty.expanded .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; background: linear-gradient(90deg, #15273b, #283154); animation: tb-widen 530ms var(--out) both; }
+@keyframes tb-widen { from { clip-path: inset(0 30% 0 60%); opacity: .6; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.tb-long .l1 { font-weight: 700; font-size: 21px; color: #fff; animation: wipe-lr 400ms linear both; animation-delay: 130ms; }
+.tb-long .l2 { font-size: 18px; color: rgba(255,255,255,.85); animation: wipe-lr 400ms linear both; animation-delay: 200ms; }
 
-/* ───────── N LAPS TO GO (중계 4-7) ───────── */
-.laps-to-go-layer { position: absolute; left: 792px; top: 48px; }
-.ltg { position: absolute; left: 0; top: 0; height: 42px; min-width: 250px; }
-.ltg .tx { position: relative; z-index: 3; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 22px; background: #e10600; font-weight: 700; font-size: 23px; letter-spacing: .01em;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); animation: ltg-in 120ms steps(3) both; animation-delay: 380ms; }
-.ltg .tx b { font-size: 36px; font-weight: 900; line-height: 1; }
-@keyframes ltg-in { from { opacity: 0; clip-path: inset(30% 20% 30% 20%); } to { opacity: 1; clip-path: inset(0); } }
-.ltg .tx::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(circle, rgba(0,0,0,.45) 38%, transparent 42%); background-size: 5px 5px; animation: ltg-cool 300ms linear both; animation-delay: 380ms; }
-@keyframes ltg-cool { from { opacity: 1; } to { opacity: 0; } }
-.ltg .shard { position: absolute; z-index: 1; top: 0; height: 100%; width: 60%; background-color: #e10600; background-image: radial-gradient(circle, rgba(0,0,0,.45) 38%, transparent 42%); background-size: 5px 5px; transform: skewX(-40deg); opacity: 0; }
-.ltg .shard.a { left: 5%; animation: ltg-shard-a 380ms cubic-bezier(.2,.8,.2,1) both; }
-.ltg .shard.b { right: 5%; animation: ltg-shard-b 380ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 60ms; }
-@keyframes ltg-shard-a { 0% { opacity: 1; transform: translate(40px, -60px) skewX(-40deg) scaleY(.4); } 80% { opacity: 1; transform: translate(0, 0) skewX(-40deg); } 100% { opacity: 0; } }
-@keyframes ltg-shard-b { 0% { opacity: 1; transform: translate(70px, -70px) skewX(-40deg) scaleY(.4); } 80% { opacity: 1; transform: translate(0, 0) skewX(-40deg); } 100% { opacity: 0; } }
-.ltg .glitch { position: absolute; z-index: 2; inset: 0; background: repeating-linear-gradient(90deg, #e10600 0 18px, transparent 18px 30px); opacity: 0; animation: ltg-glitch 140ms steps(3) both; animation-delay: 280ms; }
-@keyframes ltg-glitch { 0% { opacity: 1; clip-path: inset(10% 40% 50% 0); } 50% { opacity: 1; clip-path: inset(40% 0 10% 30%); } 100% { opacity: 0; } }
-.ltg.leaving { animation: tb-leave 170ms ease-in both; }
+/* ───────── N LAPS TO GO (10_laps_to_go) ─────────
+   등장 24f: 눕힌 빨간 평면이 일어섬 → 양쪽 끝 LED 블록이 가운데로 모임 → 글자가 가운데부터 리빌.
+   빨강으로 약 1.25s 유지 후 108f 주기 스윕: 빨강이 오른쪽으로 빠짐 36f → 빈 차콜 14f → 왼쪽부터 다시 채움 28f → 유지 30f.
+   앞·뒤 가장자리는 하프톤 점. 퇴장 12f 페이드 */
+.laps-to-go-layer { position: absolute; left: 796px; top: 45px; }
+.ltg { position: absolute; left: 0; top: 0; width: 329px; height: 63px; overflow: hidden; background: #2a2630; transform-origin: 50% 100%;
+  animation: ltg-flip 160ms var(--out) both; }
+@keyframes ltg-flip { from { transform: perspective(600px) rotateX(78deg) scale(.6, .3) skewX(-38deg); opacity: .4; } to { transform: none; opacity: 1; } }
+.ltg .red { position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(90deg, #e00104 0 70%, transparent 100%), radial-gradient(circle, #e00104 46%, transparent 52%) 0 0 / 6px 6px;
+  animation: ltg-sweep 1800ms linear infinite; animation-delay: 1650ms; }
+.ltg .red::before, .ltg .red::after { content: ''; position: absolute; top: 0; bottom: 0; width: 44px; background: radial-gradient(circle, #e00104 42%, transparent 50%) 0 0 / 6px 6px; }
+.ltg .red::before { right: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000); }
+.ltg .red::after { left: 100%; -webkit-mask-image: linear-gradient(90deg, #000, transparent); mask-image: linear-gradient(90deg, #000, transparent); }
+/* 양쪽 끝 LED 블록(밝은 점 덩어리)이 가운데로 모였다 사라짐 */
+.ltg .px { position: absolute; z-index: 2; top: 8%; height: 84%; width: 30%; opacity: 0;
+  background: radial-gradient(circle, #ff3b30 48%, transparent 54%) 0 0 / 7px 7px; animation: ltg-px 170ms steps(4) both; animation-delay: 140ms; }
+.ltg .px.l { left: 0; --dx: 120%; } .ltg .px.r { right: 0; --dx: -120%; }
+@keyframes ltg-px { 0% { opacity: 1; transform: none; clip-path: inset(25% 40% 25% 0); } 75% { opacity: 1; transform: translateX(var(--dx)); clip-path: inset(0); } 100% { opacity: 0; transform: translateX(var(--dx)); } }
+@keyframes ltg-sweep {
+  0%   { transform: translateX(0); }
+  33%  { transform: translateX(calc(100% + 44px)); }
+  46%  { transform: translateX(calc(100% + 44px)); }
+  46.01% { transform: translateX(calc(-100% - 44px)); }
+  72%  { transform: translateX(0); }
+  100% { transform: translateX(0); }
+}
+.ltg .tx { position: relative; z-index: 3; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 30px; letter-spacing: .01em;
+  animation: ltg-text 60ms steps(2) both; animation-delay: 300ms; }
+.ltg .tx b { font-size: 46px; font-weight: 900; line-height: 1; }
+@keyframes ltg-text { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+.ltg.leaving { animation: fade-out 200ms linear both; }
 .row.battle .team { background: #1c1c28; }

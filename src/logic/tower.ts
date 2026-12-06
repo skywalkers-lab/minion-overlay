@@ -13,6 +13,8 @@ export interface TowerControls {
   highlightCarIndex: number | null;
   /** 온보드 화면이라고 운영자가 켠 상태 → 헤일로 HUD */
   onboard?: boolean;
+  /** 운영자가 타워를 내린 상태 (등장·퇴장 애니메이션은 renderer가 맡는다) */
+  towerHidden?: boolean;
 }
 
 export const defaultTowerControls: TowerControls = { mode: 'auto', highlightCarIndex: null, onboard: false };
@@ -199,7 +201,7 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
   const lapNum = leader ? Math.min(leader.lap.currentLapNum, total || leader.lap.currentLapNum) : 0;
 
   return {
-    visible: rows.length > 0,
+    visible: rows.length > 0 && !controls.towerHidden,
     lap: !timed && total > 0 && lapNum > 0 ? { current: lapNum, total, text: `LAP ${lapNum} / ${total}` } : null,
     status: buildStatusBand(state),
     mode,

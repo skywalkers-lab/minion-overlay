@@ -85,6 +85,7 @@ for (const [mode, label] of MODES) {
   b.onclick = () => send({ type: 'setTowerMode', mode });
   $('modes').append(b);
 }
+$('towerVisible').onchange = (e) => send({ type: 'towerVisible', on: e.target.checked });
 $('onboard').onchange = (e) => send({ type: 'onboard', on: e.target.checked });
 $('highlight').onchange = (e) => send({ type: 'highlight', carIndex: e.target.value === '' ? null : Number(e.target.value) });
 

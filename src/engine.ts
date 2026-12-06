@@ -11,7 +11,8 @@ import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 export type ControlMessage =
   | { type: 'setTowerMode'; mode: TowerModeSetting }
   | { type: 'highlight'; carIndex: number | null }
-  | { type: 'onboard'; on: boolean };
+  | { type: 'onboard'; on: boolean }
+  | { type: 'towerVisible'; on: boolean };
 
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
@@ -59,6 +60,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (msg.type === 'setTowerMode') this.controls.mode = msg.mode;
     if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
     if (msg.type === 'onboard') this.controls.onboard = msg.on;
+    if (msg.type === 'towerVisible') this.controls.towerHidden = !msg.on;
     this.dirty = true;
   }
 
