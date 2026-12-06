@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>minion-overlay · Broadcast</title>
+  <link rel="stylesheet" href="broadcast.css" />
+</head>
+<body>
+  <!-- Broadcast Renderer: View Model을 방송 화면 배치로 그린다. 계산 로직은 두지 않는다.
+       1920x1080 기준. OBS 브라우저 소스는 1920x1080, 배경 투명으로 넣는다. -->
+  <div id="canvas" class="canvas">
+    <section id="tower" class="tower" hidden>
+      <header class="brand">
+        <!-- 헤더 배경 바 애니메이션: 사선 바가 천천히 왼쪽으로 흐르며 생겼다 사라진다 (중계 영상 실측) -->
+        <div class="brand-bg" aria-hidden="true">
+          <i class="bar light" style="--x:10px;--w:46px;--d:7.5s;--o:0s"></i>
+          <i class="bar dark" style="--x:70px;--w:34px;--d:6.2s;--o:-2.1s"></i>
+          <i class="bar light" style="--x:140px;--w:58px;--d:8.4s;--o:-4.3s"></i>
+          <i class="bar dark" style="--x:200px;--w:40px;--d:7s;--o:-1.2s"></i>
+          <i class="bar light" style="--x:250px;--w:30px;--d:5.8s;--o:-3.4s"></i>
+          <i class="bar dark" style="--x:-20px;--w:52px;--d:9s;--o:-6s"></i>
+        </div>
+        <div class="brand-lockup">
+          <img id="brandLogo" class="brand-logo" alt="" />
+          <div class="brand-fia"><img id="fiaLogo" alt="" /><span>FIA Formula 1<br />World Championship</span></div>
+        </div>
+        <div class="brand-fallback">
+          <div class="brand-mark"><span class="slash"></span>MINION</div>
+          <div class="brand-sub">RACE OVERLAY</div>
+        </div>
+      </header>
+      <div id="lap" class="lap" hidden><span id="lapLabel">LAP</span> <b id="lapCur"></b><span id="lapTotal" class="total"></span></div>
+      <div id="status" class="status" hidden></div>
+      <div id="modeTitle" class="mode-title" hidden></div>
+      <ol id="rows" class="rows"><li id="elimLabel" class="elim-label" hidden>ELIMINATION ZONE</li></ol>
+    </section>
+    <!-- 하단 랩 타이머 (퀄리파잉·연습). 슬롯은 broadcast.js가 만든다 -->
+    <div id="lapTimers" class="lap-timers"></div>
+    <!-- 최고 섹터 플래그 (타워 오른쪽 위), 랩 결과 카드 (하단) -->
+    <div id="sectorFlag" class="sector-flag-layer"></div>
+    <div id="resultCard" class="result-card-layer"></div>
+    <!-- 라이브 스피드 (오른쪽 아래), 헤일로 HUD (온보드일 때, 위치는 ?halo=x,y,배율) -->
+    <div id="liveSpeed" class="live-speed-layer"></div>
+    <div id="halo" class="halo-layer"></div>
+    <!-- 상단 중앙: NEW RACE LEADER / FIA 페널티, 그 왼쪽 위 N LAPS TO GO -->
+    <div id="topBanner" class="top-banner-layer"></div>
+    <div id="lapsToGo" class="laps-to-go-layer"></div>
+    <!-- 하단 두 드라이버 배틀 카드, 오른쪽 팀 라디오 -->
+    <div id="battleCard" class="battle-card-layer"></div>
+    <div id="teamRadio" class="team-radio-layer"></div>
+    <div id="pitWindow" class="pit-window-layer"></div>
+    <div id="fastestSectors" class="fs-layer"></div>
+  </div>
+  <div id="conn" class="conn" hidden>연결 끊김</div>
+  <script src="broadcast.js"></script>
+</body>
+</html>

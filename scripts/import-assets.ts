@@ -1,0 +1,116 @@
+/**
+ * 개인용 에셋(공식 서체, 팀 로고, 방송 로고)을 assets/local/ 로 모은다. 저장소에는 올리지 않는다.
+ *
+ *   npm run assets -- "H:\\F1_font_and_logos"        (여러 폴더를 줄 수도 있다)
+ *
+ * 지정한 폴더를 재귀로 훑어서 아래 이름으로 복사한다. 같은 대상이 여러 개면 연도가 높은 파일, 흰색 버전을 우선한다.
+ *   fonts/display-regular|bold|wide|black.(otf|ttf), fonts/position-light|regular|bold.(otf|ttf) (KH Interference, 순위 숫자)
+ *   fonts/number-medium|semibold|bold(-italic).ttf (Chakra Petch, 드라이버 번호)
+ *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
+ *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
+ *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_ASSETS_DIR } from '../src/server/server.ts';
+import { KNOWN_SURNAMES } from '../src/shared/drivers.ts';
+
+export interface AssetMatch { target: string; score: number }
+
+const FONT_RULES: [RegExp, string][] = [
+  [/^formula1[-_ ]?display[-_ ]?regular\.(otf|ttf)$/i, 'display-regular'],
+  [/^formula1[-_ ]?display[-_ ]?bold\.(otf|ttf)$/i, 'display-bold'],
+  [/^formula1[-_ ]?display[-_ ]?wide\.(otf|ttf)$/i, 'display-wide'],
+  [/^formula1[-_ ]?display[-_ ]?black\.(otf|ttf)$/i, 'display-black'],
+  // 드라이버 번호 서체 (Chakra Petch)
+  [/^chakra[-_ ]?petch[-_ ]?semibold\.(otf|ttf)$/i, 'number-semibold'],
+  [/^chakra[-_ ]?petch[-_ ]?bold\.(otf|ttf)$/i, 'number-bold'],
+  [/^chakra[-_ ]?petch[-_ ]?bold[-_ ]?italic\.(otf|ttf)$/i, 'number-bold-italic'],
+  [/^chakra[-_ ]?petch[-_ ]?semibold[-_ ]?italic\.(otf|ttf)$/i, 'number-semibold-italic'],
+  [/^chakra[-_ ]?petch[-_ ]?medium\.(otf|ttf)$/i, 'number-medium'],
+  // 순위표 순위 숫자 서체 (실제 방송 버전)
+  [/^kh[-_ ]?interference(trial)?[-_ ]?light\.(otf|ttf)$/i, 'position-light'],
+  [/^kh[-_ ]?interference(trial)?[-_ ]?regular\.(otf|ttf)$/i, 'position-regular'],
+  [/^kh[-_ ]?interference(trial)?[-_ ]?bold\.(otf|ttf)$/i, 'position-bold'],
+];
+
+// 순서 중요: racingbulls 를 redbull 보다 먼저 본다
+const TEAM_RULES: [RegExp, string][] = [
+  [/racing ?bulls|visa ?cash ?app|alpha ?tauri|^rb\.png$/i, 'rb'],
+  [/red ?bull/i, 'redbull'],
+  [/mercedes/i, 'mercedes'],
+  [/ferrari/i, 'ferrari'],
+  [/williams/i, 'williams'],
+  [/aston ?martin/i, 'aston'],
+  [/alpine/i, 'alpine'],
+  [/haas/i, 'haas'],
+  [/mclaren/i, 'mclaren'],
+  [/audi/i, 'audi'],
+  [/cadillac/i, 'cadillac'],
+  [/sauber|kick/i, 'sauber'],
+];
+
+/** 파일 이름 하나를 대상 경로로 분류한다. 해당 없으면 null */
+export function classifyAsset(file: string): AssetMatch | null {
+  const base = path.basename(file);
+  const ext = path.extname(base).toLowerCase();
+  for (const [re, name] of FONT_RULES) if (re.test(base)) return { target: `fonts/${name}${ext}`, score: 0 };
+  if (ext !== '.png') return null;
+  if (/^f1[ _-]?logo\.png$/i.test(base)) return { target: 'brand/logo.png', score: 0 };
+  if (/^fia[ _-]?logo\.png$/i.test(base)) return { target: 'brand/fia.png', score: 0 };
+  if (/^tag[ _-]?heuer[ _-]?logo\.png$/i.test(base)) return { target: 'brand/timing-sponsor.png', score: 0 };
+  // 드라이버 헤드샷: Photos 폴더의 "<성>.png" (예: Photos/George Russell.png) → drivers/RUSSELL.png
+  const parent = path.dirname(file).split(/[\\/]/).at(-1) ?? '';
+  if (/^(photos?|drivers?|headshots?)$/i.test(parent)) {
+    const plain = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const hit = KNOWN_SURNAMES.find((s) => new RegExp(`\\b${s}\\b`).test(plain));
+    if (hit) return { target: `drivers/${hit}.png`, score: 0 };
+  }
+  // "Team Logos/Red Bull.png" 처럼 팀 로고 폴더에 정리해 둔 파일은 이름에 logo가 없어도 받고, 가장 우선한다
+  const dirs = path.dirname(file).split(/[\\/]/);
+  const inTeamFolder = /^team ?logos?$/i.test(dirs.at(-1) ?? '');
+  if (dirs.some((d) => /^f[234]$/i.test(d))) return null; // 하위 카테고리(F2 등) 로고는 제외
+  if (!inTeamFolder && !/logo/i.test(base)) return null;
+  const year = Number(base.match(/20\d\d/)?.[0] ?? 0);
+  const score = (inTeamFolder ? 1_000_000 : 0) + year * 10 + (/white/i.test(base) ? 1 : 0);
+  for (const [re, key] of TEAM_RULES) if (re.test(base)) return { target: `teams/${key}.png`, score };
+  return null;
+}
+
+function* walk(dir: string): Generator<string> {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) yield* walk(p);
+    else if (e.isFile()) yield p;
+  }
+}
+
+function main(): void {
+  const args = process.argv.slice(2);
+  const outIdx = args.indexOf('--out');
+  const out = outIdx >= 0 ? path.resolve(args[outIdx + 1]!) : DEFAULT_ASSETS_DIR;
+  const sources = outIdx >= 0 ? args.filter((_, i) => i !== outIdx && i !== outIdx + 1) : args;
+  if (sources.length === 0) {
+    console.error('usage: npm run assets -- <folder> [<folder> ...] [--out assets/local]');
+    process.exit(1);
+  }
+  const best = new Map<string, { file: string; score: number }>();
+  for (const src of sources) {
+    for (const file of walk(path.resolve(src))) {
+      const m = classifyAsset(file);
+      if (!m) continue;
+      const cur = best.get(m.target);
+      if (!cur || m.score > cur.score) best.set(m.target, { file, score: m.score });
+    }
+  }
+  for (const [target, { file }] of [...best].sort()) {
+    const dest = path.join(out, target);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(file, dest);
+    console.log(`${target}  ←  ${file}`);
+  }
+  console.log(`[assets] ${best.size}개 → ${out}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

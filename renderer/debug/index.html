@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>minion-overlay · Debug Renderer</title>
+  <link rel="stylesheet" href="debug.css" />
+</head>
+<body>
+  <!-- Debug Renderer: View Model을 그대로 그린다. 표시 여부·순위 계산 같은 로직은 두지 않는다. -->
+  <main id="stage">
+    <section id="tower" class="tower" hidden>
+      <header class="tower-head">
+        <div id="lap" class="lap"></div>
+        <div id="status" class="status" hidden></div>
+        <div id="modeTitle" class="mode-title" hidden></div>
+      </header>
+      <ol id="rows" class="rows"></ol>
+    </section>
+  </main>
+
+  <aside id="panel" class="panel">
+    <h2>Debug</h2>
+    <div class="conn">연결: <span id="conn">-</span> · session time <span id="stime">-</span></div>
+    <h3>타워 모드</h3>
+    <div id="modes" class="modes"></div>
+    <h3>강조 드라이버</h3>
+    <select id="highlight"><option value="">(없음)</option></select>
+    <h3>타워</h3>
+    <label><input type="checkbox" id="towerVisible" checked /> 타워 표시 (끄면 퇴장 애니메이션)</label>
+    <h3>온보드 (헤일로 HUD)</h3>
+    <label><input type="checkbox" id="onboard" /> 지금 화면이 온보드</label>
+    <h3>팀 라디오</h3>
+    <select id="radioCar"></select>
+    <input id="radioQuote" type="text" maxlength="140" placeholder="인용문 (비우면 헤더만)" style="width:100%;margin-top:4px" />
+    <div style="margin-top:4px"><button id="radioOn">띄우기</button> <button id="radioOff">내리기</button></div>
+    <h3>피트 창 (플레이어)</h3>
+    <div><button id="pitOn">띄우기</button> <button id="pitOff">내리기</button></div>
+    <h3>섹터 최고 기록 (연습·퀄리)</h3>
+    <div><button id="fsOn">띄우기</button> <button id="fsOff">내리기</button></div>
+    <h3>View Model</h3>
+    <pre id="raw"></pre>
+  </aside>
+  <script src="debug.js"></script>
+</body>
+</html>

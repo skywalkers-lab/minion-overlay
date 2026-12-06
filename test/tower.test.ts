@@ -1,0 +1,192 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTower, defaultTowerControls } from '../src/logic/tower.ts';
+import { driverCode, formatGap } from '../src/logic/format.ts';
+import { encodeCarStatus, encodeEvent, encodeLapData, encodeParticipants, encodeSession, encodeSessionHistory } from '../src/mock/encode.ts';
+import { ResultStatus, SafetyCarStatus, ZoneFlag } from '../src/parser/constants.ts';
+import { feed, newState } from './helpers.ts';
+
+const TRACK = 5000;
+const participants = encodeParticipants([
+  { name: 'VERSTAPPEN', teamId: 478, raceNumber: 3 },
+  { name: 'RUSSELL', teamId: 476, raceNumber: 63 },
+  { name: 'Nico Hülkenberg', teamId: 485, raceNumber: 27 },
+  { name: 'ALBON', teamId: 479, raceNumber: 23 },
+]);
+
+function session(sc: number = SafetyCarStatus.None, zones: { zoneStart: number; zoneFlag: number }[] = []) {
+  return encodeSession({ totalLaps: 50, trackLength: TRACK, sessionType: 15, trackId: 31, safetyCarStatus: sc, marshalZones: zones });
+}
+
+/** 인덱스 0..3. 인덱스와 순위를 일부러 섞어 둔다 */
+function lapData(opts: { albOut?: boolean } = {}) {
+  return encodeLapData([
+    { carPosition: 2, currentLapNum: 10, gridPosition: 1, deltaToCarInFrontInMS: 700, deltaToRaceLeaderInMS: 700, totalDistance: 50_000 - 30, resultStatus: ResultStatus.Active, numPitStops: 1 },
+    { carPosition: 1, currentLapNum: 10, gridPosition: 2, totalDistance: 50_000, resultStatus: ResultStatus.Active, numPitStops: 1 },
+    // 선두보다 1랩 이상 뒤 (totalDistance 차이 > TRACK)
+    { carPosition: 3, currentLapNum: 9, gridPosition: 6, deltaToCarInFrontInMS: 61_250, deltaToRaceLeaderInMS: 62_000, totalDistance: 50_000 - TRACK - 100, resultStatus: ResultStatus.Active, pitStatus: 1 },
+    { carPosition: 4, currentLapNum: 3, gridPosition: 3, totalDistance: 12_000, resultStatus: opts.albOut ? ResultStatus.Retired : ResultStatus.Active },
+  ]);
+}
+
+test('타워: 순위 정렬, 약칭, 랩 카운터', () => {
+  const s = feed(newState(), session(), participants, lapData());
+  const t = buildTower(s, defaultTowerControls);
+  assert.equal(t.visible, true);
+  assert.deepEqual(t.rows.map((r) => r.code), ['RUS', 'VER', 'HUL', 'ALB']);
+  assert.deepEqual(t.rows.map((r) => r.position), [1, 2, 3, 4]);
+  assert.equal(t.lap?.text, 'LAP 10 / 50');
+  assert.equal(t.status, null);
+  assert.equal(t.mode, 'interval');
+});
+
+test('INTERVAL 모드: Leader, 간격, 랩다운, 피트 표시', () => {
+  const s = feed(newState(), session(), participants, lapData());
+  const t = buildTower(s, defaultTowerControls);
+  assert.deepEqual(t.rows[0]?.value, { kind: 'text', text: 'Leader' });
+  assert.deepEqual(t.rows[1]?.value, { kind: 'gap', text: '+0.7', seconds: 0.7 });
+  assert.deepEqual(t.rows[2]?.value, { kind: 'lapped', text: '+1 Lap', laps: 1 });
+  assert.equal(t.rows[2]?.inPit, true);
+});
+
+test('LEADER 모드는 선두 기준 갭', () => {
+  const s = feed(newState(), session(), participants, lapData());
+  const t = buildTower(s, { mode: 'leader', highlightCarIndex: 0 });
+  assert.equal(t.rows[1]?.value.kind === 'gap' && t.rows[1].value.text, '+0.7');
+  assert.equal(t.rows[1]?.highlighted, true);
+  assert.equal(t.rows[0]?.highlighted, false);
+});
+
+test('리타이어 차량은 맨 아래, OUT 표시', () => {
+  const s = feed(newState(), session(), participants, lapData({ albOut: true }));
+  const t = buildTower(s, defaultTowerControls);
+  const last = t.rows[t.rows.length - 1]!;
+  assert.equal(last.code, 'ALB');
+  assert.equal(last.out, true);
+  assert.deepEqual(last.value, { kind: 'text', text: 'OUT' });
+});
+
+test('GAINED/LOST, PIT STOPS, NAMES 모드', () => {
+  const s = feed(newState(), session(), participants, lapData());
+  const gl = buildTower(s, { mode: 'gainedLost', highlightCarIndex: null });
+  assert.equal(gl.modeTitle, 'GAINED / LOST');
+  assert.deepEqual(gl.rows.map((r) => (r.value.kind === 'delta' ? r.value.text : '')), ['▲1', '▼1', '▲3', '▼1']);
+  const ps = buildTower(s, { mode: 'pitStops', highlightCarIndex: null });
+  assert.deepEqual(ps.rows.map((r) => (r.value.kind === 'count' ? r.value.count : -1)), [1, 1, 0, 0]);
+  const nm = buildTower(s, { mode: 'names', highlightCarIndex: null });
+  assert.equal(nm.rows[2]?.displayName, 'HULKENBERG');
+});
+
+test('포메이션 랩: 상태 띠 + auto 모드는 STARTING TYRES', () => {
+  const s = feed(newState(), session(SafetyCarStatus.FormationLap), participants, lapData(), encodeCarStatus([{ visualTyreCompound: 17 }, { visualTyreCompound: 16 }]));
+  const t = buildTower(s, defaultTowerControls);
+  assert.equal(t.status?.label, 'FORMATION LAP');
+  assert.equal(t.mode, 'startingTyres');
+  assert.equal(t.modeTitle, 'STARTING TYRES');
+  // 인덱스 1(RUS)=SOFT, 인덱스 0(VER)=MEDIUM. Car Status 관측값이라 estimated
+  assert.deepEqual(t.rows[0]?.value, { kind: 'tyre', letter: 'S', label: 'SOFT', ageLaps: null, estimated: true });
+  assert.equal(t.rows[1]?.value.kind === 'tyre' && t.rows[1].value.label, 'MEDIUM');
+});
+
+test('시작 타이어: Session History 첫 스틴트가 있으면 received로 덮어씀', () => {
+  const s = feed(
+    newState(),
+    session(SafetyCarStatus.FormationLap),
+    participants,
+    lapData(),
+    encodeCarStatus([{ visualTyreCompound: 17 }]),
+    encodeSessionHistory({ carIdx: 0, stints: [{ endLap: 20, visual: 18 }, { endLap: 255, visual: 17 }] }),
+  );
+  const t = buildTower(s, { mode: 'startingTyres', highlightCarIndex: null });
+  const ver = t.rows.find((r) => r.code === 'VER');
+  assert.deepEqual(ver?.value, { kind: 'tyre', letter: 'H', label: 'HARD', ageLaps: null, estimated: false });
+});
+
+test('세이프티카: 출동 → 복귀 중(ENDING) → 해제', () => {
+  const s = feed(newState(), session(SafetyCarStatus.Full), participants, lapData(), encodeEvent({ code: 'SCAR', safetyCarType: 1, eventType: 0 }));
+  assert.equal(buildTower(s, defaultTowerControls).status?.kind, 'safetyCar');
+  feed(s, encodeEvent({ code: 'SCAR', safetyCarType: 1, eventType: 1 }));
+  const ending = buildTower(s, defaultTowerControls).status;
+  assert.equal(ending?.kind, 'safetyCarEnding');
+  assert.equal(ending?.sublabel, 'ENDING');
+  // Returned 이벤트가 Session 패킷보다 먼저 와도 SAFETY CAR로 되돌아가지 않는다
+  feed(s, encodeEvent({ code: 'SCAR', safetyCarType: 1, eventType: 2 }), session(SafetyCarStatus.Full));
+  assert.equal(buildTower(s, defaultTowerControls).status?.kind, 'safetyCarEnding');
+  feed(s, session(SafetyCarStatus.None));
+  assert.equal(buildTower(s, defaultTowerControls).status, null);
+});
+
+test('VSC와 레드 플래그', () => {
+  const s = feed(newState(), session(SafetyCarStatus.Virtual), participants, lapData());
+  assert.equal(buildTower(s, defaultTowerControls).status?.label, 'VIRTUAL SAFETY CAR');
+  feed(s, encodeEvent({ code: 'RDFL' }));
+  assert.equal(buildTower(s, defaultTowerControls).status?.kind, 'redFlag');
+  feed(s, encodeEvent({ code: 'LGOT' }));
+  assert.equal(buildTower(s, defaultTowerControls).status?.kind, 'vsc');
+});
+
+test('옐로 플래그: 마샬 존 위치로 섹터 계산', () => {
+  const s = feed(newState(), session(SafetyCarStatus.None, [{ zoneStart: 0.1, zoneFlag: ZoneFlag.Green }, { zoneStart: 0.5, zoneFlag: ZoneFlag.Yellow }]), participants, lapData());
+  // 섹터 경계를 모르면 섹터 계산 불가 → sublabel 없음
+  const st = buildTower(s, defaultTowerControls).status;
+  assert.equal(st?.label, 'YELLOW FLAG');
+  assert.equal(st?.sublabel, null);
+  // 섹터 경계가 있으면 0.5 * 5000 = 2500m → 섹터 2
+  feed(s, encodeSession({ totalLaps: 50, trackLength: TRACK, sessionType: 15, trackId: 31, safetyCarStatus: 0, sector2LapDistanceStart: 1800, sector3LapDistanceStart: 3400, marshalZones: [{ zoneStart: 0.5, zoneFlag: ZoneFlag.Yellow }, { zoneStart: 0.9, zoneFlag: ZoneFlag.Yellow }] }));
+  assert.equal(buildTower(s, defaultTowerControls).status?.sublabel, 'SECTOR 2 · SECTOR 3');
+});
+
+test('세션 UID가 바뀌면 상태 초기화', () => {
+  const s = feed(newState(), session(), participants, lapData());
+  assert.equal(buildTower(s, defaultTowerControls).rows.length, 4);
+  feed(s, encodeSession({ sessionUID: 2n, totalLaps: 50, trackLength: TRACK, sessionType: 15, trackId: 31, safetyCarStatus: 0 }));
+  assert.equal(buildTower(s, defaultTowerControls).rows.length, 0);
+});
+
+test('포맷: 간격과 약칭', () => {
+  assert.equal(formatGap(700), '+0.7');
+  assert.equal(formatGap(13_049), '+13.0');
+  assert.equal(formatGap(62_340), '+1:02.3');
+  assert.equal(driverCode('Nico Hülkenberg'), 'HUL');
+  assert.equal(driverCode('VERSTAPPEN'), 'VER');
+});
+
+test('간격 모드 행에는 현재 타이어 글자, 다른 모드와 OUT에는 없음', () => {
+  const s = feed(newState(), session(), participants, lapData({ albOut: true }),
+    encodeCarStatus([{ visualTyreCompound: 17 }, { visualTyreCompound: 16 }, { visualTyreCompound: 18 }, { visualTyreCompound: 16 }]));
+  const t = buildTower(s, defaultTowerControls);
+  assert.deepEqual(t.rows.map((r) => r.tyre?.letter ?? null), ['S', 'M', 'H', null]);
+  const p = buildTower(s, { mode: 'pitStops', highlightCarIndex: null });
+  assert.equal(p.rows.every((r) => r.tyre === null), true);
+});
+
+test('에셋 분류: 공식 서체·팀 로고 파일 이름 → 로컬 에셋 경로', async () => {
+  const { classifyAsset } = await import('../scripts/import-assets.ts');
+  assert.equal(classifyAsset('/x/Formula1 Display-Bold.otf')?.target, 'fonts/display-bold.otf');
+  assert.equal(classifyAsset('/x/Formula1-Display-Black.otf')?.target, 'fonts/display-black.otf');
+  assert.equal(classifyAsset('/x/ChakraPetch-BoldItalic.ttf')?.target, 'fonts/number-bold-italic.ttf');
+  assert.equal(classifyAsset('/x/ChakraPetch-Bold.ttf')?.target, 'fonts/number-bold.ttf');
+  assert.equal(classifyAsset('/x/Photos/George Russell.png')?.target, 'drivers/RUSSELL.png');
+  assert.equal(classifyAsset('/x/Photos/Nico Hülkenberg.png')?.target, 'drivers/HULKENBERG.png');
+  assert.equal(classifyAsset('/x/Photos/F1 Logo.png')?.target, 'brand/logo.png');
+  assert.equal(classifyAsset('/x/Formula1-Display-Regular-Alt.otf'), null);
+  assert.equal(classifyAsset('/x/KHInterferenceTRIAL-Regular.otf')?.target, 'fonts/position-regular.otf');
+  assert.equal(classifyAsset('/x/KHInterferenceTRIAL-Light.otf')?.target, 'fonts/position-light.otf');
+  assert.equal(classifyAsset('/x/2025racingbullslogowhite.png')?.target, 'teams/rb.png');
+  assert.equal(classifyAsset('/x/2025redbullracinglogo.png')?.target, 'teams/redbull.png');
+  assert.equal(classifyAsset('/x/Generic/F1 Logo.png')?.target, 'brand/logo.png');
+  assert.equal(classifyAsset('/x/Hamilton-2.png'), null);
+  const a = classifyAsset('/x/2026audilogowhite.png')!, b = classifyAsset('/x/2026audilogo.png')!;
+  assert.ok(a.score > b.score);
+});
+
+test('에셋 분류: Team Logos 폴더 정리본 우선, F2 제외', async () => {
+  const { classifyAsset } = await import('../scripts/import-assets.ts');
+  assert.equal(classifyAsset('/h/Team Logos/Red Bull.png')?.target, 'teams/redbull.png');
+  assert.equal(classifyAsset('/h/Team Logos/RB.png')?.target, 'teams/rb.png');
+  assert.equal(classifyAsset('/h/Team Logos/Aston Martin.png')?.target, 'teams/aston.png');
+  assert.equal(classifyAsset('/h/Team Logos/F2/Campos.png'), null);
+  assert.equal(classifyAsset('/h/Photos/Tag Heuer Logo.png')?.target, 'brand/timing-sponsor.png');
+  assert.equal(classifyAsset('/h/Team Logos/FIA Logo.png')?.target, 'brand/fia.png');
+  assert.ok(classifyAsset('/h/Team Logos/Audi.png')!.score > classifyAsset('/x/2026audilogowhite.png')!.score);
+});

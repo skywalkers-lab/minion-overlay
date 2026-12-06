@@ -1,0 +1,32 @@
+{
+  "name": "minion-overlay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "F1 25 (2026 Season Pack) UDP telemetry broadcast overlay",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts live",
+    "mock": "tsx src/main.ts mock",
+    "record": "tsx src/main.ts record",
+    "replay": "tsx src/main.ts replay",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "assets": "tsx scripts/import-assets.ts",
+    "ingame": "electron desktop/ingame.cjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "optionalDependencies": {
+    "electron": "^45.6.1"
+  }
+}

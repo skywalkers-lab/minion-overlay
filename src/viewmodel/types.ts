@@ -1,0 +1,298 @@
+/**
+ * 렌더러가 받는 표준 View Model. Debug Renderer와 Broadcast Renderer가 같이 쓴다.
+ * 렌더러는 이 구조만 보고 그린다. 순위 계산, 표시 여부 판단은 모두 logic 계층에서 끝낸다.
+ */
+
+export type TowerMode =
+  | 'interval'
+  | 'leader'
+  | 'currentTyre'
+  | 'startingTyres'
+  | 'gainedLost'
+  | 'pitStops'
+  | 'names'
+  /** 퀄리·연습: 1위는 최고 랩, 나머지는 1위 대비 간격 (자동 선택) */
+  | 'qualifying';
+
+export type TowerModeSetting = 'auto' | TowerMode;
+
+export type StatusKind = 'formationLap' | 'safetyCar' | 'safetyCarEnding' | 'vsc' | 'vscEnding' | 'redFlag' | 'yellowFlag';
+
+export interface StatusBandVM {
+  kind: StatusKind;
+  label: string;
+  sublabel: string | null;
+  /** 추정 값이 섞였는지 (예: 레드 플래그 해제 시점) */
+  estimated: boolean;
+}
+
+export type TyreLetter = 'S' | 'M' | 'H' | 'I' | 'W' | '?';
+
+export type RowValue =
+  | { kind: 'text'; text: string }
+  | { kind: 'gap'; text: string; seconds: number }
+  | { kind: 'lapped'; text: string; laps: number }
+  | { kind: 'tyre'; letter: TyreLetter; label: string; ageLaps: number | null; estimated: boolean }
+  | { kind: 'delta'; text: string; places: number }
+  | { kind: 'count'; text: string; count: number }
+  | { kind: 'none' };
+
+export interface TowerRowVM {
+  carIndex: number;
+  position: number;
+  code: string;
+  displayName: string;
+  teamName: string;
+  /** 로컬 팀 로고 파일 키 (/assets/teams/<teamKey>.png). 파일이 없으면 렌더러는 teamColor 칩을 그린다 */
+  teamKey: string;
+  teamColor: string;
+  value: RowValue;
+  /** 간격 모드(interval/leader)에서 값 옆에 붙는 현재 타이어 글자. 그 외 모드, OUT, 미수신이면 null */
+  tyre: { letter: TyreLetter; estimated: boolean } | null;
+  highlighted: boolean;
+  /** 받은 페널티가 있음 (LapData penalties·미이행 드라이브 스루/스톱 앤 고) → 빨간 '!' */
+  penalty: boolean;
+  /** 퀄리 탈락 구역 안 */
+  eliminated: boolean;
+  inPit: boolean;
+  out: boolean;
+  outLabel: string | null;
+}
+
+export interface TowerVM {
+  visible: boolean;
+  lap: { current: number; total: number; text: string } | null;
+  status: StatusBandVM | null;
+  mode: TowerMode;
+  modeSetting: TowerModeSetting;
+  modeTitle: string | null;
+  rows: TowerRowVM[];
+  /** 퀄리·연습의 세션 시계 (LAP 카운터 대신). 예: { label: 'Q1', text: '14:19' } */
+  clock: { label: string; text: string } | null;
+  /** 이 순위부터 탈락 구역 (퀄리 Q1·Q2). 없으면 null */
+  eliminationFrom: number | null;
+  /** 선두 배틀 모드: 맨 위 count대를 풀네임 바로, 그 사이에 큰 간격 칸 */
+  battle: TowerBattleVM | null;
+}
+
+export interface TowerBattleVM {
+  title: string;
+  /** 배틀에 든 차 수 (2 또는 3) */
+  count: number;
+  /** 앞차와의 간격 (count-1개) '+0.436' */
+  gaps: string[];
+  /** 간격 칸 하프톤 색 (뒤차 팀 색) */
+  colors: string[];
+}
+
+/** 섹터 색: overall = 세션 최고(보라), pb = 개인 최고(초록), slower = 기록 미달(노랑) */
+export type SectorStatus = 'none' | 'overall' | 'pb' | 'slower';
+
+export interface LapTimerSectorVM {
+  /** 'S1' 또는 방금 통과한 섹터면 'SECTOR 2' */
+  label: string;
+  status: SectorStatus;
+  /** 지금 달리는 섹터 */
+  active: boolean;
+}
+
+export interface LapTimerSlotVM {
+  /** 슬롯 식별자: 차량 + 랩 번호. 같은 랩 동안 바뀌지 않는다 (렌더러 등장/퇴장 판단용) */
+  id: string;
+  carIndex: number;
+  /** 배치 칸 (0부터). 슬롯이 빠져도 다음 추가 때까지 칸을 유지한다 */
+  column: number;
+  name: string;
+  teamColor: string;
+  teamKey: string;
+  tyre: TyreLetter | null;
+  /** running: 달리는 중 / split: 섹터 통과 직후 / finished: 랩 완료 직후 */
+  phase: 'running' | 'split' | 'finished';
+  /** 큰 숫자. running은 0.1초 단위, split·finished는 0.001초 단위 */
+  time: string;
+  /** 비교 기준과의 차이 (split·finished) */
+  delta: { text: string; faster: boolean } | null;
+  /** 오른쪽 비교 기준 열 (세션 1위 랩 기준) */
+  reference: { time: string; name: string } | null;
+  /** 랩 완료 후 순위 (finished만) */
+  position: number | null;
+  invalid: boolean;
+  sectors: LapTimerSectorVM[];
+}
+
+export interface LapTimersVM {
+  /** 배치에 쓰는 칸 수 (1~3) */
+  columns: number;
+  slots: LapTimerSlotVM[];
+}
+
+/** 최고 섹터 플래그 (타워 오른쪽 위): 'SECTOR 1' → 기록·이름으로 펼쳐짐 */
+export interface SectorFlagVM {
+  /** 차량+랩+섹터. 바뀌면 새 플래그 */
+  id: string;
+  sector: 1 | 2 | 3;
+  /** 섹터 단독 시간 30.545 */
+  time: string;
+  name: string;
+  teamColor: string;
+  raceNumber: number;
+  /** false면 'SECTOR N'만, true면 기록·이름까지 펼친 상태 */
+  expanded: boolean;
+}
+
+/** 랩 결과 카드 (하단): 순위 · 이름 · 간격 · 타이어 */
+export interface ResultCardVM {
+  id: string;
+  position: number;
+  /** 탈락 구역이면 순위 칸이 짙은 빨강 */
+  eliminated: boolean;
+  firstName: string;
+  lastName: string;
+  teamName: string;
+  teamKey: string;
+  teamColor: string;
+  /** '+0.077s' (null이면 간격 대신 note만) */
+  gap: { text: string; faster: boolean } | null;
+  /** 'GAP TO 16TH · COLAPINTO' 또는 'PROVISIONAL P1' */
+  note: string;
+  tyre: { letter: TyreLetter; label: string } | null;
+}
+
+/** 기준 차량(강조 → 관전 → 플레이어)의 실시간 계기 값 */
+export interface CarGaugeVM {
+  carIndex: number;
+  name: string;
+  teamColor: string;
+  speedKmh: number;
+  speedMph: number;
+  /** 0..1 */
+  throttle: number;
+  brake: number;
+  gear: number;
+  /** ERS 저장량 0..1 (estimated: 최대 4MJ로 나눈 계산 값). 모르면 null */
+  ers: number | null;
+  /** 2026 액티브 에어로: straight(직선 모드) / corner. 2026 규정 차가 아니면 null */
+  aero: 'straight' | 'corner' | null;
+  /** 오버테이크 모드: active / available / none. 2026 규정 차가 아니면 null */
+  overtake: 'active' | 'available' | 'none' | null;
+}
+
+/** 라이브 스피드 박스 (오른쪽 아래): 긴 직선에서 자동으로 뜬다 */
+export interface LiveSpeedVM {
+  id: string;
+  gauge: CarGaugeVM;
+  /** 처음엔 'LIVE SPEED', 2.5초 뒤 드라이버 이름 */
+  header: 'live' | 'name';
+}
+
+/** 헤일로 HUD: 운영자가 온보드라고 켰을 때 */
+export interface HaloVM {
+  id: string;
+  gauge: CarGaugeVM;
+}
+
+/** 상단 중앙 배너: 새 선두, FIA 페널티 */
+export type TopBannerVM =
+  | {
+      kind: 'leader';
+      id: string;
+      name: string;
+      teamColor: string;
+      raceNumber: number;
+    }
+  | {
+      kind: 'penalty';
+      id: string;
+      /** '10 SECOND TIME PENALTY' */
+      penalty: string;
+      firstName: string;
+      lastName: string;
+      teamKey: string;
+      teamColor: string;
+      /** 6초 뒤 두 줄 확장: 'FIA STEWARDS: 10 SECOND TIME PENALTY' / 'HAMILTON – LEAVING THE TRACK...' */
+      expanded: boolean;
+      line1: string;
+      line2: string;
+    }
+  | {
+      /** FTLP 이벤트: 세션 최고 랩 (중계 13_fastest_lap) */
+      kind: 'fastestLap';
+      id: string;
+      firstName: string;
+      lastName: string;
+      teamKey: string;
+      teamColor: string;
+      /** '1:37.096' */
+      time: string;
+    };
+
+/** 하단 두 드라이버 배틀 카드 (중계 12_battle_cards). 앞차가 왼쪽 */
+export interface BattleCardDriverVM {
+  position: number;
+  firstName: string;
+  lastName: string;
+  teamName: string;
+  teamKey: string;
+  teamColor: string;
+  raceNumber: number;
+}
+export interface BattleCardVM {
+  id: string;
+  cars: [BattleCardDriverVM, BattleCardDriverVM];
+}
+
+/** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
+export type TyreLabel = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTER' | 'WET';
+
+/** PIT WINDOW 카드 (플레이어 차량 기준) */
+export interface PitWindowVM {
+  id: string;
+  fromLap: number;
+  toLap: number;
+  /** 현재 타이어 (모르면 null) */
+  tyre: TyreLabel | null;
+}
+
+/** FASTEST SECTORS 패널 (연습·퀄리, 운영자 표시) */
+export interface FastestSectorsVM {
+  id: string;
+  /** false: SECTOR n 태그만 / true: 시간·이름으로 펼침 */
+  expanded: boolean;
+  rows: { sector: 1 | 2 | 3; time: string | null; lastName: string | null; raceNumber: number | null; teamColor: string | null }[];
+}
+
+export interface TeamRadioVM {
+  id: string;
+  lastName: string;
+  raceNumber: number;
+  teamKey: string;
+  teamColor: string;
+  /** 인용문. 없으면 헤더만 */
+  quote: string | null;
+  /** 등장 약 2초 뒤 인용문 칸이 펼쳐짐 */
+  expanded: boolean;
+}
+
+/** 'N LAPS TO GO' / 'FINAL LAP' 빨간 태그 */
+export interface LapsToGoVM {
+  id: string;
+  text: string;
+  /** 숫자 부분 (FINAL LAP이면 null) */
+  laps: number | null;
+}
+
+export interface OverlayVM {
+  sessionTime: number;
+  tower: TowerVM;
+  lapTimers: LapTimersVM;
+  sectorFlag: SectorFlagVM | null;
+  resultCard: ResultCardVM | null;
+  liveSpeed: LiveSpeedVM | null;
+  halo: HaloVM | null;
+  topBanner: TopBannerVM | null;
+  lapsToGo: LapsToGoVM | null;
+  battleCard: BattleCardVM | null;
+  teamRadio: TeamRadioVM | null;
+  pitWindow: PitWindowVM | null;
+  fastestSectors: FastestSectorsVM | null;
+}

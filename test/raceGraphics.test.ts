@@ -1,0 +1,128 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateMockRace } from '../src/mock/scenario.ts';
+import { OverlayEngine } from '../src/engine.ts';
+import { infringementText, penaltyText } from '../src/logic/raceGraphics.ts';
+import type { OverlayVM } from '../src/viewmodel/types.ts';
+
+const frames: { t: number; vm: OverlayVM }[] = [];
+{
+  const e = new OverlayEngine();
+  for (const p of generateMockRace()) {
+    e.ingest(p.data);
+    if (p.t % 500 === 0) frames.push({ t: p.t / 1000, vm: e.viewModel() });
+  }
+}
+
+test('페널티 문구', () => {
+  assert.equal(penaltyText(4, 10), '10 SECOND TIME PENALTY');
+  assert.equal(penaltyText(0, 0), 'DRIVE THROUGH PENALTY');
+  assert.equal(penaltyText(5, 0), null); // 경고는 배너 없음
+  assert.equal(infringementText(7), 'LEAVING THE TRACK AND GAINING AN ADVANTAGE');
+});
+
+test('FIA 페널티 배너: 짧은 배너 6초 → 두 줄 확장, 타워 해당 행에 !', () => {
+  const pen = frames.filter((f) => f.vm.topBanner?.kind === 'penalty');
+  assert.ok(pen.length > 0);
+  const b = pen[0]!.vm.topBanner!;
+  assert.ok(b.kind === 'penalty');
+  assert.equal(b.penalty, '5 SECOND TIME PENALTY');
+  assert.equal(b.lastName, 'HAMILTON');
+  assert.equal(b.firstName, 'Lewis');
+  assert.equal(b.expanded, false);
+  assert.ok(pen.some((f) => f.vm.topBanner!.kind === 'penalty' && f.vm.topBanner!.expanded));
+  const last = frames.at(-1)!.vm.tower.rows.find((r) => r.code === 'HAM')!;
+  assert.equal(last.penalty, true);
+  assert.ok(frames.at(-1)!.vm.tower.rows.filter((r) => r.penalty).length === 1);
+});
+
+test('NEW RACE LEADER: 선두가 바뀐 뒤 3초 지나 6초간', () => {
+  const ld = frames.filter((f) => f.vm.topBanner?.kind === 'leader');
+  assert.ok(ld.length > 0);
+  const b = ld[0]!.vm.topBanner!;
+  assert.ok(b.kind === 'leader' && b.name === 'RUSSELL');
+  const change = frames.find((f) => f.vm.tower.rows[0]?.code === 'RUS')!;
+  const delay = ld[0]!.t - change.t;
+  assert.ok(delay >= 2.9 && delay <= 3.6, `${delay}`);
+  assert.ok(ld.at(-1)!.t - ld[0]!.t <= 6.1);
+});
+
+test('LAPS TO GO: 10·5·3·2랩 전, 마지막 랩', () => {
+  const texts = [...new Set(frames.map((f) => f.vm.lapsToGo?.text).filter(Boolean))];
+  assert.deepEqual(texts, ['10 LAPS TO GO', '5 LAPS TO GO', '3 LAPS TO GO', '2 LAPS TO GO', 'FINAL LAP']);
+});
+
+test('배틀 모드: 2랩 이후 1초 안이면 BATTLE FOR 1ST, 세이프티카 중에는 꺼짐', () => {
+  const on = frames.filter((f) => f.vm.tower.battle);
+  assert.ok(on.length > 0);
+  assert.equal(on[0]!.vm.tower.modeTitle, 'BATTLE FOR 1ST');
+  assert.ok(on.every((f) => f.vm.tower.status === null));
+  assert.ok(on.every((f) => f.vm.tower.battle!.gaps.length === f.vm.tower.battle!.count - 1));
+  assert.ok(on.every((f) => (f.vm.tower.lap?.current ?? 0) >= 2));
+  assert.match(on[0]!.vm.tower.battle!.gaps[0]!, /^\+\d\.\d{3}$/);
+});
+
+test('FASTEST LAP: FTLP 이벤트마다 상단 배너, 랩타임 형식', () => {
+  const fl = frames.filter((f) => f.vm.topBanner?.kind === 'fastestLap');
+  assert.ok(fl.length > 0);
+  const ids = [...new Set(fl.map((f) => f.vm.topBanner!.id))];
+  assert.equal(ids.length, 2);
+  const b = fl[0]!.vm.topBanner!;
+  assert.ok(b.kind === 'fastestLap');
+  assert.equal(b.time, '1:31.734');
+  assert.ok(b.firstName.length > 0 && b.lastName.length > 0);
+  // 한 번에 6.5초 이하
+  const first = fl.filter((f) => f.vm.topBanner!.id === ids[0]);
+  assert.ok(first.at(-1)!.t - first[0]!.t <= 6.6);
+});
+
+test('배틀 카드: 배틀이 켜질 때 앞차·뒤차 두 장, 8초', () => {
+  const bc = frames.filter((f) => f.vm.battleCard);
+  assert.ok(bc.length > 0);
+  const firstOn = frames.find((f) => f.vm.tower.battle)!;
+  assert.ok(Math.abs(bc[0]!.t - firstOn.t) <= 0.6, `${bc[0]!.t} vs ${firstOn.t}`);
+  const c = bc[0]!.vm.battleCard!;
+  assert.equal(c.cars[0].position, 1);
+  assert.equal(c.cars[1].position, 2);
+  const same = bc.filter((f) => f.vm.battleCard!.id === c.id);
+  assert.ok(same.at(-1)!.t - same[0]!.t <= 8.1);
+});
+
+test('팀 라디오: 운영자가 띄우면 헤더 → 2초 뒤 인용문, 10초 뒤 사라짐', () => {
+  const e = new OverlayEngine();
+  const all = [...generateMockRace()];
+  let i = 0;
+  const until = (ms: number) => { for (; i < all.length && all[i]!.t <= ms; i++) e.ingest(all[i]!.data); return e.viewModel(); };
+  until(300_000);
+  e.control({ type: 'teamRadio', carIndex: 0, quote: 'box box, box box' });
+  let vm = until(300_500);
+  assert.ok(vm.teamRadio);
+  assert.equal(vm.teamRadio!.quote, 'BOX BOX, BOX BOX');
+  assert.equal(vm.teamRadio!.expanded, false);
+  vm = until(303_000);
+  assert.equal(vm.teamRadio!.expanded, true);
+  vm = until(311_000);
+  assert.equal(vm.teamRadio, null);
+  e.control({ type: 'teamRadio', carIndex: 1, quote: null });
+  vm = until(312_000);
+  assert.equal(vm.teamRadio!.quote, null);
+  e.control({ type: 'teamRadio', carIndex: null, quote: null });
+  assert.equal(e.viewModel().teamRadio, null);
+});
+
+test('상단 가운데: 배너와 LAPS TO GO는 동시에 뜨지 않는다', () => {
+  assert.ok(frames.every((f) => !(f.vm.topBanner && f.vm.lapsToGo)));
+});
+
+test('PIT WINDOW: 플레이어가 이상 랩 2랩 전에 닿으면 자동으로 한 번, 9초간', () => {
+  const pw = frames.filter((f) => f.vm.pitWindow);
+  assert.ok(pw.length > 0);
+  const w = pw[0]!.vm.pitWindow!;
+  assert.equal(w.fromLap, 5);
+  assert.equal(w.toLap, 8);
+  assert.equal(w.tyre !== undefined, true);
+  const ids = new Set(pw.map((f) => f.vm.pitWindow!.id));
+  assert.equal(ids.size, 1);
+  const span = pw.at(-1)!.t - pw[0]!.t;
+  assert.ok(span >= 8 && span <= 9.5, `span ${span}`);
+});

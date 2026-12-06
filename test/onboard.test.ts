@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateMockQualifying } from '../src/mock/quali.ts';
+import { OverlayEngine } from '../src/engine.ts';
+import { parsePacket } from '../src/parser/packets.ts';
+import { encodeCarTelemetry } from '../src/mock/encode.ts';
+import type { OverlayVM } from '../src/viewmodel/types.ts';
+
+test('Car Telemetry 파서: 명세 크기 1448, 값 왕복', () => {
+  const buf = encodeCarTelemetry([{ speed: 321, throttle: 1, brake: 0, gear: 8, engineRPM: 11800, drs: 1 }]);
+  assert.equal(buf.length, 1448);
+  const p = parsePacket(buf)!;
+  assert.equal(p.kind, 'carTelemetry');
+  if (p.kind !== 'carTelemetry') return;
+  const d = p.packet.carTelemetryData[0]!;
+  assert.deepEqual([d.speed, d.throttle, d.brake, d.gear, d.engineRPM, d.drs], [321, 1, 0, 8, 11800, 1]);
+});
+
+function run(onboardAt: number | null): { t: number; vm: OverlayVM }[] {
+  const e = new OverlayEngine();
+  e.control({ type: 'highlight', carIndex: 2 }); // NORRIS
+  const out: { t: number; vm: OverlayVM }[] = [];
+  for (const p of generateMockQualifying()) {
+    if (onboardAt !== null && p.t === onboardAt) e.control({ type: 'onboard', on: true });
+    e.ingest(p.data);
+    if (p.t % 100 === 0) out.push({ t: p.t / 1000, vm: e.viewModel() });
+    if (p.t > 150_000) break;
+  }
+  return out;
+}
+
+test('라이브 스피드: 직선 풀 스로틀에서 뜨고, 이름 헤더로 바뀌고, 브레이크에서 사라짐', () => {
+  const f = run(null);
+  const shown = f.filter((x) => x.vm.liveSpeed);
+  assert.ok(shown.length > 0);
+  const first = shown[0]!.vm.liveSpeed!;
+  assert.equal(first.gauge.name, 'NORRIS');
+  assert.ok(first.gauge.speedKmh >= 280);
+  assert.equal(first.header, 'live');
+  const same = shown.filter((x) => x.vm.liveSpeed!.id === first.id);
+  assert.ok(same.some((x) => x.vm.liveSpeed!.header === 'name'));
+  const end = f.indexOf(same.at(-1)!);
+  const after = f[end + 1]!;
+  assert.equal(after.vm.liveSpeed, null);
+  assert.ok(same.at(-1)!.t - same[0]!.t >= 2.9);
+  assert.equal(first.gauge.speedMph, Math.round(first.gauge.speedKmh * 0.621371));
+});
+
+test('헤일로 HUD: 온보드를 켜면 기준 차 계기, 라이브 스피드는 숨김', () => {
+  const f = run(60_000);
+  const on = f.filter((x) => x.t >= 60.1);
+  assert.ok(on.every((x) => x.vm.liveSpeed === null));
+  const withGauge = on.filter((x) => x.vm.halo);
+  assert.ok(withGauge.length > 0);
+  const g = withGauge.at(-1)!.vm.halo!.gauge;
+  assert.equal(g.name, 'NORRIS');
+  assert.ok(g.throttle >= 0 && g.throttle <= 1 && g.brake >= 0 && g.brake <= 1);
+  assert.ok(g.ers !== null && g.ers > 0 && g.ers <= 1);
+});

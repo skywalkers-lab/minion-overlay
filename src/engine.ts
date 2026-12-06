@@ -1,0 +1,106 @@
+import { EventEmitter } from 'node:events';
+import { parsePacket, PacketParseError } from './parser/packets.ts';
+import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
+import { buildTower, defaultTowerControls, type TowerControls } from './logic/tower.ts';
+import { LapTimerDirector } from './logic/lapTimer.ts';
+import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
+import { OnboardDirector } from './logic/onboard.ts';
+import { TeamRadioDirector } from './logic/teamRadio.ts';
+import { PitWindowDirector } from './logic/pitWindow.ts';
+import { FastestSectorsDirector } from './logic/fastestSectors.ts';
+import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
+import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
+
+export type ControlMessage =
+  | { type: 'setTowerMode'; mode: TowerModeSetting }
+  | { type: 'highlight'; carIndex: number | null }
+  | { type: 'onboard'; on: boolean }
+  | { type: 'towerVisible'; on: boolean }
+  | { type: 'teamRadio'; carIndex: number | null; quote: string | null }
+  | { type: 'pitWindow'; on: boolean }
+  | { type: 'fastestSectors'; on: boolean };
+
+/**
+ * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
+ * 'vm' 이벤트로 View Model을 내보낸다 (최대 maxHz 빈도).
+ */
+export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [Error] }> {
+  readonly state: RaceState = createRaceState();
+  controls: TowerControls = { ...defaultTowerControls };
+  private readonly lapTimers = new LapTimerDirector();
+  private readonly quali = new QualiGraphicsDirector();
+  private readonly onboard = new OnboardDirector();
+  private readonly radio = new TeamRadioDirector();
+  private readonly pitWindow = new PitWindowDirector();
+  private readonly sectors = new FastestSectorsDirector();
+  private readonly race = new RaceGraphicsDirector();
+  private dirty = false;
+  private timer: NodeJS.Timeout | null = null;
+  parseErrors = 0;
+
+  constructor(private readonly maxHz = 30) {
+    super();
+  }
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.flush(), 1000 / this.maxHz);
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  ingest(buf: Buffer): void {
+    try {
+      const parsed = parsePacket(buf);
+      if (!parsed) return;
+      applyPacket(this.state, parsed);
+      this.dirty = true;
+    } catch (err) {
+      this.parseErrors++;
+      if (err instanceof PacketParseError) this.emit('parseError', err);
+      else throw err;
+    }
+  }
+
+  control(msg: ControlMessage): void {
+    if (msg.type === 'setTowerMode') this.controls.mode = msg.mode;
+    if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
+    if (msg.type === 'onboard') this.controls.onboard = msg.on;
+    if (msg.type === 'towerVisible') this.controls.towerHidden = !msg.on;
+    if (msg.type === 'teamRadio') this.radio.trigger(msg.carIndex, msg.quote);
+    if (msg.type === 'pitWindow') this.pitWindow.trigger(msg.on);
+    if (msg.type === 'fastestSectors') this.sectors.trigger(msg.on);
+    this.dirty = true;
+  }
+
+  viewModel(): OverlayVM {
+    const hl = this.controls.highlightCarIndex;
+    const tower = buildTower(this.state, this.controls);
+    const { battle, ...race } = this.race.build(this.state);
+    // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
+    if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
+      tower.battle = battle;
+      tower.modeTitle = battle.title;
+    }
+    return {
+      sessionTime: this.state.sessionTime,
+      tower,
+      lapTimers: this.lapTimers.build(this.state, hl),
+      ...this.quali.build(this.state, hl),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false),
+      ...race,
+      teamRadio: this.radio.build(this.state),
+      pitWindow: this.pitWindow.build(this.state),
+      fastestSectors: this.sectors.build(this.state),
+    };
+  }
+
+  flush(): void {
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.emit('vm', this.viewModel());
+  }
+}

@@ -1,0 +1,841 @@
+// Broadcast Renderer. View Model만 받아 그린다. 순위·간격·모드 판단은 서버 logic 계층에서 끝난다.
+// 부드러움: 행은 carIndex마다 한 번만 만들고 글자·클래스만 바꾼다. 위치는 transform으로만 움직여
+// 브라우저가 60fps로 합성한다 (레이아웃 재계산 없음).
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+if (params.has('preview')) document.body.classList.add('preview');
+
+// 창 크기에 맞춰 1920x1080 캔버스를 확대/축소 (OBS에서 1280x720 소스로 넣어도 동작).
+// 16:9가 아닌 화면(울트라와이드 모니터 위 인게임 오버레이 등)에서는 가운데에 둔다
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const dx = Math.max(0, (innerWidth - 1920 * s) / 2);
+  const dy = Math.max(0, (innerHeight - 1080 * s) / 2);
+  $('canvas').style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+
+// 로컬 에셋(/assets/...)이 있으면 쓰고, 없으면 자체 워드마크·팀 색 칩으로 대체
+const brandImg = $('brandLogo');
+brandImg.onload = () => document.body.classList.add('has-brand-logo');
+brandImg.src = '/assets/brand/logo.png';
+// FIA 로고 png는 흰 배경에 남색 로고(불투명)라서, 밝기를 알파로 바꿔 흰 로고만 남긴다
+const fiaSrc = new Image();
+fiaSrc.onload = () => {
+  const c = document.createElement('canvas');
+  c.width = fiaSrc.naturalWidth; c.height = fiaSrc.naturalHeight;
+  const g = c.getContext('2d');
+  g.drawImage(fiaSrc, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height);
+  const d = px.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    d[i + 3] = Math.round((255 - lum) * (d[i + 3] / 255));
+    d[i] = d[i + 1] = d[i + 2] = 255;
+  }
+  g.putImageData(px, 0, 0);
+  $('fiaLogo').src = c.toDataURL();
+  document.body.classList.add('has-fia-logo');
+};
+fiaSrc.src = '/assets/brand/fia.png';
+const teamLogoOk = new Map(); // teamKey → true/false (한 번만 확인)
+function probeTeamLogo(key) {
+  if (teamLogoOk.has(key)) return;
+  teamLogoOk.set(key, false);
+  const img = new Image();
+  img.onload = () => { teamLogoOk.set(key, true); for (const r of rowEls.values()) if (r.teamKey === key) r.setLogo(true); };
+  img.src = `/assets/teams/${key}.png`;
+}
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => ($('conn').hidden = true);
+  ws.onclose = () => { $('conn').hidden = false; setTimeout(connect, 1000); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'vm') render(m.vm); };
+}
+
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+const setClass = (n, c) => { if (n.className !== c) n.className = c; };
+
+/** 값 칸: 같은 내용이면 DOM을 건드리지 않는다 */
+function renderValue(node, v, hide) {
+  let key, build;
+  if (hide || !v) { key = ''; build = () => {}; }
+  else switch (v.kind) {
+    case 'text': case 'gap': case 'lapped': case 'count':
+      key = `t:${v.text}`; build = () => node.append(v.text); break;
+    case 'tyre':
+      key = `y:${v.letter}:${v.estimated}`;
+      build = () => { node.append(el('span', `t-${v.letter}`, v.label.toUpperCase())); if (v.estimated) node.append(el('span', 'est', '*')); };
+      break;
+    case 'delta':
+      key = `d:${v.places}`;
+      build = () => node.append(el('span', `arrow ${v.places > 0 ? 'up' : v.places < 0 ? 'down' : 'same'}`), el('span', null, String(Math.abs(v.places))));
+      break;
+    default: key = ''; build = () => {};
+  }
+  if (node.dataset.key === key) return;
+  node.dataset.key = key;
+  node.textContent = '';
+  build();
+}
+
+class Row {
+  constructor(carIndex) {
+    this.carIndex = carIndex;
+    this.li = el('li', 'row');
+    this.pos = el('span', 'pos');
+    this.team = el('span', 'team');
+    this.chip = el('span', 'chip');
+    this.logo = el('img', 'logo'); this.logo.alt = '';
+    this.team.append(this.chip, this.logo);
+    this.code = el('span', 'code');
+    this.name = el('span', 'name');
+    this.pit = el('span', 'pit', 'PIT');
+    this.code.append(this.name, this.pit);
+    this.val = el('span', 'val');
+    this.tyre = el('span', 'tyre');
+    this.pen = el('span', 'pen', '!'); // 페널티 표시 (타워 오른쪽 바깥)
+    this.li.append(this.pos, this.team, this.code, this.val, this.tyre, this.pen);
+    this.y = null;
+    this.prevPos = null;
+    this.fxUntil = 0;
+    this.fxClass = '';
+  }
+  setLogo(ok) { this.li.classList.toggle('has-logo', ok); }
+  update(r, t, y, battle = false, i = 0) {
+    if (this.i !== i) { this.i = i; this.li.style.setProperty('--i', i); }
+    if (this.teamKey !== r.teamKey) {
+      this.teamKey = r.teamKey;
+      this.chip.style.background = r.teamColor;
+      this.logo.src = `/assets/teams/${r.teamKey}.png`;
+      probeTeamLogo(r.teamKey);
+    }
+    const now = performance.now();
+    if (this.prevPos !== null && this.prevPos !== r.position && !r.out) {
+      this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
+      this.fxUntil = now + 3000; // ▲▼ 약 3초 유지 (06_tower_swap)
+    }
+    this.prevPos = r.position;
+    const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
+    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
+    setText(this.pos, String(r.position));
+    setText(this.name, t.mode === 'names' || r.highlighted || battle === true ? r.displayName.toUpperCase() : r.code);
+    this.pit.hidden = !(r.inPit && !r.out);
+    const gapMode = t.mode === 'interval' || t.mode === 'leader' || t.mode === 'qualifying';
+    renderValue(this.val, r.value, t.mode === 'names' || battle === true || (r.highlighted && gapMode));
+    const letter = t.mode !== 'names' && r.tyre ? r.tyre.letter : '';
+    setText(this.tyre, letter);
+    setClass(this.tyre, letter ? `tyre t-${letter}` : 'tyre');
+    if (this.y !== y) {
+      this.y = y;
+      this.li.style.transform = `translate3d(0, ${y}px, 0)`;
+    }
+  }
+}
+
+const rowEls = new Map();
+let lastStatusKey = null;
+let lastTitle = null;
+
+function renderStatus(s) {
+  const box = $('status');
+  box.className = `status ${s.kind}${s.estimated ? ' estimated' : ''}`;
+  box.innerHTML = '';
+  const main = el('div', 'main');
+  if (s.kind === 'safetyCar' || s.kind === 'safetyCarEnding' || s.kind === 'vsc' || s.kind === 'vscEnding') {
+    const words = s.label.split(' ');
+    const stack = el('div', 'stack');
+    stack.append(el('div', null, words.slice(0, -1).join(' ')), el('div', null, words.at(-1)));
+    main.append(el('div', 'badge', s.kind.startsWith('vsc') ? 'VSC' : 'SC'), stack);
+  } else {
+    main.textContent = s.label;
+  }
+  box.append(main);
+  if (s.sublabel) box.append(el('div', 'sub', s.sublabel));
+}
+
+// 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
+let towerShown = false, towerTimer = 0;
+function setTowerVisible(on, rowCount) {
+  const tower = $('tower');
+  if (on === towerShown) return;
+  towerShown = on;
+  clearTimeout(towerTimer);
+  tower.style.setProperty('--n', rowCount);
+  tower.classList.remove('intro', 'outro');
+  void tower.offsetWidth;
+  if (on) {
+    tower.hidden = false;
+    tower.classList.add('intro');
+    towerTimer = setTimeout(() => tower.classList.remove('intro'), 1500);
+  } else {
+    tower.classList.add('outro');
+    towerTimer = setTimeout(() => { tower.hidden = true; tower.classList.remove('outro'); }, 1470);
+  }
+}
+
+// 선두 배틀 단계 (08_battle_tower, 진입·해제 각 72f)
+// 진입: 흰 와이프 12f → (15f 뒤) 헤더가 내려오고 간격이 벌어짐 → 갭 칸 채움. 해제: 갭 칸 접힘·헤더 제거 → 흰 행이 붙은 채 32f → 사선으로 걷힘 15f
+const BATTLE_OPEN_AFTER = 250, BATTLE_UNWIPE_AT = 870, BATTLE_DONE_AT = 1120;
+let battleSince = 0, battleEndedAt = 0, lastBattle = null;
+function battlePhase(bt, now) {
+  if (bt) {
+    if (!lastBattle || battleEndedAt) { battleSince = now; battleEndedAt = 0; }
+    lastBattle = bt;
+    return { bt, open: now - battleSince >= BATTLE_OPEN_AFTER, rowsState: true };
+  }
+  if (!lastBattle) return { bt: null, open: false, rowsState: false };
+  if (!battleEndedAt) battleEndedAt = now;
+  const dt = now - battleEndedAt;
+  if (dt >= BATTLE_DONE_AT) { lastBattle = null; battleEndedAt = 0; return { bt: null, open: false, rowsState: false }; }
+  return { bt: lastBattle, open: false, rowsState: dt >= BATTLE_UNWIPE_AT ? 'unwipe' : true };
+}
+
+function render(vm) {
+  const t = vm.tower;
+  const tower = $('tower');
+  setTowerVisible(!!t.visible, t.rows.length);
+  if (!t.visible) {
+    // 퇴장 중에도 나머지 그래픽은 그린다
+    renderOthers(vm);
+    return;
+  }
+  const dense = !!t.status || !!t.modeTitle;
+  tower.classList.toggle('dense', dense);
+  const rowH = dense ? 35 : 39; // 참고 템플릿: 39px, 상태 띠가 있으면 촘촘하게
+
+  const lap = $('lap');
+  lap.hidden = !t.lap && !t.clock;
+  lap.classList.toggle('clock', !!t.clock);
+  if (t.clock) { setText($('lapLabel'), t.clock.label); setText($('lapCur'), t.clock.text); setText($('lapTotal'), ''); }
+  else if (t.lap) { setText($('lapLabel'), 'LAP'); setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
+
+  const statusKey = t.status ? JSON.stringify(t.status) : '';
+  if (statusKey !== lastStatusKey) {
+    lastStatusKey = statusKey;
+    $('status').hidden = !t.status;
+    if (t.status) renderStatus(t.status);
+  }
+  const now = performance.now();
+  const bp = battlePhase(t.battle, now);
+  // 배틀 헤더는 간격이 벌어질 때 함께 내려온다
+  const title = t.battle ? (bp.open ? t.modeTitle ?? '' : '') : bp.bt ? '' : t.modeTitle ?? '';
+  if (title !== lastTitle) {
+    lastTitle = title;
+    $('modeTitle').hidden = !title;
+    $('modeTitle').textContent = title;
+    $('modeTitle').classList.toggle('battle', !!t.battle);
+  }
+
+  const rows = $('rows');
+  // 퀄리 탈락 구역: 경계 위에 라벨 줄을 끼우고 그 아래 행을 내린다
+  const elimAt = t.eliminationFrom; // 이 순위부터 탈락
+  const ELIM_H = 26;
+  const elim = $('elimLabel');
+  if (elimAt && elim.hidden) { // 처음 생길 때 틈은 4f 스냅
+    rows.classList.add('snap');
+    setTimeout(() => rows.classList.remove('snap'), 150);
+  }
+  elim.hidden = !elimAt;
+  if (elimAt) elim.style.transform = `translate3d(0, ${(elimAt - 1) * rowH}px, 0)`;
+  // 선두 배틀: 맨 위 count대는 흰 풀네임 행, 그 사이에 큰 간격 칸 (열린 뒤에만 높이를 차지)
+  const bt = bp.bt;
+  const BATTLE_ROW = 32, GAP_H = 64;
+  const gapH = bp.open ? GAP_H : 0;
+  renderBattleGaps(bt, bp.open, BATTLE_ROW, GAP_H);
+  let y = 0;
+  const keep = new Set();
+  t.rows.forEach((r, i) => {
+    const inBattle = !!bt && i < bt.count;
+    if (elimAt && r.position === elimAt) y += ELIM_H;
+    const rowY = y;
+    y += inBattle ? BATTLE_ROW + (i < bt.count - 1 ? gapH : 0) : rowH;
+    let row = rowEls.get(r.carIndex);
+    if (!row) {
+      row = new Row(r.carIndex);
+      rowEls.set(r.carIndex, row);
+      row.li.style.transition = 'none'; // 처음 나타날 때는 미끄러지지 않게
+      rows.append(row.li);
+      requestAnimationFrame(() => requestAnimationFrame(() => (row.li.style.transition = '')));
+    }
+    row.update(r, t, rowY, inBattle ? bp.rowsState : false, i);
+    keep.add(r.carIndex);
+  });
+  rows.style.height = `${y}px`;
+  for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
+  renderOthers(vm);
+}
+
+function renderOthers(vm) {
+  if (vm.lapTimers) renderLapTimers(vm.lapTimers);
+  renderSectorFlag(vm.sectorFlag ?? null);
+  renderResultCard(vm.resultCard ?? null);
+  renderLiveSpeed(vm.liveSpeed ?? null);
+  renderHalo(vm.halo ?? null);
+  renderTopBanner(vm.topBanner ?? null);
+  renderLapsToGo(vm.lapsToGo ?? null);
+  renderBattleCard(vm.battleCard ?? null);
+  renderTeamRadio(vm.teamRadio ?? null);
+  renderPitWindow(vm.pitWindow ?? null);
+  renderFastestSectors(vm.fastestSectors ?? null);
+}
+
+
+// 배틀 간격 칸: 팀 색 하프톤이 왼쪽→오른쪽으로 쓸고, 숫자가 굴러서 확정된 뒤 어둡게 식는다
+const battleGapEls = [];
+function renderBattleGaps(bt, open, rowB, gapH) {
+  const rows = $('rows');
+  const n = bt ? bt.count - 1 : 0;
+  while (battleGapEls.length < n) {
+    const g = el('li', 'battle-gap closed'); g.hidden = true; const v = el('span', 'v'); g.append(v, el('i', 'sweep'));
+    rows.append(g); battleGapEls.push({ g, v });
+  }
+  battleGapEls.forEach((b, i) => {
+    const on = i < n;
+    if (!on) { if (!b.g.hidden) b.g.hidden = true; return; }
+    if (b.g.hidden) { b.g.hidden = false; b.g.classList.add('closed'); b.g.classList.remove('enter'); b.wasOpen = false; }
+    if (open && !b.wasOpen) { b.g.classList.remove('closed'); void b.g.offsetWidth; b.g.classList.add('enter'); }
+    if (!open && b.wasOpen) b.g.classList.add('closed');
+    b.wasOpen = open;
+    b.g.style.setProperty('--accent', bt.colors[i]);
+    b.g.style.transform = `translate3d(0, ${(i + 1) * rowB + i * (open ? gapH : 0)}px, 0)`;
+    setText(b.v, bt.gaps[i]);
+  });
+}
+
+// ───────── 하단 랩 타이머 ─────────
+// 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
+const LT_COLUMNS = { 1: [515], 2: [515, 1163], 3: [402, 777, 1152] };
+const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)
+const ltSlots = new Map(); // id → { el, parts, phase, time, column }
+
+const sponsorImg = new Image();
+sponsorImg.onload = () => document.body.classList.add('has-timing-sponsor');
+sponsorImg.src = '/assets/brand/timing-sponsor.png';
+
+function ltCreate(s, enterDelay) {
+  const el = el_('div', 'lt-slot');
+  el.style.setProperty('--accent', s.teamColor);
+  el.style.setProperty('--enter-delay', `${enterDelay}ms`);
+  const body = el_('div', 'lt-body');
+  const tag = el_('div', 'lt-tag'); const tagImg = el_('img'); tagImg.src = '/assets/brand/timing-sponsor.png'; tag.append(tagImg);
+  const head = el_('div', 'lt-head');
+  const pos = el_('div', 'lt-pos', '-');
+  const team = el_('div', 'lt-team');
+  const chip = el_('span', 'chip'); chip.style.background = s.teamColor;
+  team.append(chip);
+  if (teamLogoOk.get(s.teamKey)) { chip.remove(); const img = el_('img'); img.src = `/assets/teams/${s.teamKey}.png`; team.append(img); }
+  const name = el_('div', 'lt-name', s.name);
+  const tyre = el_('div', 'lt-tyre');
+  head.append(pos, team, name, tyre);
+  const line = el_('div', 'lt-line');
+  const main = el_('div', 'lt-main');
+  const time = el_('div', 'lt-time'); time.append(el_('span', null, s.time));
+  const delta = el_('div', 'lt-delta');
+  const ref = el_('div', 'lt-ref');
+  main.append(time, delta, ref);
+  const sectors = el_('div', 'lt-sectors');
+  const secEls = [0, 1, 2].map(() => { const d = el_('div', 'lt-sec'); sectors.append(d); return d; });
+  body.append(head, line, main, sectors, el_('div', 'lt-led'));
+  el.append(tag, body);
+  $('lapTimers').append(el);
+  return { el, parts: { pos, tyre, time, delta, ref, secEls }, phase: s.phase, time: s.time, refKey: '', column: s.column };
+}
+
+function el_(tag, cls, text) { return el(tag, cls, text); }
+
+function ltSetTime(slot, s) {
+  const box = slot.parts.time;
+  if (slot.phase === s.phase) {
+    // 같은 단계 안에서는 값만 바꾼다 (달리는 시간 0.1초 갱신)
+    const cur = box.lastElementChild;
+    if (cur && cur.textContent !== s.time) cur.textContent = s.time;
+    return;
+  }
+  // 단계가 바뀌면 세로 롤 (랩 완료는 내려앉기)
+  for (const old of [...box.children]) { old.className = 'out'; setTimeout(() => old.remove(), 320); }
+  const n = el('span', 'in', s.time);
+  box.append(n);
+}
+
+function renderLapTimers(lt) {
+  const seen = new Set();
+  const cols = LT_COLUMNS[Math.min(3, Math.max(1, lt.columns))] ?? LT_COLUMNS[1];
+  // 기존 칸이 자리를 옮기는지 먼저 본다 → 새 칸은 그 뒤에 등장
+  let moved = false;
+  for (const s of lt.slots) { const cur = ltSlots.get(s.id); if (cur && cur.x !== undefined && cur.x !== cols[s.column]) moved = true; }
+
+  for (const s of lt.slots) {
+    seen.add(s.id);
+    let slot = ltSlots.get(s.id);
+    if (!slot) { slot = ltCreate(s, moved ? LT_REFLOW_PAUSE : 0); ltSlots.set(s.id, slot); }
+    const x = cols[s.column] ?? cols[cols.length - 1];
+    if (slot.x !== x) {
+      if (slot.x === undefined) slot.el.style.transition = 'none';
+      slot.el.style.transform = `translate3d(${x}px, 0, 0)`;
+      if (slot.x === undefined) requestAnimationFrame(() => (slot.el.style.transition = ''));
+      slot.x = x;
+    }
+    const p = slot.parts;
+    setClass(slot.el, `lt-slot ${s.phase}${s.reference ? ' has-ref' : ''}${s.invalid ? ' invalid' : ''}`);
+    const posText = s.position ? String(s.position) : '-';
+    setText(p.pos, posText);
+    setClass(p.pos, `lt-pos${s.position ? ' has-pos' : ''}${s.position === 1 ? ' p1' : ''}`);
+    setText(p.tyre, s.tyre ?? '');
+    setClass(p.tyre, `lt-tyre${s.tyre ? ` t-${s.tyre}` : ''}`);
+    ltSetTime(slot, s);
+    slot.phase = s.phase;
+    setText(p.delta, s.delta ? s.delta.text : '');
+    setClass(p.delta, `lt-delta${s.delta ? (s.delta.faster ? ' faster' : ' slower') : ''}`);
+    const refKey = s.reference ? `${s.reference.time}|${s.reference.name}` : '';
+    if (refKey !== slot.refKey) {
+      slot.refKey = refKey;
+      p.ref.innerHTML = '';
+      if (s.reference) p.ref.append(el('div', 't', s.reference.time), el('div', 'n', s.reference.name));
+    }
+    s.sectors.forEach((sec, i) => {
+      const d = p.secEls[i];
+      setText(d, sec.label);
+      setClass(d, `lt-sec ${sec.status}${sec.active ? ' active' : ''}`);
+    });
+  }
+  for (const [id, slot] of ltSlots) {
+    if (seen.has(id)) continue;
+    ltSlots.delete(id);
+    // 퇴장 순서 (01_laptimer exit): 탭 페이드 → 섹터 바 노랑 → 본체 12f 페이드
+    slot.el.classList.add('leaving');
+    setTimeout(() => slot.el.classList.add('warn'), 600);
+    setTimeout(() => slot.el.classList.add('gone'), 900);
+    setTimeout(() => slot.el.remove(), 1120);
+  }
+}
+
+
+// ───────── 최고 섹터 플래그 ─────────
+// 등장: 얇은 보라 띠가 원근 플립으로 펴짐(하프톤 → 단색) → 2초 뒤 보라 칸이 줄며 기록이 보이고 이름 칸이 펼쳐짐
+let sfCur = null; // { id, el, parts }
+function renderSectorFlag(f) {
+  const layer = $('sectorFlag');
+  if (sfCur && (!f || f.id !== sfCur.id)) {
+    const old = sfCur.el;
+    old.classList.add('leaving');
+    setTimeout(() => old.remove(), 200);
+    sfCur = null;
+  }
+  if (!f) return;
+  if (!sfCur) {
+    const root = el('div', 'sf');
+    const sec = el('div', 'sf-sec');
+    const lbl = el('div', 'lbl', `SECTOR ${f.sector}`);
+    const t = el('div', 't', f.time);
+    sec.append(lbl, t, el('div', 'sf-led'));
+    const name = el('div', 'sf-name');
+    const nm = el('span', 'n', f.name); nm.style.color = f.teamColor;
+    const num = el('i', 'num', String(f.raceNumber)); num.style.webkitTextStrokeColor = f.teamColor;
+    name.append(num, nm);
+    root.append(name, sec);
+    layer.append(root);
+    sfCur = { id: f.id, el: root };
+  }
+  sfCur.el.classList.toggle('expanded', f.expanded);
+}
+
+// ───────── 랩 결과 카드 ─────────
+let rcCur = null;
+function renderResultCard(c) {
+  const layer = $('resultCard');
+  document.body.classList.toggle('result-card-on', !!c);
+  if (rcCur && (!c || c.id !== rcCur.id)) {
+    const old = rcCur.el;
+    old.classList.add('leaving');
+    setTimeout(() => old.remove(), 200);
+    rcCur = null;
+  }
+  if (!c) return;
+  if (!rcCur) {
+    const root = el('div', 'rc');
+    root.style.setProperty('--accent', c.teamColor);
+    const tag = el('div', 'rc-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+    const body = el('div', 'rc-body');
+    const pos = el('div', 'rc-pos');
+    const who = el('div', 'rc-who');
+    const first = el('div', 'f');
+    const last = el('div', 'l'); last.style.color = c.teamColor;
+    const team = el('div', 'tm');
+    const teamName = el('span', null, c.teamName);
+    team.append(teamName);
+    if (teamLogoOk.get(c.teamKey)) { const img = el('img'); img.src = `/assets/teams/${c.teamKey}.png`; team.append(img); }
+    who.append(first, last, team);
+    const mid = el('div', 'rc-mid');
+    const gap = el('div', 'g');
+    const note = el('div', 'nt');
+    mid.append(gap, note);
+    const tyre = el('div', 'rc-tyre');
+    body.append(pos, who, mid, tyre, el('div', 'rc-led'));
+    root.append(tag, body);
+    layer.append(root);
+    rcCur = { id: c.id, el: root, parts: { pos, first, last, gap, note, tyre } };
+  }
+  const p = rcCur.parts;
+  setText(p.pos, String(c.position));
+  setClass(p.pos, `rc-pos${c.eliminated ? ' elim' : ''}${c.position === 1 ? ' p1' : ''}`);
+  setText(p.first, c.firstName);
+  setText(p.last, c.lastName);
+  setText(p.gap, c.gap ? c.gap.text : '');
+  setClass(p.gap, `g${c.gap?.faster ? ' faster' : ''}`);
+  setText(p.note, c.note);
+  const tk = c.tyre ? c.tyre.letter : '';
+  if (p.tyre.dataset.k !== tk) {
+    p.tyre.dataset.k = tk;
+    p.tyre.textContent = '';
+    if (c.tyre) p.tyre.append(el('span', `c t-${c.tyre.letter}`, c.tyre.label), el('span', 'w', 'TYRE'));
+  }
+}
+
+
+// ───────── 라이브 스피드 (중계 1-6) ─────────
+// 깊은 각도 플립인(거의 선 하나에서 시작) + 빨간 하프톤 → 차콜. 숫자는 LED 점 무늬로 가린다.
+let lsCur = null;
+const speedSponsor = new Image();
+speedSponsor.onload = () => document.body.classList.add('has-speed-sponsor');
+speedSponsor.src = '/assets/brand/speed-sponsor.png';
+function renderLiveSpeed(v) {
+  const layer = $('liveSpeed');
+  if (lsCur && (!v || v.id !== lsCur.id)) {
+    const old = lsCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); lsCur = null;
+  }
+  if (!v) return;
+  if (!lsCur) {
+    const root = el('div', 'ls');
+    const tag = el('div', 'ls-tag'); const ti = el('img'); ti.src = speedSponsor.src; tag.append(ti);
+    const body = el('div', 'ls-body');
+    const head = el('div', 'ls-head');
+    const hl = el('span', 'live', 'LIVE SPEED'); const hn = el('span', 'name');
+    head.append(hl, hn);
+    const kmh = el('div', 'ls-row big'); const kv = el('span', 'led'); kmh.append(kv, el('span', 'u', 'KM/H'));
+    const mph = el('div', 'ls-row small'); const mv = el('span', 'led'); mph.append(mv, el('span', 'u', 'MPH'));
+    body.append(head, kmh, mph, el('div', 'ls-led'));
+    root.append(tag, body);
+    layer.append(root);
+    lsCur = { id: v.id, el: root, hn, kv, mv };
+  }
+  lsCur.el.classList.toggle('named', v.header === 'name');
+  lsCur.el.classList.toggle('fast', v.gauge.speedKmh >= 200);
+  setText(lsCur.hn, v.gauge.name);
+  lsCur.hn.style.color = v.gauge.teamColor;
+  setText(lsCur.kv, String(v.gauge.speedKmh));
+  setText(lsCur.mv, String(v.gauge.speedMph));
+}
+
+// ───────── 헤일로 HUD (중계 2장, 2026 온보드) ─────────
+// 가운데 원(속도·BOOST·OVERTAKE·mph·배터리), 왼쪽 RECHARGE·BRAKE, 오른쪽 DEPLOY·THROTTLE·ACTIVE AERO, 위로 헤일로 가이드 선.
+// 부팅: 팀 색 링 깜빡임 → 원판 확장 → 흰 링 → 숫자 → 양옆 패널·가이드 선 (약 1초). 퇴장은 컷.
+const haloPos = (params.get('halo') ?? '960,560,1').split(',').map(Number);
+$('halo').style.transform = `translate(${haloPos[0] || 960}px, ${haloPos[1] || 560}px) scale(${haloPos[2] || 1})`;
+let haloCur = null;
+function slats(cls) {
+  const box = el('div', `h-slats ${cls}`);
+  const list = [];
+  for (let i = 0; i < 10; i++) { const s = el('i'); box.append(s); list.push(s); }
+  return { box, list };
+}
+function renderHalo(h) {
+  const layer = $('halo');
+  if (haloCur && (!h || h.id !== haloCur.id)) { haloCur.el.remove(); haloCur = null; }
+  if (!h) return;
+  if (!haloCur) {
+    const root = el('div', 'halo');
+    root.style.setProperty('--accent', h.gauge.teamColor);
+    root.innerHTML = '<svg class="h-guide" viewBox="0 0 900 120" preserveAspectRatio="none"><path pathLength="1" d="M0 118 C 250 10, 650 10, 900 118"/></svg>';
+    const boot = el('div', 'h-boot');
+    const disc = el('div', 'h-disc'); disc.append(el('i'), el('i'));
+    const core = el('div', 'h-core');
+    const spd = el('div', 'spd'); const mph = el('div', 'mph');
+    const boost = el('div', 'pill boost', 'BOOST'); const ot = el('div', 'pill ot', 'OVERTAKE');
+    const bat = el('div', 'bat'); const batFill = el('i'); bat.append(batFill, el('b', null, '⚡'));
+    core.append(el('div', 'u', 'KM/H'), spd, boost, ot, mph, el('div', 'u2', 'MPH'), bat);
+    const left = el('div', 'h-side left');
+    const rec = el('div', 'cap rec', 'RECHARGE');
+    const br = slats('brake');
+    left.append(el('div', 'lbl', 'BRAKE'), br.box, rec);
+    const right = el('div', 'h-side right');
+    const dep = el('div', 'cap dep', 'DEPLOY');
+    const th = slats('throttle');
+    right.append(dep, th.box, el('div', 'lbl', 'THROTTLE'));
+    const aero = el('div', 'h-aero'); aero.append(el('span', 'ic'), el('span', null, 'ACTIVE'), el('br'), el('span', null, 'AERO'));
+    root.append(boot, disc, left, right, aero, core);
+    layer.append(root);
+    haloCur = { id: h.id, el: root, spd, mph, boost, ot, batFill, rec, dep, br: br.list, th: th.list, aero, lit: { br: -1, th: -1 } };
+  }
+  const g = h.gauge; const c = haloCur;
+  setText(c.spd, String(g.speedKmh));
+  setText(c.mph, String(g.speedMph));
+  const fill = (list, v, key) => {
+    const n = Math.round(v * list.length);
+    if (c.lit[key] === n) return; c.lit[key] = n;
+    list.forEach((s, i) => s.classList.toggle('on', i < n));
+  };
+  fill(c.br, g.brake, 'br');
+  fill(c.th, g.throttle, 'th');
+  c.batFill.style.transform = `scaleX(${g.ers ?? 0})`;
+  c.rec.classList.toggle('on', g.brake > 0.05);
+  c.dep.classList.toggle('on', g.throttle > 0.9 && (g.ers ?? 0) > 0.05);
+  c.boost.classList.toggle('on', g.throttle > 0.9 && g.overtake !== 'active' && (g.ers ?? 0) > 0.05);
+  setClass(c.ot, `pill ot ${g.overtake ?? 'none'}`);
+  setClass(c.aero, `h-aero ${g.aero ?? 'none'}`);
+}
+
+
+// ───────── 상단 배너: NEW RACE LEADER (4-2) / FIA 페널티 (4-5) ─────────
+const driverPhotoOk = new Map();
+function driverPhoto(name, onOk) {
+  if (driverPhotoOk.get(name) === true) return onOk();
+  if (driverPhotoOk.has(name)) return;
+  driverPhotoOk.set(name, false);
+  const img = new Image();
+  img.onload = () => { driverPhotoOk.set(name, true); onOk(); };
+  img.src = `/assets/drivers/${name}.png`;
+}
+// 흉상 크롭: 투명 배경 사진에서 사람 영역(알파 경계)을 찾아 머리 위~어깨까지만 틀에 채운다.
+// 비율은 ?bust=0.9 (틀 높이 = 사람 폭 × 값, 작을수록 더 확대)로 조정할 수 있다.
+const BUST_RATIO = Number(new URLSearchParams(location.search).get('bust')) || 0.9;
+const bustBox = new Map();
+function alphaBox(img) {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const k = Math.min(1, 400 / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, cw, ch);
+  const d = g.getImageData(0, 0, cw, ch).data;
+  let top = -1, l = cw, r = -1;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    if (d[(y * cw + x) * 4 + 3] > 40) { if (top < 0) top = y; if (x < l) l = x; if (x > r) r = x; }
+  }
+  if (top < 0) return { top: 0, left: 0, right: w };
+  // 머리 중심: 맨 위에서 사람 폭의 15% 아래 행의 가운데
+  const probe = Math.min(ch - 1, top + Math.round((r - l) * 0.15));
+  let pl = cw, pr = -1;
+  for (let x = 0; x < cw; x++) if (d[(probe * cw + x) * 4 + 3] > 40) { if (x < pl) pl = x; if (x > pr) pr = x; }
+  const cx = pr >= 0 ? (pl + pr) / 2 : (l + r) / 2;
+  return { top: top / k, left: l / k, right: r / k, cx: cx / k };
+}
+function bustCrop(frame, src) {
+  const im = new Image();
+  im.onload = () => {
+    let b = bustBox.get(src);
+    if (!b) { try { b = alphaBox(im); } catch { b = { top: 0, left: 0, right: im.naturalWidth }; } bustBox.set(src, b); }
+    const fw = frame.clientWidth || 92, fh = frame.clientHeight || 69;
+    const personW = Math.max(1, b.right - b.left);
+    const cropH = personW * BUST_RATIO;              // 사진에서 보여줄 높이 (머리 위 ~ 어깨)
+    const s = fh / cropH;
+    const cx = b.cx ?? (b.left + b.right) / 2;
+    const img = el('img'); img.src = src;
+    img.style.width = `${im.naturalWidth * s}px`;
+    img.style.left = `${fw / 2 - cx * s}px`;
+    img.style.top = `${-b.top * s + 3}px`;
+    frame.append(img);
+  };
+  im.src = src;
+}
+let tbCur = null;
+function renderTopBanner(b) {
+  const layer = $('topBanner');
+  if (tbCur && (!b || b.id !== tbCur.id)) { const old = tbCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); tbCur = null; }
+  if (!b) return;
+  if (!tbCur) {
+    const root = el('div', `tb tb-${b.kind}`);
+    root.style.setProperty('--accent', b.kind === 'penalty' ? '#e10600' : b.kind === 'fastestLap' ? '#a030d0' : b.teamColor);
+    if (b.kind === 'fastestLap') {
+      const who = el('div', 'fl-who');
+      const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
+      who.append(el('span', null, b.firstName), ln);
+      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      root.append(el('div', 'fl-tag', 'FASTEST LAP'), who, el('div', 'fl-time', b.time), el('i', 'fl-sweep'), el('i', 'tb-led'));
+    } else if (b.kind === 'leader') {
+      const box = el('div', 'tb-box');
+      const nm = el('span', 'nm', b.name); nm.style.color = b.teamColor;
+      box.append(nm, el('span', 'tx', 'NEW RACE LEADER'), el('i', 'tb-led'));
+      const shot = el('div', 'tb-shot');
+      shot.style.setProperty('--accent', b.teamColor);
+      shot.append(el('span', 'num', String(b.raceNumber)));
+      driverPhoto(b.name, () => { shot.textContent = ''; const crop = el('div', 'crop'); shot.append(crop); bustCrop(crop, `/assets/drivers/${b.name}.png`); shot.classList.add('photo'); });
+      root.append(box, shot);
+    } else {
+      const fia = el('div', 'tb-fia');
+      const fl = $('fiaLogo');
+      if (fl && fl.src) { const im = el('img'); im.src = fl.src; fia.append(im); } else fia.append(el('span', null, 'FIA'));
+      const red = el('div', 'tb-red');
+      const words = b.penalty.split(' ');
+      const cut = Math.ceil(words.length / 2);
+      red.append(el('div', null, words.slice(0, cut).join(' ')), el('div', null, words.slice(cut).join(' ')));
+      const who = el('div', 'tb-who');
+      const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
+      who.append(el('span', null, b.firstName), ln);
+      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      const long = el('div', 'tb-long');
+      long.append(el('div', 'l1', b.line1), el('div', 'l2', b.line2));
+      const bang = el('div', 'tb-bang', '!');
+      root.append(fia, red, who, long, bang, el('i', 'tb-led'));
+    }
+    layer.append(root);
+    tbCur = { id: b.id, el: root };
+  }
+  if (b.kind === 'penalty') tbCur.el.classList.toggle('expanded', b.expanded);
+}
+
+// ───────── N LAPS TO GO (10_laps_to_go): 빨간 평면 플립 → 양끝 LED 블록이 모임 → 글자 가운데부터, 유지 중 빨강 스윕 반복 ─────────
+let ltgCur = null;
+function renderLapsToGo(v) {
+  const layer = $('lapsToGo');
+  if (ltgCur && (!v || v.id !== ltgCur.id)) { const old = ltgCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); ltgCur = null; }
+  if (!v) return;
+  if (!ltgCur) {
+    const root = el('div', 'ltg');
+    const txt = el('div', 'tx');
+    if (v.laps !== null) { txt.append(el('b', null, String(v.laps)), el('span', null, v.text.replace(/^\d+\s*/, ''))); }
+    else txt.append(el('span', null, v.text));
+    root.append(el('i', 'red'), el('i', 'px l'), el('i', 'px r'), txt);
+    layer.append(root);
+    ltgCur = { id: v.id, el: root };
+  }
+}
+
+// ───────── 두 드라이버 배틀 카드 (12_battle_cards) ─────────
+let bcCur = null;
+function bcCard(d, side) {
+  const root = el('div', `bc ${side}`);
+  root.style.setProperty('--accent', d.teamColor);
+  const tag = el('div', 'bc-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+  const body = el('div', 'bc-body');
+  const pos = el('div', 'bc-pos');
+  const who = el('div', 'bc-who');
+  const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
+  const tm = el('div', 'tm'); tm.append(el('span', null, d.teamName));
+  if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; tm.append(im); }
+  who.append(el('div', 'f', d.firstName), last, tm);
+  body.append(pos, who, el('div', 'bc-num', String(d.raceNumber)), el('i', 'bc-led'));
+  root.append(tag, body);
+  return { root, pos };
+}
+function renderBattleCard(c) {
+  const layer = $('battleCard');
+  if (bcCur && (!c || c.id !== bcCur.id)) {
+    const old = bcCur.cards; for (const k of old) k.root.classList.add('leaving');
+    setTimeout(() => old.forEach((k) => k.root.remove()), 350);
+    bcCur = null;
+  }
+  if (!c) return;
+  if (!bcCur) {
+    const cards = [bcCard(c.cars[0], 'a'), bcCard(c.cars[1], 'b')];
+    cards.forEach((k) => layer.append(k.root));
+    bcCur = { id: c.id, cards };
+  }
+  c.cars.forEach((d, i) => {
+    const p = bcCur.cards[i].pos;
+    setText(p, String(d.position));
+    setClass(p, `bc-pos${d.position === 1 ? ' p1' : ''}`);
+  });
+}
+
+// ───────── 팀 라디오 (11_team_radio) ─────────
+let trCur = null;
+function renderTeamRadio(r) {
+  const layer = $('teamRadio');
+  if (trCur && (!r || r.id !== trCur.id)) {
+    const old = trCur; old.el.classList.add('leaving'); clearInterval(old.typer); setTimeout(() => old.el.remove(), 220); trCur = null;
+  }
+  if (!r) return;
+  if (!trCur) {
+    const root = el('div', 'tr');
+    root.style.setProperty('--accent', r.teamColor);
+    const body = el('div', 'tr-body');
+    const head = el('div', 'tr-head');
+    const name = el('div', 'tr-name', r.lastName); name.style.color = r.teamColor;
+    const wave = el('div', 'tr-wave');
+    for (let i = 0; i < 26; i++) {
+      const b = el('i');
+      b.style.setProperty('--d', `${120 + Math.round(Math.random() * 260)}ms`);
+      b.style.setProperty('--o', `${Math.round(Math.random() * 200)}ms`);
+      b.style.setProperty('--h', (0.25 + Math.random() * 0.75).toFixed(2));
+      wave.append(b);
+    }
+    const logo = el('div', 'tr-logo');
+    if (teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); }
+    head.append(name, el('div', 'tr-radio', 'RADIO'), el('div', 'tr-num', String(r.raceNumber)), wave, logo);
+    const quote = el('div', 'tr-quote'); const p = el('p'); quote.append(p);
+    body.append(head, quote, el('i', 'tr-led'));
+    root.append(body);
+    layer.append(root);
+    trCur = { id: r.id, el: root, p, typer: 0, typed: false };
+  }
+  if (r.expanded && !trCur.typed) {
+    // 카드가 늘어나며 인용문이 한 글자씩 (36f ≈ 1.6자/프레임)
+    trCur.typed = true;
+    trCur.el.classList.add('expanded');
+    const text = `"${r.quote}"`;
+    let n = 0;
+    const cur = trCur;
+    cur.typer = setInterval(() => {
+      n = Math.min(text.length, n + Math.max(2, Math.ceil(text.length / 36)));
+      cur.p.textContent = text.slice(0, n);
+      if (n >= text.length) clearInterval(cur.typer);
+    }, 1000 / 60);
+  }
+}
+
+connect();
+
+// ───────── PIT WINDOW (AE 렌더 pit window.gif) ─────────
+let pwCur = null;
+function renderPitWindow(w) {
+  const layer = $('pitWindow');
+  if (pwCur && (!w || w.id !== pwCur.id)) { const old = pwCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 420); pwCur = null; }
+  if (!w) return;
+  const range = `${w.fromLap}-${w.toLap}`;
+  if (!pwCur) {
+    const root = el('div', 'pw');
+    const head = el('div', 'pw-head', 'PIT WINDOW');
+    const lap = el('div', 'pw-lap'); lap.append(el('span', 'l', 'LAP'), el('b', null, range));
+    const tyre = el('div', `pw-tyre t-${(w.tyre ?? 'none').toLowerCase()}`, w.tyre ?? '—');
+    root.append(head, lap, tyre, el('div', 'pw-cur', 'CURRENT TYRE'), el('i', 'pw-led'));
+    layer.append(root);
+    pwCur = { id: w.id, el: root, lap: lap.querySelector('b'), tyre };
+  }
+  if (pwCur.lap.textContent !== range) pwCur.lap.textContent = range;
+  const t = w.tyre ?? '—';
+  if (pwCur.tyre.textContent !== t) { pwCur.tyre.textContent = t; pwCur.tyre.className = `pw-tyre t-${(w.tyre ?? 'none').toLowerCase()}`; }
+}
+
+// ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────
+let fsCur = null;
+function renderFastestSectors(v) {
+  const layer = $('fastestSectors');
+  if (fsCur && (!v || v.id !== fsCur.id)) { const old = fsCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 340); fsCur = null; }
+  if (!v) return;
+  if (!fsCur) {
+    const root = el('div', 'fs');
+    const rows = v.rows.map((r) => {
+      const row = el('div', 'fs-row');
+      const tag = el('div', 'fs-tag');
+      tag.append(el('span', 'big', `SECTOR ${r.sector}`), el('span', 'small', `SECTOR ${r.sector}`), el('b', 'time', r.time ?? '—'));
+      const who = el('div', 'fs-who');
+      if (r.teamColor) who.style.setProperty('--team', r.teamColor);
+      who.append(el('span', 'nm', r.lastName ?? ''), el('i', 'num', r.raceNumber != null ? String(r.raceNumber) : ''));
+      row.append(who, tag, el('i', 'fs-led'));
+      root.append(row);
+      return { row, time: tag.querySelector('.time'), nm: who.querySelector('.nm'), num: who.querySelector('.num'), who };
+    });
+    layer.append(root);
+    fsCur = { id: v.id, el: root, rows };
+  }
+  fsCur.el.classList.toggle('expanded', v.expanded);
+  v.rows.forEach((r, i) => {
+    const d = fsCur.rows[i]; if (!d) return;
+    const t = r.time ?? '—'; if (d.time.textContent !== t) d.time.textContent = t;
+    const n = r.lastName ?? ''; if (d.nm.textContent !== n) d.nm.textContent = n;
+    const num = r.raceNumber != null ? String(r.raceNumber) : ''; if (d.num.textContent !== num) d.num.textContent = num;
+    if (r.teamColor) d.who.style.setProperty('--team', r.teamColor);
+  });
+}

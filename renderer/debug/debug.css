@@ -1,0 +1,37 @@
+:root { --bg: #15151e; --row: #1f1f2b; --text: #f2f2f2; --muted: #8a8a99; --hl: #ffffff; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.2 system-ui, sans-serif; color: var(--text); background: #2b2b33; display: flex; gap: 24px; padding: 24px; }
+body.overlay { background: transparent; padding: 40px; }
+body.overlay .panel { display: none; }
+
+.tower { width: 230px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+.tower-head { padding: 8px 10px 6px; text-align: center; border-bottom: 1px solid #333; }
+.lap { font-weight: 700; letter-spacing: .05em; }
+.status { margin-top: 6px; padding: 4px 6px; font-weight: 800; letter-spacing: .04em; border-radius: 3px; }
+.status .sub { display: block; font-size: 11px; font-weight: 600; }
+.status.formationLap { background: #444; }
+.status.safetyCar, .status.safetyCarEnding, .status.vsc, .status.vscEnding, .status.yellowFlag { background: #ffd400; color: #111; }
+.status.redFlag { background: #e10600; }
+.status.estimated::after { content: ' *'; }
+.mode-title { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: grid; grid-template-columns: 26px 4px 1fr auto; align-items: center; gap: 6px; height: 26px; padding-right: 8px; background: var(--row); border-top: 1px solid #15151e; }
+.row .pos { text-align: center; font-weight: 700; }
+.row .team { height: 16px; border-radius: 2px; }
+.row .code { font-weight: 700; letter-spacing: .03em; }
+.row .val { font-variant-numeric: tabular-nums; text-align: right; }
+.row.hl { background: var(--hl); color: #111; }
+.row.out { color: var(--muted); }
+.row.pit .code::after { content: ' PIT'; font-size: 10px; color: #56c2ff; }
+.val.tyre-S { color: #ff3b3b; } .val.tyre-M { color: #ffd400; } .val.tyre-H { color: #ffffff; }
+.val.tyre-I { color: #3bd16f; } .val.tyre-W { color: #3b8bff; }
+.val.est::after { content: '*'; color: var(--muted); }
+.val.up { color: #3bd16f; } .val.down { color: #ff3b3b; }
+
+.panel { width: 420px; background: #1c1c22; padding: 12px 16px; border-radius: 6px; }
+.panel h2 { margin: 0 0 8px; } .panel h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); }
+.modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.modes button { background: #333; color: var(--text); border: 1px solid #555; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.modes button.on { background: #e10600; border-color: #e10600; }
+#raw { max-height: 420px; overflow: auto; font-size: 11px; background: #111; padding: 8px; }
