@@ -11,6 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_ASSETS_DIR } from '../src/server/server.ts';
 import { KNOWN_SURNAMES } from '../src/shared/drivers.ts';
 
@@ -105,4 +106,4 @@ function main(): void {
   console.log(`[assets] ${best.size}개 → ${out}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
