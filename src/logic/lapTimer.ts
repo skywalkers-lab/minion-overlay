@@ -29,6 +29,11 @@ export function isTimedSession(sessionType: number | undefined): boolean {
   return sessionType !== undefined && ((sessionType >= 1 && sessionType <= 14) || sessionType === 18);
 }
 
+/** 연습 세션(1~4). 중계(브라질 FP2) 실측: 순위를 늘 보이고, 섹터 통과 때 차이를 크게, 카드 두 장을 붙여 놓는다 */
+export function isPracticeSession(sessionType: number | undefined): boolean {
+  return sessionType !== undefined && sessionType >= 1 && sessionType <= 4;
+}
+
 interface Slot {
   carIndex: number;
   lapNum: number;
@@ -93,17 +98,18 @@ export class LapTimerDirector {
     }
     if (!isTimedSession(state.session?.sessionType)) {
       this.slots = [];
-      return { columns: 0, slots: [] };
+      return { columns: 0, slots: [], layout: 'quali' };
     }
+    const practice = isPracticeSession(state.session?.sessionType);
     const now = state.sessionTime;
     this.expire(state, now);
     this.admit(state, highlightCarIndex);
 
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
-    const slots = this.slots.map((s) => this.slotVM(state, s, ref, overall, now)).filter((s): s is LapTimerSlotVM => s !== null);
+    const slots = this.slots.map((s) => this.slotVM(state, s, ref, overall, now, practice)).filter((s): s is LapTimerSlotVM => s !== null);
     const columns = slots.reduce((m, s) => Math.max(m, s.column + 1), 0);
-    return { columns, slots };
+    return { columns, slots, layout: practice ? 'practice' : 'quali' };
   }
 
   private expire(state: RaceState, now: number): void {
@@ -150,7 +156,7 @@ export class LapTimerDirector {
     }
   }
 
-  private slotVM(state: RaceState, s: Slot, ref: Reference | null, overall: [number, number, number], now: number): LapTimerSlotVM | null {
+  private slotVM(state: RaceState, s: Slot, ref: Reference | null, overall: [number, number, number], now: number, practice = false): LapTimerSlotVM | null {
     const car = state.cars[s.carIndex];
     if (!car?.lap || !car.participant) return null;
     const t = car.timing;
@@ -207,13 +213,16 @@ export class LapTimerDirector {
     if (inSplit && lastSplit) {
       const refCum = ref ? (lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2) : 0;
       const delta = ref && refCum > 0 ? lastSplit.cumulativeMs - refCum : null;
+      // 연습: 큰 숫자 자리에 차이(-0.120 초록 / +0.222 노랑)를 바로 보여 준다
+      const bigDelta = practice && delta !== null;
       return {
         ...base,
         phase: 'split',
-        time: formatLapTime(lastSplit.cumulativeMs, 3),
+        time: bigDelta ? formatDelta(delta!) : formatLapTime(lastSplit.cumulativeMs, 3),
         delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0 },
+        bigDelta,
         reference: ref && refVM && refCum > 0 ? { time: formatLapTime(refCum, 3), name: refVM.name } : null,
-        position: null,
+        position: practice ? car.lap.carPosition || null : null,
         invalid,
         sectors,
       };
@@ -224,9 +233,10 @@ export class LapTimerDirector {
       phase: 'running',
       time: formatLapTime(lap.currentLapTimeInMS, 1),
       delta: null,
-      // 첫 섹터를 지난 뒤부터 목표(세션 최고 랩)를 옆에 보여 준다
-      reference: ref && refVM && t.splits.length > 0 ? { time: formatLapTime(ref.lap.lapMs, 3), name: refVM.name } : null,
-      position: null,
+      // 기준 열 = 지금 달리는 섹터 끝의 목표 (세션 최고 랩의 누적 구간: S1 / S1+S2 / 랩). 중계 FP2 실측.
+      // 퀄리는 첫 섹터를 지난 뒤부터, 연습은 처음부터 보여 준다
+      reference: ref && refVM && (practice || t.splits.length > 0) ? { time: formatLapTime(sectorIdx === 0 ? ref.lap.s1 : sectorIdx === 1 ? ref.lap.s1 + ref.lap.s2 : ref.lap.lapMs, 3), name: refVM.name } : null,
+      position: practice ? car.lap.carPosition || null : null,
       invalid,
       sectors,
     };

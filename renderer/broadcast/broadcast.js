@@ -308,6 +308,8 @@ function renderBattleGaps(bt, open, rowB, gapH) {
 // ───────── 하단 랩 타이머 ─────────
 // 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
 const LT_COLUMNS = { 1: [515], 2: [515, 1163], 3: [402, 777, 1152] };
+// 연습(브라질 FP2 실측): 카드를 오른쪽부터 붙여 쌓는다 (피치 385px, 1장은 1160)
+const LT_COLUMNS_PRACTICE = { 1: [1160], 2: [775, 1160], 3: [388, 775, 1160] };
 const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)
 const ltSlots = new Map(); // id → { el, parts, phase, time, column }
 
@@ -362,7 +364,8 @@ function ltSetTime(slot, s) {
 
 function renderLapTimers(lt) {
   const seen = new Set();
-  const cols = LT_COLUMNS[Math.min(3, Math.max(1, lt.columns))] ?? LT_COLUMNS[1];
+  const table = lt.layout === 'practice' ? LT_COLUMNS_PRACTICE : LT_COLUMNS;
+  const cols = table[Math.min(3, Math.max(1, lt.columns))] ?? table[1];
   // 기존 칸이 자리를 옮기는지 먼저 본다 → 새 칸은 그 뒤에 등장
   let moved = false;
   for (const s of lt.slots) { const cur = ltSlots.get(s.id); if (cur && cur.x !== undefined && cur.x !== cols[s.column]) moved = true; }
@@ -379,7 +382,7 @@ function renderLapTimers(lt) {
       slot.x = x;
     }
     const p = slot.parts;
-    setClass(slot.el, `lt-slot ${s.phase}${s.reference ? ' has-ref' : ''}${s.invalid ? ' invalid' : ''}`);
+    setClass(slot.el, `lt-slot${lt.layout === 'practice' ? ' practice' : ''} ${s.phase}${s.reference ? ' has-ref' : ''}${s.invalid ? ' invalid' : ''}${s.bigDelta ? (s.delta?.faster ? ' big-delta faster' : ' big-delta slower') : ''}`);
     const posText = s.position ? String(s.position) : '-';
     setText(p.pos, posText);
     setClass(p.pos, `lt-pos${s.position ? ' has-pos' : ''}${s.position === 1 ? ' p1' : ''}`);
@@ -387,7 +390,7 @@ function renderLapTimers(lt) {
     setClass(p.tyre, `lt-tyre${s.tyre ? ` t-${s.tyre}` : ''}`);
     ltSetTime(slot, s);
     slot.phase = s.phase;
-    setText(p.delta, s.delta ? s.delta.text : '');
+    setText(p.delta, s.delta && !s.bigDelta ? s.delta.text : '');
     setClass(p.delta, `lt-delta${s.delta ? (s.delta.faster ? ' faster' : ' slower') : ''}`);
     const refKey = s.reference ? `${s.reference.time}|${s.reference.name}` : '';
     if (refKey !== slot.refKey) {
@@ -406,6 +409,12 @@ function renderLapTimers(lt) {
     ltSlots.delete(id);
     // 퇴장 순서 (01_laptimer exit): 탭 페이드 → 섹터 바 노랑 → 본체 12f 페이드
     slot.el.classList.add('leaving');
+    if (slot.el.classList.contains('practice')) {
+      // 연습 (FP2): 섹터 회색 리셋 → 4f → 8f 페이드
+      setTimeout(() => slot.el.classList.add('gone'), 70);
+      setTimeout(() => slot.el.remove(), 300);
+      continue;
+    }
     setTimeout(() => slot.el.classList.add('warn'), 600);
     setTimeout(() => slot.el.classList.add('gone'), 900);
     setTimeout(() => slot.el.remove(), 1120);
@@ -522,6 +531,7 @@ function renderLiveSpeed(v) {
     lsCur = { id: v.id, el: root, hn, kv, mv };
   }
   lsCur.el.classList.toggle('named', v.header === 'name');
+  lsCur.el.classList.toggle('onb', v.variant === 'onboard');
   lsCur.el.classList.toggle('fast', v.gauge.speedKmh >= 200);
   setText(lsCur.hn, v.gauge.name);
   lsCur.hn.style.color = v.gauge.teamColor;

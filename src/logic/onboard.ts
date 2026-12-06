@@ -12,6 +12,7 @@ import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
 import type { CarGaugeVM, HaloVM, LiveSpeedVM } from '../viewmodel/types.ts';
 import { displaySurname } from './format.ts';
+import { isPracticeSession } from './lapTimer.ts';
 
 export const LIVE_SPEED = {
   minKmh: 280,
@@ -77,6 +78,11 @@ export class OnboardDirector {
     const gauge = car ? gaugeOf(car) : null;
     const now = state.sessionTime;
 
+    // 연습 세션 온보드 (브라질 FP2): 원형 헤일로 HUD 대신 오른쪽 아래 속도 박스가 온보드 내내 떠 있다
+    if (gauge && onboard && isPracticeSession(state.session?.sessionType)) {
+      this.hide(now);
+      return { liveSpeed: { id: `onb:${gauge.carIndex}`, gauge, header: 'name', variant: 'onboard' }, halo: null };
+    }
     if (!gauge || onboard) {
       this.hide(now);
       return { liveSpeed: null, halo: gauge && onboard ? { id: `halo:${gauge.carIndex}`, gauge } : null };

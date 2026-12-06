@@ -112,6 +112,8 @@ export interface LapTimerSlotVM {
   time: string;
   /** 비교 기준과의 차이 (split·finished) */
   delta: { text: string; faster: boolean } | null;
+  /** true면 큰 숫자(time)가 차이 값이다 (연습 세션 섹터 통과) */
+  bigDelta?: boolean;
   /** 오른쪽 비교 기준 열 (세션 1위 랩 기준) */
   reference: { time: string; name: string } | null;
   /** 랩 완료 후 순위 (finished만) */
@@ -124,6 +126,8 @@ export interface LapTimersVM {
   /** 배치에 쓰는 칸 수 (1~3) */
   columns: number;
   slots: LapTimerSlotVM[];
+  /** quali: 넓게 벌린 칸 (카타르 Q1 실측) / practice: 두 장을 붙인 칸 (브라질 FP2 실측) */
+  layout: 'quali' | 'practice';
 }
 
 /** 최고 섹터 플래그 (타워 오른쪽 위): 'SECTOR 1' → 기록·이름으로 펼쳐짐 */
@@ -183,6 +187,8 @@ export interface LiveSpeedVM {
   gauge: CarGaugeVM;
   /** 처음엔 'LIVE SPEED', 2.5초 뒤 드라이버 이름 */
   header: 'live' | 'name';
+  /** 'onboard': 연습 세션 온보드 화면 (브라질 FP2) — 속도와 상관없이 계속 표시, 이름 헤더, 차분한 바탕 */
+  variant?: 'onboard';
 }
 
 /** 헤일로 HUD: 운영자가 온보드라고 켰을 때 */
