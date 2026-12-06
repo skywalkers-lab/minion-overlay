@@ -201,3 +201,16 @@ test('행 확장 카드 규칙: 강조 > 온보드 기준 차 > Q3 종료 1위',
   assert.deepEqual(featuredCar(st, { mode: 'auto', highlightCarIndex: null, onboard: true }), { carIndex: 7, reason: 'onboard' });
   assert.deepEqual(featuredCar(st, { mode: 'auto', highlightCarIndex: 3, onboard: true }), { carIndex: 3, reason: 'highlight' });
 });
+
+test('퀄리·연습 오른쪽 탭: 피트·차고는 P, 시계 0 뒤 랩을 마치면 체커기', async () => {
+  const { sideTag } = await import('../src/logic/tower.ts');
+  const { DriverStatus } = await import('../src/state/lapTiming.ts');
+  const mk = (timeLeft: number) => ({ session: { sessionTimeLeft: timeLeft } }) as never;
+  const car = (driverStatus: number, pitStatus = 0, resultStatus = 2) => ({ lap: { driverStatus, pitStatus, resultStatus } }) as never;
+  assert.equal(sideTag(mk(300), car(DriverStatus.FlyingLap)), null);
+  assert.equal(sideTag(mk(300), car(DriverStatus.InGarage)), 'pit');
+  assert.equal(sideTag(mk(300), car(DriverStatus.OutLap, 1)), 'pit');
+  assert.equal(sideTag(mk(0), car(DriverStatus.FlyingLap)), null); // 마지막 랩 진행 중
+  assert.equal(sideTag(mk(0), car(DriverStatus.InLap)), 'flag');
+  assert.equal(sideTag(mk(0), car(DriverStatus.InGarage)), 'flag');
+});

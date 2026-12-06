@@ -126,3 +126,29 @@ test('PIT WINDOW: 플레이어가 이상 랩 2랩 전에 닿으면 자동으로 
   const span = pw.at(-1)!.t - pw[0]!.t;
   assert.ok(span >= 8 && span <= 9.5, `span ${span}`);
 });
+
+test('레이스 컨트롤 메시지·경고 태그: 접촉(COLL) → RACE CONTROL 두 줄, 리타이어(RTMT) → STOPPED', async () => {
+  const { encodeEvent } = await import('../src/mock/encode.ts');
+  const e = new OverlayEngine();
+  let uid: bigint | null = null;
+  let t0 = 0;
+  const seen: OverlayVM['topBanner'][] = [];
+  for (const p of generateMockRace()) {
+    e.ingest(p.data);
+    if (p.t < 300_000) { if (p.t % 500 === 0) e.viewModel(); continue; }
+    if (p.t > 340_000) break;
+    if (uid === null) {
+      uid = e.state.sessionUID!; t0 = e.state.sessionTime;
+      e.ingest(encodeEvent({ code: 'COLL', vehicle1Idx: 0, vehicle2Idx: 1, severity: 1 }, { sessionUID: uid, sessionTime: t0 }));
+      e.ingest(encodeEvent({ code: 'COLL', vehicle1Idx: 1, vehicle2Idx: 0, severity: 1 }, { sessionUID: uid, sessionTime: t0 + 1 })); // 같은 두 차 30초 안: 무시
+      e.ingest(encodeEvent({ code: 'RTMT', vehicleIdx: 5, reason: 8 }, { sessionUID: uid, sessionTime: t0 + 1 }));
+    }
+    if (p.t % 500 === 0) { const b = e.viewModel().topBanner; if (b && !seen.some((x) => x?.id === b.id)) seen.push(b); }
+  }
+  const rc = seen.filter((b) => b?.kind === 'raceControl');
+  assert.equal(rc.length, 1);
+  assert.ok(rc[0]!.kind === 'raceControl' && / INCIDENT$/.test(rc[0]!.title) && rc[0]!.detail === 'COLLISION - NOTED' && rc[0]!.label === 'RACE CONTROL');
+  const al = seen.filter((b) => b?.kind === 'alert');
+  assert.equal(al.length, 1);
+  assert.ok(al[0]!.kind === 'alert' && al[0]!.alert === 'STOPPED');
+});

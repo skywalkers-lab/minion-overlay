@@ -135,6 +135,8 @@ export interface CarTelemetryData {
   engineRPM: number;
   drs: number;
   revLightsPercent: number;
+  /** 바퀴별 노면 (0 아스팔트, 1 연석, 2 콘크리트, 3 바위, 4 자갈, 5 진흙, 6 모래, 7 잔디, 8 물, 9 자갈길, 10 금속, 11 홈 파인 노면) */
+  surfaceType?: number[];
 }
 
 export interface CarTelemetryPacket {

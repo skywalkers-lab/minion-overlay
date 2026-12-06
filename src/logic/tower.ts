@@ -195,6 +195,20 @@ export function featuredCar(state: RaceState, controls: TowerControls): { carInd
   return null;
 }
 
+/**
+ * 퀄리·연습 타워의 오른쪽 탭 (Qatar Q2·Q3, Brazil FP2 실측).
+ * 시계가 0이 된 뒤 마지막 랩을 마친 차(인랩·차고·결과 확정)는 체커기, 그 전에는 피트 레인·차고에 있으면 P.
+ */
+export function sideTag(state: RaceState, car: CarState): 'pit' | 'flag' | null {
+  const lap = car.lap;
+  if (!lap) return null;
+  const over = (state.session?.sessionTimeLeft ?? 1) <= 0;
+  const done = lap.resultStatus === ResultStatus.Finished || lap.driverStatus === DriverStatus.InLap || lap.driverStatus === DriverStatus.InGarage;
+  if (over && done) return 'flag';
+  if (lap.pitStatus !== PitStatus.None || lap.driverStatus === DriverStatus.InGarage) return 'pit';
+  return null;
+}
+
 export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
   const mode = resolveMode(state, controls.mode);
   const listed = state.cars.filter(isListed);
@@ -224,6 +238,7 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
       eliminated: cutoff !== null && i + 1 > cutoff,
       penalty: !isOut && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0),
       inPit: car.lap.pitStatus !== PitStatus.None,
+      sideTag: timed && !isOut ? sideTag(state, car) : null,
       out: isOut,
       outLabel: isOut ? outLabel(car.lap.resultStatus) : null,
     };

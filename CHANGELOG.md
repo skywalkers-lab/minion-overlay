@@ -39,3 +39,6 @@
 - 타워 행 확장 카드 (Qatar 퀄리·Las Vegas 레이스 실측): 비추는 드라이버 행이 흰 줄+풀네임이 되고 0.6초 뒤 아래로 114px 카드(흉상 사진 + 팀 색 외곽선 큰 번호)가 열려 아래 행을 밀어냄. 대상: 운영자 강조 > 온보드 스위치 기준 차 > Q3·단판 퀄리 종료 시 1위. 선두 배틀 중엔 생략.
 - 세이프티카 중 타워 자동 모드 순환 (Las Vegas 랩 19–25): 풀네임 120초 → PIT STOPS 40초 → GAINED/LOST 40초 → 반복, 재출발하면 간격.
 - 팀 색을 사용자 제공 표의 2026 값으로 교체.
+- 퀄리·연습 타워 오른쪽 흰 탭: 피트·차고면 P, 세션 시계가 끝난 뒤 랩을 마친 차는 체커기 (Qatar Q2·Q3, Brazil FP2). 시계 0:00은 빨강, 강조 행 팀 로고 칸은 팀 색.
+- 레이스 컨트롤 메시지 (Las Vegas 실측): 남색 띠 + FIA 로고 'RACE CONTROL: …' 두 줄/한 줄 — 접촉(COLL, 같은 두 차 30초 쿨다운) 'A, B INCIDENT / COLLISION - NOTED', OVERTAKE/DRS ENABLED·DISABLED, SAFETY CAR IN THIS LAP, 페널티 이행. FIA 스튜어드 페널티 확장 모양을 실제에 맞춤(빨강 '!' 탭 6px 띄움).
+- 드라이버 경고 태그: 노랑 경고 삼각형 + OFF TRACK(네 바퀴가 0.6초 이상 트랙 밖, 차마다 30초 쿨다운) / STOPPED(RTMT 리타이어·손상·고장) + 이름. Car Telemetry 노면 종류 파싱 추가.

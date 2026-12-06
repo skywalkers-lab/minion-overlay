@@ -97,7 +97,8 @@ class Row {
     this.val = el('span', 'val');
     this.tyre = el('span', 'tyre');
     this.pen = el('span', 'pen', '!'); // 페널티 표시 (타워 오른쪽 바깥)
-    this.li.append(this.pos, this.team, this.code, this.val, this.tyre, this.pen);
+    this.side = el('span', 'side'); // 퀄리·연습: P(피트) / 체커기 탭 (타워 오른쪽 바깥)
+    this.li.append(this.pos, this.team, this.code, this.val, this.tyre, this.pen, this.side);
     this.y = null;
     this.prevPos = null;
     this.fxUntil = 0;
@@ -109,6 +110,7 @@ class Row {
     if (this.teamKey !== r.teamKey) {
       this.teamKey = r.teamKey;
       this.chip.style.background = r.teamColor;
+      this.li.style.setProperty('--team', r.teamColor);
       this.logo.src = `/assets/teams/${r.teamKey}.png`;
       probeTeamLogo(r.teamKey);
     }
@@ -122,7 +124,9 @@ class Row {
     setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
     setText(this.pos, String(r.position));
     setText(this.name, t.mode === 'names' || r.highlighted || battle === true ? r.displayName.toUpperCase() : r.code);
-    this.pit.hidden = !(r.inPit && !r.out);
+    this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag;
+    const side = r.sideTag ?? '';
+    if (this.sideKey !== side) { this.sideKey = side; setClass(this.side, side ? `side ${side}` : 'side'); setText(this.side, side === 'pit' ? 'P' : ''); }
     const gapMode = t.mode === 'interval' || t.mode === 'leader' || t.mode === 'qualifying';
     renderValue(this.val, r.value, t.mode === 'names' || battle === true || (r.highlighted && gapMode));
     const letter = t.mode !== 'names' && r.tyre ? r.tyre.letter : '';
@@ -209,7 +213,7 @@ function render(vm) {
   const lap = $('lap');
   lap.hidden = !t.lap && !t.clock;
   lap.classList.toggle('clock', !!t.clock);
-  if (t.clock) { setText($('lapLabel'), t.clock.label); setText($('lapCur'), t.clock.text); setText($('lapTotal'), ''); }
+  if (t.clock) { setText($('lapLabel'), t.clock.label); setText($('lapCur'), t.clock.text); $('lapCur').classList.toggle('zero', /^0:00$/.test(t.clock.text)); setText($('lapTotal'), ''); }
   else if (t.lap) { setText($('lapLabel'), 'LAP'); setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
 
   const statusKey = t.status ? JSON.stringify(t.status) : '';
@@ -688,7 +692,7 @@ function renderTopBanner(b) {
   if (!b) return;
   if (!tbCur) {
     const root = el('div', `tb tb-${b.kind}`);
-    root.style.setProperty('--accent', b.kind === 'penalty' ? '#e10600' : b.kind === 'fastestLap' ? '#a030d0' : b.teamColor);
+    root.style.setProperty('--accent', b.kind === 'penalty' ? '#e10600' : b.kind === 'fastestLap' ? '#a030d0' : b.kind === 'raceControl' ? '#24375f' : b.kind === 'alert' ? '#f2d200' : b.teamColor);
     if (b.kind === 'fastestLap') {
       const who = el('div', 'fl-who');
       const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
@@ -704,6 +708,28 @@ function renderTopBanner(b) {
       shot.append(el('span', 'num', String(b.raceNumber)));
       driverPhoto(b.name, () => { shot.textContent = ''; const crop = el('div', 'crop'); shot.append(crop); bustCrop(crop, `/assets/drivers/${b.name}.png`); shot.classList.add('photo'); });
       root.append(box, shot);
+    } else if (b.kind === 'raceControl') {
+      // 레이스 컨트롤 (Las Vegas): 남색 띠 + FIA 로고, 'RACE CONTROL: 제목' 굵게 / 둘째 줄 보통, 필요하면 오른쪽 탭
+      const fia = el('div', 'tb-fia');
+      const fl = $('fiaLogo');
+      if (fl && fl.src) { const im = el('img'); im.src = fl.src; fia.append(im); } else fia.append(el('span', null, 'FIA'));
+      const long = el('div', 'tb-long');
+      const l1 = el('div', 'l1'); l1.append(el('b', null, `${b.label}: `), b.detail ? el('b', null, b.title) : el('span', null, b.title));
+      long.append(l1);
+      if (b.detail) long.append(el('div', 'l2', b.detail));
+      root.append(fia, long);
+      if (b.tab) root.append(el('div', `tb-bang ${b.tab}`, '!'));
+      root.append(el('i', 'tb-led'));
+      root.classList.toggle('one-line', !b.detail);
+    } else if (b.kind === 'alert') {
+      // 드라이버 경고 태그 (OFF TRACK / STOPPED): 노랑·검정 사선 위 경고 삼각형 + 노랑 글자, 이름 칸
+      const haz = el('div', 'al-haz');
+      haz.append(el('i', 'al-tri', '!'), el('b', null, b.alert));
+      const who = el('div', 'al-who');
+      const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
+      who.append(el('span', null, b.firstName), ln);
+      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      root.append(haz, who);
     } else {
       const fia = el('div', 'tb-fia');
       const fl = $('fiaLogo');

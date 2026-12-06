@@ -55,6 +55,8 @@ export interface TowerRowVM {
   /** 퀄리 탈락 구역 안 */
   eliminated: boolean;
   inPit: boolean;
+  /** 타워 오른쪽 바깥 흰 탭 (퀄리·연습 중계): 'pit' = P (피트·차고), 'flag' = 체커기 (세션 시계가 끝난 뒤 랩을 마친 차) */
+  sideTag: 'pit' | 'flag' | null;
   out: boolean;
   outLabel: string | null;
 }
@@ -237,6 +239,28 @@ export type TopBannerVM =
       expanded: boolean;
       line1: string;
       line2: string;
+    }
+  | {
+      /**
+       * 레이스 컨트롤 메시지 (Las Vegas 실측): 남색 띠 + FIA 로고, 첫 줄 굵게 'RACE CONTROL: …', 둘째 줄 보통.
+       * tab: 오른쪽 탭 (investigation = 연두 '!', penalty = 빨강 '!')
+       */
+      kind: 'raceControl';
+      id: string;
+      label: 'RACE CONTROL' | 'FIA STEWARDS';
+      title: string;
+      detail: string | null;
+      tab: 'investigation' | 'penalty' | null;
+    }
+  | {
+      /** 드라이버 경고 태그: 노랑 경고 삼각형 + 'OFF TRACK' / 'STOPPED' + 이름 (Las Vegas 2346·2606초) */
+      kind: 'alert';
+      id: string;
+      alert: 'OFF TRACK' | 'STOPPED';
+      firstName: string;
+      lastName: string;
+      teamKey: string;
+      teamColor: string;
     }
   | {
       /** FTLP 이벤트: 세션 최고 랩 (중계 13_fastest_lap) */

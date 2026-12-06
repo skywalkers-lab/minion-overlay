@@ -597,6 +597,31 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .tb-long .l1 { font-weight: 700; font-size: 21px; color: #fff; animation: wipe-lr 400ms linear both; animation-delay: 130ms; }
 .tb-long .l2 { font-size: 18px; color: rgba(255,255,255,.85); animation: wipe-lr 400ms linear both; animation-delay: 200ms; }
 
+/* 레이스 컨트롤·스튜어드 (Las Vegas 1766·1926·2211·3106초 실측): 남색 띠 높이 65(한 줄 50), FIA 로고 칸 90,
+   첫 줄 굵게 22px, 둘째 줄 보통 20px, 오른쪽 '!' 탭은 6px 떨어져 (조사 = 연두 #d6ea4a, 페널티 = 빨강) */
+.tb-raceControl, .tb-penalty.expanded { height: 65px; }
+.tb-raceControl { animation: tb-flip 400ms var(--out) both; }
+.tb-raceControl .tb-fia, .tb-penalty.expanded .tb-fia { width: 90px; background: linear-gradient(90deg, #1a2949, #1d2d50); }
+.tb-raceControl .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 30px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
+.tb-raceControl .tb-long .l1, .tb-penalty.expanded .tb-long .l1 { font-size: 21px; letter-spacing: -.005em; }
+.tb-raceControl .tb-long .l1 b { font-weight: 700; } .tb-raceControl .tb-long .l1 span { font-weight: 400; }
+.tb-raceControl .tb-long .l2, .tb-penalty.expanded .tb-long .l2 { font-size: 19px; color: rgba(255,255,255,.9); }
+.tb-raceControl.one-line .tb-long .l1 b { margin-right: 6px; } .tb-raceControl.one-line .tb-long .l1 span { font-size: 20px; }
+.tb-raceControl .tb-fia img, .tb-penalty.expanded .tb-fia img { height: 46px; }
+.tb-raceControl .tb-bang, .tb-penalty.expanded .tb-bang { margin-left: 6px; }
+.tb-bang.investigation { background: #d6ea4a; color: #111; }
+.tb-penalty.expanded .tb-long { padding-left: 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
+/* 드라이버 경고 태그 (OFF TRACK 2346초 / STOPPED 2606초): 높이 63, 왼쪽 노랑·검정 사선 + 경고 삼각형 + 노랑 글자, 오른쪽 이름 */
+.tb-alert { animation: tb-flip 300ms var(--out) both; background: rgba(28, 26, 32, .94); }
+.al-haz { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 16px;
+  background: linear-gradient(90deg, transparent 0 60%, rgba(28,26,32,.94) 100%), repeating-linear-gradient(135deg, #3a3418 0 9px, #17150f 9px 18px); }
+.al-haz b { font-weight: 700; font-size: 23px; color: #f2d200; letter-spacing: .01em; }
+.al-tri { position: relative; width: 40px; height: 35px; display: grid; place-items: end center; font-style: normal; font-weight: 700; font-size: 22px; line-height: 30px; color: #f2d200; }
+.al-tri::before { content: ''; position: absolute; inset: 0; background: #f2d200; clip-path: polygon(50% 0, 100% 100%, 0 100%, 50% 0, 50% 14%, 9% 92%, 91% 92%, 50% 14%); }
+.al-who { display: flex; align-items: center; gap: 7px; padding: 0 22px 0 14px; font-size: 21px; }
+.al-who b { font-weight: 700; font-size: 22px; }
+.al-who img { height: 24px; max-width: 36px; object-fit: contain; }
+
 /* ───────── N LAPS TO GO (10_laps_to_go) ─────────
    등장 24f: 눕힌 빨간 평면이 일어섬 → 양쪽 끝 LED 블록이 가운데로 모임 → 글자가 가운데부터 리빌.
    빨강으로 약 1.25s 유지 후 108f 주기 스윕: 빨강이 오른쪽으로 빠짐 36f → 빈 차콜 14f → 왼쪽부터 다시 채움 28f → 유지 30f.
@@ -782,3 +807,16 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .feat .shot { opacity: 0; transition: opacity 120ms linear; }
 .feat.open .num, .feat.open .shot { opacity: 1; transition-delay: 120ms; }
 .feat.open .ghost { opacity: 1; transition-delay: 200ms; }
+
+/* 퀄리·연습 오른쪽 탭 (Qatar Q2 P, Q3 종료 체커기, Brazil FP2 P): 타워 오른쪽 바깥 3px, 22×26 흰 칸 */
+.row .side { display: none; position: absolute; left: 100%; top: 50%; width: 22px; height: 26px; margin: -13px 0 0 3px; }
+.row .side.pit { display: block; background: #fff; color: #111; font-weight: 700; font-size: 19px; line-height: 28px; text-align: center; animation: side-in 130ms linear both; }
+.row .side.flag { display: block; background-color: #fff;
+  background-image: conic-gradient(#111 25%, transparent 0 50%, #111 0 75%, transparent 0); background-size: 11px 13px; /* 2×2 칸 반복 = 체커 */
+  animation: side-in 130ms linear both; }
+@keyframes side-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.row.has-pen .side { display: none; }
+/* 시계가 끝나면 0:00 빨강 (Q3 0:00) */
+.lap.clock b.zero { color: #e10600; }
+/* 강조 행: 팀 로고 칸을 팀 색으로 (Q3 RUSSELL 청록, Q2 NORRIS 주황) */
+.row.hl .team { background: var(--team, transparent); }
