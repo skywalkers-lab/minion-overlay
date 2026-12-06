@@ -84,6 +84,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;
       tower.modeTitle = battle.title;
+      tower.feature = null; // 선두 배틀 칸과 겹치지 않게
     }
     return {
       sessionTime: this.state.sessionTime,

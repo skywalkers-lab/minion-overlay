@@ -245,6 +245,7 @@ function render(vm) {
   const BATTLE_ROW = 32, GAP_H = 64;
   const gapH = bp.open ? GAP_H : 0;
   renderBattleGaps(bt, bp.open, BATTLE_ROW, GAP_H);
+  const feat = towerFeature(t.feature, rows, now);
   let y = 0;
   const keep = new Set();
   t.rows.forEach((r, i) => {
@@ -252,6 +253,10 @@ function render(vm) {
     if (elimAt && r.position === elimAt) y += ELIM_H;
     const rowY = y;
     y += inBattle ? BATTLE_ROW + (i < bt.count - 1 ? gapH : 0) : rowH;
+    if (feat && feat.carIndex === r.carIndex) {
+      feat.place(y);
+      if (feat.open) y += FEAT_H;
+    }
     let row = rowEls.get(r.carIndex);
     if (!row) {
       row = new Row(r.carIndex);
@@ -266,6 +271,33 @@ function render(vm) {
   rows.style.height = `${y}px`;
   for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
   renderOthers(vm);
+}
+
+// ───────── 타워 행 확장 카드 (사진 + 차량 번호) ─────────
+// 중계 실측 (5fps 개요): 행이 흰 줄+풀네임으로 바뀌고 약 0.6초 뒤 카드가 한 번에 열리며 아래 행이 밀려남.
+// 카드: 왼쪽 흉상 사진, 오른쪽 팀 색 외곽선 큰 번호(뒤에 같은 번호 워터마크), 팀 색이 섞인 어두운 바탕
+const FEAT_H = 114, FEAT_DELAY = 600;
+let featCur = null;
+function towerFeature(f, rowsEl, now) {
+  if (featCur && (!f || f.carIndex !== featCur.carIndex)) {
+    const old = featCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 260); featCur = null;
+  }
+  if (!f) return null;
+  if (!featCur) {
+    const card = el('li', 'feat');
+    card.style.setProperty('--accent', f.teamColor);
+    const ghost = el('i', 'ghost', String(f.raceNumber));
+    const num = el('b', 'num', String(f.raceNumber));
+    const shot = el('div', 'shot');
+    card.append(ghost, shot, num);
+    driverPhoto(f.photoName, () => { const crop = el('div', 'crop'); shot.append(crop); bustCrop(crop, `/assets/drivers/${f.photoName}.png`); card.classList.add('has-photo'); });
+    rowsEl.append(card);
+    featCur = { carIndex: f.carIndex, el: card, since: now, open: false, y: null,
+      place(y) { if (this.y !== y) { this.y = y; this.el.style.transform = `translate3d(0, ${y}px, 0)`; } } };
+  }
+  const open = now - featCur.since >= FEAT_DELAY;
+  if (open !== featCur.open) { featCur.open = open; featCur.el.classList.toggle('open', open); }
+  return featCur;
 }
 
 function renderOthers(vm) {

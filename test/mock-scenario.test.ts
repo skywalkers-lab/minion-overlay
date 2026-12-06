@@ -35,7 +35,7 @@ test('Mock 레이스 전체를 파이프라인에 통과시키면 시나리오 �
 
   assert.ok(packets > 1000);
   assert.deepEqual(seenStatus, ['formationLap', 'none', 'safetyCar', 'safetyCarEnding', 'none', 'yellowFlag', 'none']);
-  assert.deepEqual([...seenModes].sort(), ['interval', 'startingTyres']);
+  assert.deepEqual([...seenModes].sort(), ['gainedLost', 'interval', 'names', 'pitStops', 'startingTyres']); // 세이프티카 중 names → pitStops → gainedLost 순환
   assert.ok(sawOut, '리타이어 차량이 OUT으로 표시되어야 함');
   assert.ok(sawPit, '피트 중인 차량이 있어야 함');
   assert.equal(maxLap, 12);

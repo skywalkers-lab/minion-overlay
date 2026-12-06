@@ -10,18 +10,19 @@ export interface TeamInfo {
 }
 
 export const TEAMS: Record<string, TeamInfo> = {
-  mercedes: { key: 'mercedes', name: 'Mercedes', color: '#27F4D2' },
-  ferrari: { key: 'ferrari', name: 'Ferrari', color: '#E8002D' },
-  redbull: { key: 'redbull', name: 'Red Bull Racing', color: '#3671C6' },
-  williams: { key: 'williams', name: 'Williams', color: '#64C4FF' },
-  aston: { key: 'aston', name: 'Aston Martin', color: '#229971' },
-  alpine: { key: 'alpine', name: 'Alpine', color: '#FF87BC' },
-  rb: { key: 'rb', name: 'Racing Bulls', color: '#6692FF' },
-  haas: { key: 'haas', name: 'Haas', color: '#B6BABD' },
-  mclaren: { key: 'mclaren', name: 'McLaren', color: '#FF8000' },
+  // 2026 팀 색: 사용자가 준 'F1 TEAM COLOURS 2020-2026' 표의 2026 열 (Sauber는 2025 이전 팀이라 그대로)
+  mercedes: { key: 'mercedes', name: 'Mercedes', color: '#75F1D3' },
+  ferrari: { key: 'ferrari', name: 'Ferrari', color: '#D52E37' },
+  redbull: { key: 'redbull', name: 'Red Bull Racing', color: '#4570C0' },
+  williams: { key: 'williams', name: 'Williams', color: '#3267D4' },
+  aston: { key: 'aston', name: 'Aston Martin', color: '#4B9774' },
+  alpine: { key: 'alpine', name: 'Alpine', color: '#479FE2' },
+  rb: { key: 'rb', name: 'Racing Bulls', color: '#7091F8' },
+  haas: { key: 'haas', name: 'Haas', color: '#DFE1E2' },
+  mclaren: { key: 'mclaren', name: 'McLaren', color: '#EF8333' },
   sauber: { key: 'sauber', name: 'Sauber', color: '#52E252' },
-  audi: { key: 'audi', name: 'Audi', color: '#BB0A30' },
-  cadillac: { key: 'cadillac', name: 'Cadillac', color: '#C9B37E' },
+  audi: { key: 'audi', name: 'Audi', color: '#EB4526' },
+  cadillac: { key: 'cadillac', name: 'Cadillac', color: '#AAAAAD' },
 };
 
 const BY_ID: Record<number, TeamInfo> = {

@@ -761,3 +761,24 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .fs-led { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background-color: #b030c8;
   background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 360ms linear both; animation-delay: 160ms; }
 .fs.leaving { animation: fade-out 320ms linear both; }
+
+/* ───────── 타워 행 확장 카드 (2026 Qatar 퀄리 Q2 NORRIS · Q3 RUSSELL, Las Vegas 레이스 온보드 칸) ─────────
+   흰 강조 행 바로 아래 114px. 열릴 때 위에서 아래로 펼쳐지며(12f) 아래 행이 같이 밀려남, 닫힐 때 위로 접힘(9f) */
+.rows .feat { position: absolute; left: 0; top: 0; width: var(--tower-w); height: 114px; list-style: none; overflow: hidden; z-index: 1;
+  background: linear-gradient(118deg, #17171f 0 38%, color-mix(in srgb, var(--accent) 30%, #14141c) 38% 100%);
+  clip-path: inset(0 0 100% 0); transition: transform var(--swap) var(--ease), clip-path 200ms var(--out); }
+.rows .feat.open { clip-path: inset(0 0 0 0); }
+.rows .feat.leaving { clip-path: inset(0 0 100% 0); transition-duration: var(--swap), 150ms; transition-timing-function: var(--ease), ease-in; }
+.feat .shot { position: absolute; left: 6px; top: 0; bottom: 0; width: 118px; }
+.feat .shot .crop { position: absolute; inset: 0; overflow: hidden; }
+.feat .shot .crop img { position: absolute; max-width: none; }
+/* 사진이 없으면 번호만 가운데 크게 */
+.feat:not(.has-photo) .num { right: 50%; transform: translateX(50%); }
+.feat .num { position: absolute; right: 14px; bottom: -4px; font-family: 'Number', 'Display', sans-serif; font-weight: 700; font-style: italic; font-size: 104px; line-height: 1;
+  color: color-mix(in srgb, var(--accent) 45%, #0c0c12); -webkit-text-stroke: 3px var(--accent); paint-order: stroke fill;
+  opacity: 0; transition: opacity 120ms linear 0ms; }
+.feat .ghost { position: absolute; right: 40px; top: -30px; font-family: 'Number', 'Display', sans-serif; font-weight: 700; font-style: italic; font-size: 170px; line-height: 1; font-style: normal;
+  color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--accent) 35%, transparent); opacity: 0; transition: opacity 200ms linear; }
+.feat .shot { opacity: 0; transition: opacity 120ms linear; }
+.feat.open .num, .feat.open .shot { opacity: 1; transition-delay: 120ms; }
+.feat.open .ghost { opacity: 1; transition-delay: 200ms; }

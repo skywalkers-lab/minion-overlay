@@ -59,6 +59,21 @@ export interface TowerRowVM {
   outLabel: string | null;
 }
 
+/**
+ * 타워 행 확장 카드 (2026 중계: 퀄리 Q2 NORRIS·Q3 RUSSELL, 레이스 PIASTRI·NORRIS 온보드).
+ * 화면에 비추는 드라이버의 행이 흰 줄 + 풀네임이 되고, 약 0.6초 뒤 그 아래로 사진·차량 번호 카드가 열려 아래 행을 밀어낸다.
+ * 레이스 중계는 이 칸에 온보드 영상을 넣지만 게임에서는 영상이 없으므로 퀄리처럼 사진·번호를 쓴다.
+ */
+export interface TowerFeatureVM {
+  carIndex: number;
+  /** 사진 파일 이름 (/assets/drivers/<photoName>.png) = 성 */
+  photoName: string;
+  raceNumber: number;
+  teamColor: string;
+  /** highlight: 운영자 강조 / onboard: 온보드 스위치의 기준 차 / pole: 퀄리 마지막 단계가 끝났을 때 1위 */
+  reason: 'highlight' | 'onboard' | 'pole';
+}
+
 export interface TowerVM {
   visible: boolean;
   lap: { current: number; total: number; text: string } | null;
@@ -67,6 +82,8 @@ export interface TowerVM {
   modeSetting: TowerModeSetting;
   modeTitle: string | null;
   rows: TowerRowVM[];
+  /** 행 확장 카드 (없으면 null) */
+  feature: TowerFeatureVM | null;
   /** 퀄리·연습의 세션 시계 (LAP 카운터 대신). 예: { label: 'Q1', text: '14:19' } */
   clock: { label: string; text: string } | null;
   /** 이 순위부터 탈락 구역 (퀄리 Q1·Q2). 없으면 null */
