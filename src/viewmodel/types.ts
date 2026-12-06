@@ -193,6 +193,8 @@ export interface CarGaugeVM {
   throttle: number;
   brake: number;
   gear: number;
+  /** 엔진 회전수 (rpm) — 헤일로 HUD의 GEARS 호 아래 RPM 막대 */
+  rpm: number;
   /** ERS 저장량 0..1 (estimated: 최대 4MJ로 나눈 계산 값). 모르면 null */
   ers: number | null;
   /** 2026 액티브 에어로: straight(직선 모드) / corner. 2026 규정 차가 아니면 null */
@@ -215,7 +217,13 @@ export interface LiveSpeedVM {
 export interface HaloVM {
   id: string;
   gauge: CarGaugeVM;
+  /** 왼쪽 이름판: '3 ANTONELLI' (순위 + 성), 위에 한 칸 앞 순위 드라이버 이름을 흐리게 (브라질 FP3 실측) */
+  position: number | null;
+  aheadName: string | null;
 }
+
+/** 온보드 계기 스타일: 헤일로 HUD(브라질 FP3, 레이스) / 오른쪽 아래 속도 박스(브라질 FP2·FP3 T캠) */
+export type OnboardStyle = 'halo' | 'box';
 
 /** 상단 중앙 배너: 새 선두, FIA 페널티 */
 export type TopBannerVM =

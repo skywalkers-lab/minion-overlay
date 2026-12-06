@@ -499,7 +499,7 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .h-core .bat { position: absolute; left: 50%; bottom: -12px; width: 70px; height: 22px; margin-left: -35px; border-radius: 5px; border: 2px solid #3aa0ff; background: var(--navy); overflow: hidden; }
 .h-core .bat i { position: absolute; inset: 0; background: rgba(58,160,255,.45); transform-origin: 0 50%; transition: transform .3s; }
 .h-core .bat b { position: relative; display: block; text-align: center; font-size: 13px; line-height: 18px; color: #7cc4ff; }
-.h-side { position: absolute; top: -72px; display: flex; align-items: center; gap: 10px; animation: h-side 270ms linear both; animation-delay: 930ms; }
+.h-side { position: absolute; top: -38px; display: flex; align-items: center; gap: 10px; animation: h-side 270ms linear both; animation-delay: 930ms; }
 .h-side.left { right: 108px; transform-origin: 100% 50%; }
 .h-side.right { left: 108px; transform-origin: 0 50%; }
 @keyframes h-side { from { opacity: 0; clip-path: inset(100% 0 0 0); } 20% { opacity: 1; } to { opacity: 1; clip-path: inset(0 0 0 0); } } /* 게이지는 아래→위로 차오름 */
@@ -516,7 +516,30 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .h-slats i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.12); transition: background-color 60ms; }
 .h-slats.brake i.on { background: #ff2338; }
 .h-slats.throttle i.on { background: #3dff6a; }
-.h-aero { position: absolute; left: 330px; top: -78px; padding: 8px 10px; background: var(--navy); border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 1.15; color: rgba(255,255,255,.35); transform: perspective(300px) rotateY(-28deg); animation: lt-fade 270ms both; animation-delay: 930ms; }
+.h-aero { position: absolute; left: 205px; top: -4px; padding: 6px 8px; background: var(--navy); border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 1.15; color: rgba(255,255,255,.35); transform: perspective(300px) rotateY(-28deg) rotate(14deg); animation: lt-fade 270ms both; animation-delay: 930ms; }
+/* FP3 실측 (1392s, 헤일로 원 중심 기준 px): 이름판 중심 (-400,+132) 약 -22° 기울기, TURN 칸 (-280..-210, 0..100),
+   GEARS N (+300,+60) → 8 (+525,+188), ACTIVE AERO (+210..+280, 0..70) */
+.h-plate { position: absolute; left: -535px; top: 148px; width: 240px; transform: rotate(-25deg); transform-origin: 50% 50%; animation: lt-fade 270ms both; animation-delay: 1000ms; }
+.h-plate .me { height: 40px; line-height: 42px; padding: 0 14px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 6px; background: rgba(14,24,40,.72);
+  font-weight: 700; font-size: 25px; letter-spacing: .02em; color: color-mix(in srgb, var(--accent) 45%, #fff); white-space: nowrap; overflow: hidden; }
+.h-plate .ahead { position: absolute; left: 30px; top: -27px; font-weight: 700; font-size: 19px; color: rgba(225,232,245,.55); white-space: nowrap; }
+.h-turn { position: absolute; left: -282px; top: -2px; width: 66px; height: 96px; box-sizing: border-box; border-radius: 8px; background: var(--navy); border: 1px solid rgba(205,215,235,.25);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; transform: perspective(300px) rotateY(28deg) rotate(-12deg);
+  animation: lt-fade 270ms both; animation-delay: 930ms; color: #fff; }
+.h-turn .arw { position: absolute; top: 10px; left: 50%; width: 16px; height: 24px; margin-left: -8px; background: rgba(255,255,255,.85); clip-path: polygon(50% 0, 100% 45%, 70% 45%, 70% 100%, 30% 100%, 30% 45%, 0 45%); }
+.h-turn span { font-size: 13px; font-weight: 700; letter-spacing: .03em; }
+.h-turn b { font-size: 25px; line-height: 26px; min-height: 26px; font-variant-numeric: tabular-nums; }
+.h-gears { position: absolute; left: 0; top: 0; animation: lt-fade 270ms both; animation-delay: 1000ms; }
+.h-gears .g { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 22px; color: rgba(255,255,255,.6); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.h-gears .g.on { color: #fff; transform: translate(-50%, -50%) scale(1.15); }
+.h-gears .rpm { position: absolute; left: 0; top: 0; overflow: visible; }
+.h-gears .rpm path { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; }
+.h-gears .rpm .bg { stroke: rgba(14,24,40,.7); stroke-width: 6; }
+.h-gears .rpm .fg { stroke: color-mix(in srgb, var(--accent) 70%, #3dffd0); stroke-dashoffset: 1; transition: stroke-dashoffset 50ms linear; }
+.h-gears .cap0, .h-gears .cap15 { position: absolute; font-size: 11px; font-weight: 700; color: rgba(255,255,255,.45); }
+.h-gears .cap0 { left: 274px; top: 82px; } .h-gears .cap15 { left: 520px; top: 228px; }
+.h-gears .lblG, .h-gears .lblR { position: absolute; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: #fff; transform: rotate(28deg); text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; }
+.h-gears .lblG { left: 420px; top: 78px; } .h-gears .lblR { left: 370px; top: 150px; font-size: 12px; }
 .h-aero.straight { color: #fff; }
 .h-aero .ic { display: inline-block; width: 18px; height: 10px; margin-right: 6px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; vertical-align: 2px; }
 

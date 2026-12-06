@@ -5,6 +5,7 @@ import { buildTower, defaultTowerControls, type TowerControls } from './logic/to
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OnboardDirector } from './logic/onboard.ts';
+import type { OnboardStyle } from './viewmodel/types.ts';
 import { TeamRadioDirector } from './logic/teamRadio.ts';
 import { PitWindowDirector } from './logic/pitWindow.ts';
 import { FastestSectorsDirector } from './logic/fastestSectors.ts';
@@ -14,7 +15,7 @@ import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 export type ControlMessage =
   | { type: 'setTowerMode'; mode: TowerModeSetting }
   | { type: 'highlight'; carIndex: number | null }
-  | { type: 'onboard'; on: boolean }
+  | { type: 'onboard'; on: boolean; style?: OnboardStyle }
   | { type: 'towerVisible'; on: boolean }
   | { type: 'teamRadio'; carIndex: number | null; quote: string | null }
   | { type: 'pitWindow'; on: boolean }
@@ -30,6 +31,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly lapTimers = new LapTimerDirector();
   private readonly quali = new QualiGraphicsDirector();
   private readonly onboard = new OnboardDirector();
+  private onboardStyle: OnboardStyle = 'halo';
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
   private readonly sectors = new FastestSectorsDirector();
@@ -68,7 +70,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   control(msg: ControlMessage): void {
     if (msg.type === 'setTowerMode') this.controls.mode = msg.mode;
     if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
-    if (msg.type === 'onboard') this.controls.onboard = msg.on;
+    if (msg.type === 'onboard') { this.controls.onboard = msg.on; if (msg.style) this.onboardStyle = msg.style; }
     if (msg.type === 'towerVisible') this.controls.towerHidden = !msg.on;
     if (msg.type === 'teamRadio') this.radio.trigger(msg.carIndex, msg.quote);
     if (msg.type === 'pitWindow') this.pitWindow.trigger(msg.on);
@@ -91,7 +93,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       tower,
       lapTimers: this.lapTimers.build(this.state, hl),
       ...this.quali.build(this.state, hl),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, this.onboardStyle),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),

@@ -162,12 +162,12 @@ function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarS
   }
 }
 
-/** 퀄리 값: 아웃 랩이면 'Out Lap', 1위는 최고 랩, 나머지는 1위 최고 랩 대비 (중계 표기) */
+/** 퀄리 값: 아웃 랩이면 'Out Lap', 기록이 없으면 'No Time' (브라질 FP3), 1위는 최고 랩, 나머지는 1위 최고 랩 대비 (중계 표기) */
 function qualifyingValue(state: RaceState, car: CarState): RowValue {
   if (car.lap?.driverStatus === DriverStatus.OutLap) return { kind: 'text', text: 'Out Lap' };
   const ranking = bestLapRanking(state);
   const mine = ranking.find((r) => r.carIndex === car.index);
-  if (!mine) return { kind: 'none' };
+  if (!mine) return car.participant ? { kind: 'text', text: 'No Time' } : { kind: 'none' };
   const top = ranking[0]!;
   if (top.carIndex === car.index) return { kind: 'text', text: formatLapTime(mine.lap.lapMs, 3) };
   const gap = mine.lap.lapMs - top.lap.lapMs;

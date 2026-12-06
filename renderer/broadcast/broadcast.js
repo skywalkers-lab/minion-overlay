@@ -344,8 +344,8 @@ function renderBattleGaps(bt, open, rowB, gapH) {
 // ───────── 하단 랩 타이머 ─────────
 // 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
 const LT_COLUMNS = { 1: [515], 2: [515, 1163], 3: [402, 777, 1152] };
-// 연습(브라질 FP2 실측): 카드를 오른쪽부터 붙여 쌓는다 (피치 385px, 1장은 1160)
-const LT_COLUMNS_PRACTICE = { 1: [1160], 2: [775, 1160], 3: [388, 775, 1160] };
+// 연습: 브라질 FP3 실측은 퀄리와 같은 자리(1장 515, 2장 515·1160). FP2 중계는 오른쪽부터 쌓았다(피치 385px, 1장 1160) → ?lt=right
+const LT_COLUMNS_PRACTICE = params.get('lt') === 'right' ? { 1: [1160], 2: [775, 1160], 3: [388, 775, 1160] } : LT_COLUMNS;
 const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)
 const ltSlots = new Map(); // id → { el, parts, phase, time, column }
 
@@ -611,9 +611,26 @@ function renderHalo(h) {
     const th = slats('throttle');
     right.append(dep, th.box, el('div', 'lbl', 'THROTTLE'));
     const aero = el('div', 'h-aero'); aero.append(el('span', 'ic'), el('span', null, 'ACTIVE'), el('br'), el('span', null, 'AERO'));
-    root.append(boot, disc, left, right, aero, core);
+    // 이름판 (FP3 실측): 헤일로 곡면 따라 기운 판, 팀 색 테두리, '순위 성' + 위에 한 칸 앞 순위 이름 흐리게
+    const plate = el('div', 'h-plate');
+    const ahead = el('div', 'ahead'); const me = el('div', 'me');
+    plate.append(ahead, me);
+    // TURN 칸: 화살표 + TURN + 코너 번호 (게임이 코너 번호를 주지 않아 번호는 비워 둔다, FP3 3620s처럼)
+    const turn = el('div', 'h-turn'); turn.append(el('i', 'arw'), el('span', null, 'TURN'), el('b', 'n'));
+    // GEARS 호: N 1–8, 아래 RPM ×1000 막대 (0–15)
+    const gears = el('div', 'h-gears');
+    const gList = [];
+    const gx = (i) => 300 + i * 28, gy = (i) => { const dx = i * 28; return 60 + 0.45 * dx + 0.0006 * dx * dx; };
+    ['N', 1, 2, 3, 4, 5, 6, 7, 8].forEach((g, i) => {
+      const n = el('span', 'g', String(g)); n.style.left = `${gx(i)}px`; n.style.top = `${gy(i)}px`; gears.append(n); gList.push(n);
+    });
+    const rpmPath = Array.from({ length: 11 }, (_, k) => { const i = -0.6 + k * 0.92; return `${k ? 'L' : 'M'}${gx(i) - 6} ${gy(i) + 30}`; }).join(' ');
+    gears.insertAdjacentHTML('beforeend', `<svg class="rpm" width="700" height="300" viewBox="0 0 700 300"><path class="bg" pathLength="1" d="${rpmPath}"/><path class="fg" pathLength="1" d="${rpmPath}"/></svg>`);
+    gears.append(el('span', 'cap0', '0'), el('span', 'cap15', '15'), el('span', 'lblG', 'GEARS'), el('span', 'lblR', 'RPM X1000'));
+    root.append(boot, disc, left, right, aero, turn, plate, gears, core);
     layer.append(root);
-    haloCur = { id: h.id, el: root, spd, mph, boost, ot, batFill, rec, dep, br: br.list, th: th.list, aero, lit: { br: -1, th: -1 } };
+    haloCur = { id: h.id, el: root, spd, mph, boost, ot, batFill, rec, dep, br: br.list, th: th.list, aero, lit: { br: -1, th: -1 },
+      ahead, me, gList, rpm: gears.querySelector('.rpm .fg'), gear: null };
   }
   const g = h.gauge; const c = haloCur;
   setText(c.spd, String(g.speedKmh));
@@ -631,6 +648,10 @@ function renderHalo(h) {
   c.boost.classList.toggle('on', g.throttle > 0.9 && g.overtake !== 'active' && (g.ers ?? 0) > 0.05);
   setClass(c.ot, `pill ot ${g.overtake ?? 'none'}`);
   setClass(c.aero, `h-aero ${g.aero ?? 'none'}`);
+  setText(c.me, h.position ? `${h.position} ${g.name}` : g.name);
+  setText(c.ahead, h.aheadName && h.position ? `${h.position - 1} ${h.aheadName}` : '');
+  if (c.gear !== g.gear) { c.gear = g.gear; c.gList.forEach((n, i) => n.classList.toggle('on', i === Math.max(0, g.gear))); }
+  c.rpm.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, (g.rpm ?? 0) / 15000)));
 }
 
 

@@ -10,9 +10,8 @@
  */
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
-import type { CarGaugeVM, HaloVM, LiveSpeedVM } from '../viewmodel/types.ts';
+import type { CarGaugeVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
 import { displaySurname } from './format.ts';
-import { isPracticeSession } from './lapTimer.ts';
 
 export const LIVE_SPEED = {
   minKmh: 280,
@@ -49,9 +48,22 @@ export function gaugeOf(car: CarState): CarGaugeVM | null {
     throttle: clamp01(t.throttle),
     brake: clamp01(t.brake),
     gear: t.gear,
+    rpm: t.engineRPM,
     ers: ersJ > 0 ? clamp01(ersJ / ERS_MAX_J) : null,
     aero: t2 && t2.regulations2026 ? (t2.activeAeroMode === 1 ? 'straight' : 'corner') : null,
     overtake: t2 && t2.regulations2026 ? (t2.overtakeActive ? 'active' : t2.overtakeAvailable ? 'available' : 'none') : null,
+  };
+}
+
+/** 헤일로 이름판: 자기 순위·성, 한 칸 앞 순위 드라이버 성 (FP3 1392s '3 ANTONELLI' 위 'LECLERC', 3620s '10 BORTOLETO' 위 '9 HADJAR') */
+export function haloOf(state: RaceState, car: CarState, gauge: CarGaugeVM): HaloVM {
+  const pos = car.lap?.carPosition ?? 0;
+  const ahead = pos > 1 ? state.cars.find((c) => c.participant && c.lap?.carPosition === pos - 1) : undefined;
+  return {
+    id: `halo:${gauge.carIndex}`,
+    gauge,
+    position: pos > 0 ? pos : null,
+    aheadName: ahead?.participant ? displaySurname(ahead.participant.name) : null,
   };
 }
 
@@ -67,7 +79,7 @@ export class OnboardDirector {
   private count = 0;
   private sessionUID: bigint | null = null;
 
-  build(state: RaceState, highlight: number | null, onboard: boolean): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
+  build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.armedSince = this.shownSince = this.shownCar = null;
@@ -78,14 +90,16 @@ export class OnboardDirector {
     const gauge = car ? gaugeOf(car) : null;
     const now = state.sessionTime;
 
-    // 연습 세션 온보드 (브라질 FP2): 원형 헤일로 HUD 대신 오른쪽 아래 속도 박스가 온보드 내내 떠 있다
-    if (gauge && onboard && isPracticeSession(state.session?.sessionType)) {
+    // 온보드 계기: 헤일로 캠이면 원형 헤일로 HUD, T캠(롤후프 위)이면 오른쪽 아래 이름 속도 박스.
+    // 게임은 카메라를 알려 주지 않으므로 운영자가 고른다. 기본은 헤일로 HUD (브라질 FP3·레이스).
+    // 브라질 FP2처럼 연습에서 속도 박스만 쓰려면 style 'box'.
+    if (gauge && onboard && style === 'box') {
       this.hide(now);
       return { liveSpeed: { id: `onb:${gauge.carIndex}`, gauge, header: 'name', variant: 'onboard' }, halo: null };
     }
     if (!gauge || onboard) {
       this.hide(now);
-      return { liveSpeed: null, halo: gauge && onboard ? { id: `halo:${gauge.carIndex}`, gauge } : null };
+      return { liveSpeed: null, halo: gauge && onboard && car ? haloOf(state, car, gauge) : null };
     }
     if (this.shownCar !== null && this.shownCar !== gauge.carIndex) this.hide(now);
 

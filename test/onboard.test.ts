@@ -56,12 +56,33 @@ test('헤일로 HUD: 온보드를 켜면 기준 차 계기, 라이브 스피드�
   assert.equal(g.name, 'NORRIS');
   assert.ok(g.throttle >= 0 && g.throttle <= 1 && g.brake >= 0 && g.brake <= 1);
   assert.ok(g.ers !== null && g.ers > 0 && g.ers <= 1);
+  const h = withGauge.at(-1)!.vm.halo!;
+  assert.ok(h.position !== null && h.position >= 1);
+  if (h.position! > 1) assert.ok(h.aheadName);
+  assert.ok(g.rpm > 0);
 });
 
-test('연습 세션 온보드: 헤일로 대신 이름 헤더 속도 박스가 계속 떠 있음 (브라질 FP2)', () => {
+test('연습 세션 온보드 기본값은 헤일로 HUD (브라질 FP3)', () => {
   const e = new OverlayEngine();
   e.control({ type: 'highlight', carIndex: 2 });
   e.control({ type: 'onboard', on: true });
+  let seen = 0;
+  for (const p of generateMockQualifying({ sessionType: 2 })) {
+    e.ingest(p.data);
+    if (p.t > 5000 && p.t % 1000 === 0) {
+      const vm = e.viewModel();
+      assert.equal(vm.liveSpeed, null);
+      if (vm.halo) seen++;
+    }
+    if (p.t > 30_000) break;
+  }
+  assert.ok(seen > 20);
+});
+
+test('온보드 T캠(box): 헤일로 대신 이름 헤더 속도 박스가 계속 떠 있음 (브라질 FP2)', () => {
+  const e = new OverlayEngine();
+  e.control({ type: 'highlight', carIndex: 2 });
+  e.control({ type: 'onboard', on: true, style: 'box' });
   let seen = 0;
   for (const p of generateMockQualifying({ sessionType: 2 })) {
     e.ingest(p.data);
