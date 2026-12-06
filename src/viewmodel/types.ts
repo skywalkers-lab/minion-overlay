@@ -111,7 +111,8 @@ export interface LapTimerSlotVM {
   /** 큰 숫자. running은 0.1초 단위, split·finished는 0.001초 단위 */
   time: string;
   /** 비교 기준과의 차이 (split·finished) */
-  delta: { text: string; faster: boolean } | null;
+  /** tone: 연습 큰 차이의 색 = 그 섹터 판정 (overall 보라 / pb 초록 / slower 노랑) */
+  delta: { text: string; faster: boolean; tone?: 'overall' | 'pb' | 'slower' } | null;
   /** true면 큰 숫자(time)가 차이 값이다 (연습 세션 섹터 통과) */
   bigDelta?: boolean;
   /** 오른쪽 비교 기준 열 (세션 1위 랩 기준) */

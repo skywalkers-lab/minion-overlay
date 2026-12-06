@@ -382,7 +382,7 @@ function renderLapTimers(lt) {
       slot.x = x;
     }
     const p = slot.parts;
-    setClass(slot.el, `lt-slot${lt.layout === 'practice' ? ' practice' : ''} ${s.phase}${s.reference ? ' has-ref' : ''}${s.invalid ? ' invalid' : ''}${s.bigDelta ? (s.delta?.faster ? ' big-delta faster' : ' big-delta slower') : ''}`);
+    setClass(slot.el, `lt-slot${lt.layout === 'practice' ? ' practice' : ''} ${s.phase}${s.reference ? ' has-ref' : ''}${s.invalid ? ' invalid' : ''}${s.bigDelta ? ` big-delta ${s.delta?.tone ?? (s.delta?.faster ? 'faster' : 'slower')}` : ''}`);
     const posText = s.position ? String(s.position) : '-';
     setText(p.pos, posText);
     setClass(p.pos, `lt-pos${s.position ? ' has-pos' : ''}${s.position === 1 ? ' p1' : ''}`);

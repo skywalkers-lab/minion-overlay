@@ -212,14 +212,19 @@ export class LapTimerDirector {
 
     if (inSplit && lastSplit) {
       const refCum = ref ? (lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2) : 0;
-      const delta = ref && refCum > 0 ? lastSplit.cumulativeMs - refCum : null;
-      // 연습: 큰 숫자 자리에 차이(-0.120 초록 / +0.222 노랑)를 바로 보여 준다
-      const bigDelta = practice && delta !== null;
+      const cumDelta = ref && refCum > 0 ? lastSplit.cumulativeMs - refCum : null;
+      // 연습: 큰 숫자 자리에 방금 섹터와 세션 최고(보라) 섹터의 차이. 색은 섹터 판정 그대로
+      // (보라 = 세션 최고, 초록 = 개인 최고, 노랑 = 개인 기록보다 느림). 초록이어도 보라와의 차이 +0.000을 보여 준다
+      const purple = bestSectorAt(state, overall, lastSplit.sector, lastSplit.sessionTime, s.carIndex);
+      const secDelta = Number.isFinite(purple) && purple > 0 && !invalid ? lastSplit.sectorMs - purple : null;
+      const tone = sectors[lastSplit.sector - 1]!.status;
+      const bigDelta = practice && secDelta !== null;
+      const delta = bigDelta ? secDelta : cumDelta;
       return {
         ...base,
         phase: 'split',
-        time: bigDelta ? formatDelta(delta!) : formatLapTime(lastSplit.cumulativeMs, 3),
-        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0 },
+        time: bigDelta ? formatDelta(secDelta!) : formatLapTime(lastSplit.cumulativeMs, 3),
+        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0, ...(bigDelta && tone !== 'none' ? { tone } : {}) },
         bigDelta,
         reference: ref && refVM && refCum > 0 ? { time: formatLapTime(refCum, 3), name: refVM.name } : null,
         position: practice ? car.lap.carPosition || null : null,

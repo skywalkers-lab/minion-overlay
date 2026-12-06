@@ -285,6 +285,9 @@ body.has-brand-logo .brand-fallback { display: none; }
 /* 연습: 섹터 통과 때 큰 숫자 자리에 차이 (FP2 실측: 앞서면 초록 #3fd34a, 뒤지면 노랑 #f5c400) */
 .lt-slot.big-delta.faster .lt-time span:last-child { color: #3fd34a !important; }
 .lt-slot.big-delta.slower .lt-time span:last-child { color: #f5c400 !important; }
+/* 섹터 판정 색: 보라 세션 최고 / 초록 개인 최고 / 노랑 개인 기록보다 느림 */
+.lt-slot.big-delta.overall .lt-time span:last-child { color: #b23cff !important; }
+.lt-slot.big-delta.pb .lt-time span:last-child { color: #3fd34a !important; }
 
 .lt-sectors { position: relative; height: 32px; display: grid; grid-template-columns: repeat(3, 1fr); }
 .lt-sec { position: relative; display: grid; place-items: center; font-size: 17px; padding-bottom: 9px; font-weight: 700; color: rgba(255,255,255,.55); letter-spacing: .04em;
