@@ -596,6 +596,47 @@ function driverPhoto(name, onOk) {
   img.onload = () => { driverPhotoOk.set(name, true); onOk(); };
   img.src = `/assets/drivers/${name}.png`;
 }
+// 흉상 크롭: 투명 배경 사진에서 사람 영역(알파 경계)을 찾아 머리 위~어깨까지만 틀에 채운다.
+// 비율은 ?bust=0.9 (틀 높이 = 사람 폭 × 값, 작을수록 더 확대)로 조정할 수 있다.
+const BUST_RATIO = Number(new URLSearchParams(location.search).get('bust')) || 0.9;
+const bustBox = new Map();
+function alphaBox(img) {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const k = Math.min(1, 400 / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, cw, ch);
+  const d = g.getImageData(0, 0, cw, ch).data;
+  let top = -1, l = cw, r = -1;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    if (d[(y * cw + x) * 4 + 3] > 40) { if (top < 0) top = y; if (x < l) l = x; if (x > r) r = x; }
+  }
+  if (top < 0) return { top: 0, left: 0, right: w };
+  // 머리 중심: 맨 위에서 사람 폭의 15% 아래 행의 가운데
+  const probe = Math.min(ch - 1, top + Math.round((r - l) * 0.15));
+  let pl = cw, pr = -1;
+  for (let x = 0; x < cw; x++) if (d[(probe * cw + x) * 4 + 3] > 40) { if (x < pl) pl = x; if (x > pr) pr = x; }
+  const cx = pr >= 0 ? (pl + pr) / 2 : (l + r) / 2;
+  return { top: top / k, left: l / k, right: r / k, cx: cx / k };
+}
+function bustCrop(frame, src) {
+  const im = new Image();
+  im.onload = () => {
+    let b = bustBox.get(src);
+    if (!b) { try { b = alphaBox(im); } catch { b = { top: 0, left: 0, right: im.naturalWidth }; } bustBox.set(src, b); }
+    const fw = frame.clientWidth || 92, fh = frame.clientHeight || 69;
+    const personW = Math.max(1, b.right - b.left);
+    const cropH = personW * BUST_RATIO;              // 사진에서 보여줄 높이 (머리 위 ~ 어깨)
+    const s = fh / cropH;
+    const cx = b.cx ?? (b.left + b.right) / 2;
+    const img = el('img'); img.src = src;
+    img.style.width = `${im.naturalWidth * s}px`;
+    img.style.left = `${fw / 2 - cx * s}px`;
+    img.style.top = `${-b.top * s + 3}px`;
+    frame.append(img);
+  };
+  im.src = src;
+}
 let tbCur = null;
 function renderTopBanner(b) {
   const layer = $('topBanner');
@@ -617,7 +658,7 @@ function renderTopBanner(b) {
       const shot = el('div', 'tb-shot');
       shot.style.setProperty('--accent', b.teamColor);
       shot.append(el('span', 'num', String(b.raceNumber)));
-      driverPhoto(b.name, () => { shot.textContent = ''; const im = el('img'); im.src = `/assets/drivers/${b.name}.png`; shot.append(im); shot.classList.add('photo'); });
+      driverPhoto(b.name, () => { shot.textContent = ''; const crop = el('div', 'crop'); shot.append(crop); bustCrop(crop, `/assets/drivers/${b.name}.png`); shot.classList.add('photo'); });
       root.append(box, shot);
     } else {
       const fia = el('div', 'tb-fia');

@@ -529,7 +529,9 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .tb-shot { position: relative; width: 80px; overflow: visible; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 55%, #10151f); animation: tb-shot-in 120ms var(--out) both; animation-delay: 150ms; }
 @keyframes tb-shot-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 .tb-shot.photo { background: linear-gradient(160deg, transparent 50%, var(--accent) 50%); }
-.tb-shot img { position: absolute; bottom: 0; left: 50%; height: 130%; transform: translateX(-50%); }
+.tb-shot .crop { position: absolute; left: -6px; right: -6px; bottom: 0; height: calc(100% + 16px); overflow: hidden; }
+/* 흉상 크롭: 사진의 머리~어깨만 보이게 JS(bustCrop)가 크기와 위치를 계산한다 */
+.tb-shot .crop img { position: absolute; max-width: none; }
 .tb-shot .num { font-weight: 900; font-size: 34px; color: #fff; }
 /* FIA 페널티 */
 .tb-penalty { animation: tb-flip 470ms var(--out) both; }
