@@ -238,8 +238,8 @@ function parseCarTelemetryEntry(r: BinaryReader): CarTelemetryData {
   r.skip(4 + 4); // tyre surface / inner temperature
   r.u8(); // engine temperature
   r.skip(4 * 4); // tyre pressure
-  r.skip(4); // surface type
-  return { speed, throttle, steer, brake, gear, engineRPM, drs, revLightsPercent };
+  const surfaceType = [r.u8(), r.u8(), r.u8(), r.u8()]; // RL, RR, FL, FR
+  return { speed, throttle, steer, brake, gear, engineRPM, drs, revLightsPercent, surfaceType };
 }
 
 function parseCarTelemetry(r: BinaryReader, header: PacketHeader): CarTelemetryPacket {

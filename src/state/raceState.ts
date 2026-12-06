@@ -63,6 +63,8 @@ export interface RaceState {
   numActiveCars: number;
   cars: CarState[];
   safetyCarPhase: SafetyCarPhase;
+  /** 풀 세이프티카가 시작된 sessionTime (아니면 null) */
+  safetyCarSince: number | null;
   redFlag: RedFlagState;
   /** 최근 이벤트 (최대 EVENT_LOG_LIMIT개). 2단계 이벤트 그래픽에서 사용 */
   events: LoggedEvent[];
@@ -84,6 +86,7 @@ export function createRaceState(): RaceState {
     numActiveCars: 0,
     cars: Array.from({ length: MAX_CARS }, (_, i) => emptyCar(i)),
     safetyCarPhase: null,
+    safetyCarSince: null,
     redFlag: { active: false, clearedBy: null },
     events: [],
     playerCarIndex: 255,
@@ -113,6 +116,8 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
     case 'session': {
       state.session = parsed.packet;
       if (parsed.packet.safetyCarStatus === SafetyCarStatus.None) state.safetyCarPhase = null;
+      if (parsed.packet.safetyCarStatus !== SafetyCarStatus.Full) state.safetyCarSince = null;
+      else if (state.safetyCarSince === null) state.safetyCarSince = header.sessionTime;
       break;
     }
     case 'lapData': {

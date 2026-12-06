@@ -56,4 +56,63 @@ test('헤일로 HUD: 온보드를 켜면 기준 차 계기, 라이브 스피드�
   assert.equal(g.name, 'NORRIS');
   assert.ok(g.throttle >= 0 && g.throttle <= 1 && g.brake >= 0 && g.brake <= 1);
   assert.ok(g.ers !== null && g.ers > 0 && g.ers <= 1);
+  const h = withGauge.at(-1)!.vm.halo!;
+  assert.ok(h.position !== null && h.position >= 1);
+  if (h.position! > 1) assert.ok(h.aheadName);
+  assert.ok(g.rpm > 0);
+});
+
+test('연습 세션 온보드 기본값은 헤일로 HUD (브라질 FP3)', () => {
+  const e = new OverlayEngine();
+  e.control({ type: 'highlight', carIndex: 2 });
+  e.control({ type: 'onboard', on: true });
+  let seen = 0;
+  for (const p of generateMockQualifying({ sessionType: 2 })) {
+    e.ingest(p.data);
+    if (p.t > 5000 && p.t % 1000 === 0) {
+      const vm = e.viewModel();
+      assert.equal(vm.liveSpeed, null);
+      if (vm.halo) seen++;
+    }
+    if (p.t > 30_000) break;
+  }
+  assert.ok(seen > 20);
+});
+
+test('온보드 T캠(box): 헤일로 대신 이름 헤더 속도 박스가 계속 떠 있음 (브라질 FP2)', () => {
+  const e = new OverlayEngine();
+  e.control({ type: 'highlight', carIndex: 2 });
+  e.control({ type: 'onboard', on: true, style: 'box' });
+  let seen = 0;
+  for (const p of generateMockQualifying({ sessionType: 2 })) {
+    e.ingest(p.data);
+    if (p.t > 5000 && p.t % 1000 === 0) {
+      const vm = e.viewModel();
+      assert.equal(vm.halo, null);
+      if (vm.liveSpeed) { seen++; assert.equal(vm.liveSpeed.variant, 'onboard'); assert.equal(vm.liveSpeed.header, 'name'); }
+    }
+    if (p.t > 30_000) break;
+  }
+  assert.ok(seen > 20);
+});
+
+test('연습 섹터 통과: 큰 차이는 보라 섹터 대비, 색은 섹터 판정 (보라 음수·0 / 초록·노랑 +)', () => {
+  const e = new OverlayEngine();
+  const seen = new Set<string>();
+  for (const p of generateMockQualifying({ sessionType: 2 })) {
+    e.ingest(p.data);
+    if (p.t % 200 !== 0) continue;
+    for (const s of e.viewModel().lapTimers?.slots ?? []) {
+      if (s.phase !== 'split' || !s.bigDelta) continue;
+      const tone = s.delta!.tone!;
+      const sec = s.sectors.find((x) => x.label.startsWith('SECTOR'))!;
+      assert.equal(tone, sec.status);
+      assert.equal(s.time, s.delta!.text);
+      if (tone === 'overall') assert.ok(!s.time.startsWith('+') || s.time === '+0.000', s.time);
+      else assert.ok(s.time.startsWith('+'), `${tone} ${s.time}`);
+      seen.add(tone);
+    }
+    if (p.t > 400_000) break;
+  }
+  assert.ok(seen.has('pb') || seen.has('slower'), [...seen].join());
 });

@@ -55,8 +55,25 @@ export interface TowerRowVM {
   /** 퀄리 탈락 구역 안 */
   eliminated: boolean;
   inPit: boolean;
+  /** 타워 오른쪽 바깥 흰 탭 (퀄리·연습 중계): 'pit' = P (피트·차고), 'flag' = 체커기 (세션 시계가 끝난 뒤 랩을 마친 차) */
+  sideTag: 'pit' | 'flag' | null;
   out: boolean;
   outLabel: string | null;
+}
+
+/**
+ * 타워 행 확장 카드 (2026 중계: 퀄리 Q2 NORRIS·Q3 RUSSELL, 레이스 PIASTRI·NORRIS 온보드).
+ * 화면에 비추는 드라이버의 행이 흰 줄 + 풀네임이 되고, 약 0.6초 뒤 그 아래로 사진·차량 번호 카드가 열려 아래 행을 밀어낸다.
+ * 레이스 중계는 이 칸에 온보드 영상을 넣지만 게임에서는 영상이 없으므로 퀄리처럼 사진·번호를 쓴다.
+ */
+export interface TowerFeatureVM {
+  carIndex: number;
+  /** 사진 파일 이름 (/assets/drivers/<photoName>.png) = 성 */
+  photoName: string;
+  raceNumber: number;
+  teamColor: string;
+  /** highlight: 운영자 강조 / onboard: 온보드 스위치의 기준 차 / pole: 퀄리 마지막 단계가 끝났을 때 1위 */
+  reason: 'highlight' | 'onboard' | 'pole';
 }
 
 export interface TowerVM {
@@ -67,6 +84,8 @@ export interface TowerVM {
   modeSetting: TowerModeSetting;
   modeTitle: string | null;
   rows: TowerRowVM[];
+  /** 행 확장 카드 (없으면 null) */
+  feature: TowerFeatureVM | null;
   /** 퀄리·연습의 세션 시계 (LAP 카운터 대신). 예: { label: 'Q1', text: '14:19' } */
   clock: { label: string; text: string } | null;
   /** 이 순위부터 탈락 구역 (퀄리 Q1·Q2). 없으면 null */
@@ -111,7 +130,10 @@ export interface LapTimerSlotVM {
   /** 큰 숫자. running은 0.1초 단위, split·finished는 0.001초 단위 */
   time: string;
   /** 비교 기준과의 차이 (split·finished) */
-  delta: { text: string; faster: boolean } | null;
+  /** tone: 연습 큰 차이의 색 = 그 섹터 판정 (overall 보라 / pb 초록 / slower 노랑) */
+  delta: { text: string; faster: boolean; tone?: 'overall' | 'pb' | 'slower' } | null;
+  /** true면 큰 숫자(time)가 차이 값이다 (연습 세션 섹터 통과) */
+  bigDelta?: boolean;
   /** 오른쪽 비교 기준 열 (세션 1위 랩 기준) */
   reference: { time: string; name: string } | null;
   /** 랩 완료 후 순위 (finished만) */
@@ -124,6 +146,8 @@ export interface LapTimersVM {
   /** 배치에 쓰는 칸 수 (1~3) */
   columns: number;
   slots: LapTimerSlotVM[];
+  /** quali: 넓게 벌린 칸 (카타르 Q1 실측) / practice: 두 장을 붙인 칸 (브라질 FP2 실측) */
+  layout: 'quali' | 'practice';
 }
 
 /** 최고 섹터 플래그 (타워 오른쪽 위): 'SECTOR 1' → 기록·이름으로 펼쳐짐 */
@@ -169,6 +193,8 @@ export interface CarGaugeVM {
   throttle: number;
   brake: number;
   gear: number;
+  /** 엔진 회전수 (rpm) — 헤일로 HUD의 GEARS 호 아래 RPM 막대 */
+  rpm: number;
   /** ERS 저장량 0..1 (estimated: 최대 4MJ로 나눈 계산 값). 모르면 null */
   ers: number | null;
   /** 2026 액티브 에어로: straight(직선 모드) / corner. 2026 규정 차가 아니면 null */
@@ -183,13 +209,21 @@ export interface LiveSpeedVM {
   gauge: CarGaugeVM;
   /** 처음엔 'LIVE SPEED', 2.5초 뒤 드라이버 이름 */
   header: 'live' | 'name';
+  /** 'onboard': 연습 세션 온보드 화면 (브라질 FP2) — 속도와 상관없이 계속 표시, 이름 헤더, 차분한 바탕 */
+  variant?: 'onboard';
 }
 
 /** 헤일로 HUD: 운영자가 온보드라고 켰을 때 */
 export interface HaloVM {
   id: string;
   gauge: CarGaugeVM;
+  /** 왼쪽 이름판: '3 ANTONELLI' (순위 + 성), 위에 한 칸 앞 순위 드라이버 이름을 흐리게 (브라질 FP3 실측) */
+  position: number | null;
+  aheadName: string | null;
 }
+
+/** 온보드 계기 스타일: 헤일로 HUD(브라질 FP3, 레이스) / 오른쪽 아래 속도 박스(브라질 FP2·FP3 T캠) */
+export type OnboardStyle = 'halo' | 'box';
 
 /** 상단 중앙 배너: 새 선두, FIA 페널티 */
 export type TopBannerVM =
@@ -213,6 +247,28 @@ export type TopBannerVM =
       expanded: boolean;
       line1: string;
       line2: string;
+    }
+  | {
+      /**
+       * 레이스 컨트롤 메시지 (Las Vegas 실측): 남색 띠 + FIA 로고, 첫 줄 굵게 'RACE CONTROL: …', 둘째 줄 보통.
+       * tab: 오른쪽 탭 (investigation = 연두 '!', penalty = 빨강 '!')
+       */
+      kind: 'raceControl';
+      id: string;
+      label: 'RACE CONTROL' | 'FIA STEWARDS';
+      title: string;
+      detail: string | null;
+      tab: 'investigation' | 'penalty' | null;
+    }
+  | {
+      /** 드라이버 경고 태그: 노랑 경고 삼각형 + 'OFF TRACK' / 'STOPPED' + 이름 (Las Vegas 2346·2606초) */
+      kind: 'alert';
+      id: string;
+      alert: 'OFF TRACK' | 'STOPPED';
+      firstName: string;
+      lastName: string;
+      teamKey: string;
+      teamColor: string;
     }
   | {
       /** FTLP 이벤트: 세션 최고 랩 (중계 13_fastest_lap) */
