@@ -5,18 +5,21 @@
  * - 새 선두: 레이스 2랩 이후 1위 차가 바뀌면 leaderDelayMs 뒤에 상단 배너 leaderHoldMs.
  * - 페널티: PENA 이벤트 중 실제 처벌(타임·드라이브 스루·스톱 앤 고·그리드·실격)만.
  *   penaltyShortMs 동안 짧은 배너, 이어서 penaltyLongMs 동안 두 줄 확장.
- * - 상단 배너는 하나씩 차례로 (큐).
+ * - 상단 배너는 하나씩 차례로 (큐). LAPS TO GO와 같은 자리라서 둘도 겹치지 않게 차례로.
  * - LAPS TO GO: 선두가 남은 랩 10·5·3·2랩째, 마지막 랩에 들어선 순간부터 lapsToGoHoldMs.
  * - 배틀: 2위가 1초 안에 battleArmMs 이상 붙으면 켜고, 1.5초 넘게 battleArmMs 이상 벌어지면 끈다.
  *   3위도 2위와 1초 안이면 셋으로. 세이프티카·VSC·포메이션 랩에는 끈다.
+ * - 최고 랩: FTLP 이벤트마다 상단 배너(fastestLapHoldMs). 아직 안 뜬 이전 최고 랩은 새 것으로 바꾼다.
+ * - 배틀 카드: 타워 배틀이 켜지는 순간, 그리고 배틀 중 앞뒤가 바뀐 뒤 battleCardDelayMs에 하단 두 카드 battleCardHoldMs.
  * 시간은 sessionTime 기준.
  */
 import { SafetyCarStatus } from '../parser/constants.ts';
 import type { RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
-import type { LapsToGoVM, TopBannerVM, TowerBattleVM } from '../viewmodel/types.ts';
-import { displaySurname } from './format.ts';
+import type { BattleCardDriverVM, BattleCardVM, LapsToGoVM, TopBannerVM, TowerBattleVM } from '../viewmodel/types.ts';
+import type { CarState } from '../state/raceState.ts';
+import { displaySurname, formatLapTime } from './format.ts';
 import { ordinal } from './quali.ts';
 
 export const RACE_GRAPHICS = {
@@ -29,6 +32,9 @@ export const RACE_GRAPHICS = {
   battleOnMs: 1000,
   battleOffMs: 1500,
   battleArmMs: 3000,
+  fastestLapHoldMs: 6500,
+  battleCardHoldMs: 8000,
+  battleCardDelayMs: 3000,
 } as const;
 
 const PenaltyType = { DriveThrough: 0, StopGo: 1, Grid: 2, Time: 4, Disqualified: 6 } as const;
@@ -68,7 +74,8 @@ function isRace(state: RaceState): boolean {
 
 type Queued =
   | { kind: 'leader'; carIndex: number; due: number }
-  | { kind: 'penalty'; carIndex: number; due: number; penalty: string; infringement: string };
+  | { kind: 'penalty'; carIndex: number; due: number; penalty: string; infringement: string }
+  | { kind: 'fastestLap'; carIndex: number; due: number; lapTime: number };
 
 export class RaceGraphicsDirector {
   private sessionUID: bigint | null = null;
@@ -80,10 +87,17 @@ export class RaceGraphicsDirector {
   private seq = 0;
   private leaderLap = 0;
   private lapsToGo: { vm: LapsToGoVM; since: number } | null = null;
+  private ltgPending: LapsToGoVM | null = null;
+  /** 상단 가운데 자리가 비는 시각 (앞 그래픽 퇴장 페이드가 끝난 뒤) */
+  private slotFreeAt = 0;
   private battleOn = false;
   private battleSince: number | null = null;
+  private cardPair: string | null = null;
+  private card: { vm: BattleCardVM; since: number } | null = null;
+  private cardDue: { pair: [number, number]; due: number } | null = null;
+  private cardSeq = 0;
 
-  build(state: RaceState): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null } {
+  build(state: RaceState): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.leader = null;
@@ -93,10 +107,15 @@ export class RaceGraphicsDirector {
       this.current = null;
       this.leaderLap = 0;
       this.lapsToGo = null;
+      this.ltgPending = null;
+      this.slotFreeAt = 0;
       this.battleOn = false;
       this.battleSince = null;
+      this.cardPair = null;
+      this.card = null;
+      this.cardDue = null;
     }
-    if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null };
+    if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null, battleCard: null };
     const now = state.sessionTime;
     const order = state.cars
       .filter((c) => c.lap && c.participant && c.lap.carPosition > 0 && c.lap.resultStatus >= 2 && c.lap.resultStatus <= 3)
@@ -124,18 +143,9 @@ export class RaceGraphicsDirector {
         const text = penaltyText(d.penaltyType, d.time);
         if (text) this.queue.push({ kind: 'penalty', carIndex: d.vehicleIdx, due: e.sessionTime, penalty: text, infringement: infringementText(d.infringementType) });
       }
-    }
-
-    // --- 배너 차례 ---
-    if (this.current) {
-      const hold = this.current.kind === 'leader' ? RACE_GRAPHICS.leaderHoldMs : RACE_GRAPHICS.penaltyShortMs + RACE_GRAPHICS.penaltyLongMs;
-      if ((now - this.current.since) * 1000 >= hold) this.current = null;
-    }
-    if (!this.current) {
-      const i = this.queue.findIndex((q) => q.due <= now);
-      if (i >= 0) {
-        const q = this.queue.splice(i, 1)[0]!;
-        this.current = { ...q, since: now, seq: ++this.seq };
+      if (d.code === 'FTLP' && d.lapTime > 0) {
+        this.queue = this.queue.filter((q) => q.kind !== 'fastestLap');
+        this.queue.push({ kind: 'fastestLap', carIndex: d.vehicleIdx, due: e.sessionTime, lapTime: d.lapTime });
       }
     }
 
@@ -146,15 +156,66 @@ export class RaceGraphicsDirector {
       if (lap > this.leaderLap) {
         if (this.leaderLap > 0) {
           const remaining = total - lap + 1;
-          if (remaining === 1) this.lapsToGo = { vm: { id: `ltg:${lap}`, text: 'FINAL LAP', laps: null }, since: now };
-          else if (RACE_GRAPHICS.lapsToGoAt.includes(remaining)) this.lapsToGo = { vm: { id: `ltg:${lap}`, text: `${remaining} LAPS TO GO`, laps: remaining }, since: now };
+          if (remaining === 1) this.ltgPending = { id: `ltg:${lap}`, text: 'FINAL LAP', laps: null };
+          else if (RACE_GRAPHICS.lapsToGoAt.includes(remaining)) this.ltgPending = { id: `ltg:${lap}`, text: `${remaining} LAPS TO GO`, laps: remaining };
         }
         this.leaderLap = lap;
       }
     }
-    if (this.lapsToGo && (now - this.lapsToGo.since) * 1000 >= RACE_GRAPHICS.lapsToGoHoldMs) this.lapsToGo = null;
+    // 상단 가운데 자리를 배너와 나눠 쓴다: 배너가 떠 있으면 끝난 뒤에
+    if (this.ltgPending && !this.current && now >= this.slotFreeAt) { this.lapsToGo = { vm: this.ltgPending, since: now }; this.ltgPending = null; }
+    if (this.lapsToGo && (now - this.lapsToGo.since) * 1000 >= RACE_GRAPHICS.lapsToGoHoldMs) { this.lapsToGo = null; this.slotFreeAt = now + 0.4; }
 
-    return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle: this.battle(state, order, now) };
+    // --- 배너 차례 ---
+    if (this.current) {
+      const hold = this.current.kind === 'leader' ? RACE_GRAPHICS.leaderHoldMs
+        : this.current.kind === 'fastestLap' ? RACE_GRAPHICS.fastestLapHoldMs
+        : RACE_GRAPHICS.penaltyShortMs + RACE_GRAPHICS.penaltyLongMs;
+      if ((now - this.current.since) * 1000 >= hold) { this.current = null; this.slotFreeAt = now + 0.4; }
+    }
+    if (!this.current && !this.lapsToGo && !this.ltgPending && now >= this.slotFreeAt) {
+      const i = this.queue.findIndex((q) => q.due <= now);
+      if (i >= 0) {
+        const q = this.queue.splice(i, 1)[0]!;
+        this.current = { ...q, since: now, seq: ++this.seq };
+      }
+    }
+
+
+    const battle = this.battle(state, order, now);
+    return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle, battleCard: this.battleCard(state, order, !!battle, now) };
+  }
+
+  /** 배틀이 켜지면 바로, 배틀 중 순서가 바뀌면 잠시 뒤 하단 두 카드 */
+  private battleCard(state: RaceState, order: RaceState['cars'], battleOn: boolean, now: number): BattleCardVM | null {
+    if (this.card && (now - this.card.since) * 1000 >= RACE_GRAPHICS.battleCardHoldMs) this.card = null;
+    const a = order[0], b = order[1];
+    if (!battleOn || !a || !b) {
+      this.cardPair = null;
+      this.cardDue = null;
+    } else {
+      const key = `${a.index}>${b.index}`;
+      if (key !== this.cardPair) {
+        const first = this.cardPair === null;
+        this.cardPair = key;
+        this.cardDue = { pair: [a.index, b.index], due: now + (first ? 0 : RACE_GRAPHICS.battleCardDelayMs / 1000) };
+      }
+    }
+    if (this.cardDue && this.cardDue.due <= now) {
+      const cars = this.cardDue.pair.map((i) => state.cars[i]);
+      this.cardDue = null;
+      if (cars.every((c) => c?.participant && c.lap)) {
+        this.card = { vm: { id: `bc:${++this.cardSeq}`, cars: [cardDriver(cars[0]!), cardDriver(cars[1]!)] }, since: now };
+      }
+    }
+    if (!this.card) return null;
+    // 순위 숫자는 지금 값으로
+    const vm = this.card.vm;
+    for (const d of vm.cars) {
+      const car = state.cars.find((c) => c.participant?.raceNumber === d.raceNumber);
+      if (car?.lap) d.position = car.lap.carPosition;
+    }
+    return vm;
   }
 
   private bannerVM(state: RaceState, now: number): TopBannerVM | null {
@@ -166,6 +227,12 @@ export class RaceGraphicsDirector {
     const team = teamInfo(car.participant.teamId);
     if (c.kind === 'leader') {
       return { kind: 'leader', id: `leader:${c.seq}`, name: last, teamColor: team.color, raceNumber: car.participant.raceNumber };
+    }
+    if (c.kind === 'fastestLap') {
+      return {
+        kind: 'fastestLap', id: `ftlp:${c.seq}`, firstName: firstName(car.participant.name, last), lastName: last,
+        teamKey: team.key, teamColor: team.color, time: formatLapTime(Math.round(c.lapTime * 1000)),
+      };
     }
     return {
       kind: 'penalty',
@@ -208,4 +275,14 @@ export class RaceGraphicsDirector {
     const colors = cars.slice(1).map((c) => teamInfo(c.participant!.teamId).color);
     return { title: `BATTLE FOR ${ordinal(1)}`, count: cars.length, gaps, colors };
   }
+}
+
+function cardDriver(car: CarState): BattleCardDriverVM {
+  const p = car.participant!;
+  const last = displaySurname(p.name);
+  const team = teamInfo(p.teamId);
+  return {
+    position: car.lap!.carPosition, firstName: firstName(p.name, last), lastName: last,
+    teamName: team.name.toUpperCase(), teamKey: team.key, teamColor: team.color, raceNumber: p.raceNumber,
+  };
 }

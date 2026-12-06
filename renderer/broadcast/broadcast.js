@@ -273,6 +273,8 @@ function renderOthers(vm) {
   renderHalo(vm.halo ?? null);
   renderTopBanner(vm.topBanner ?? null);
   renderLapsToGo(vm.lapsToGo ?? null);
+  renderBattleCard(vm.battleCard ?? null);
+  renderTeamRadio(vm.teamRadio ?? null);
 }
 
 
@@ -598,8 +600,14 @@ function renderTopBanner(b) {
   if (!b) return;
   if (!tbCur) {
     const root = el('div', `tb tb-${b.kind}`);
-    root.style.setProperty('--accent', b.kind === 'penalty' ? '#e10600' : b.teamColor);
-    if (b.kind === 'leader') {
+    root.style.setProperty('--accent', b.kind === 'penalty' ? '#e10600' : b.kind === 'fastestLap' ? '#a030d0' : b.teamColor);
+    if (b.kind === 'fastestLap') {
+      const who = el('div', 'fl-who');
+      const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
+      who.append(el('span', null, b.firstName), ln);
+      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      root.append(el('div', 'fl-tag', 'FASTEST LAP'), who, el('div', 'fl-time', b.time), el('i', 'fl-sweep'), el('i', 'tb-led'));
+    } else if (b.kind === 'leader') {
       const box = el('div', 'tb-box');
       const nm = el('span', 'nm', b.name); nm.style.color = b.teamColor;
       box.append(nm, el('span', 'tx', 'NEW RACE LEADER'), el('i', 'tb-led'));
@@ -645,6 +653,89 @@ function renderLapsToGo(v) {
     root.append(el('i', 'red'), el('i', 'px l'), el('i', 'px r'), txt);
     layer.append(root);
     ltgCur = { id: v.id, el: root };
+  }
+}
+
+// ───────── 두 드라이버 배틀 카드 (12_battle_cards) ─────────
+let bcCur = null;
+function bcCard(d, side) {
+  const root = el('div', `bc ${side}`);
+  root.style.setProperty('--accent', d.teamColor);
+  const tag = el('div', 'bc-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+  const body = el('div', 'bc-body');
+  const pos = el('div', 'bc-pos');
+  const who = el('div', 'bc-who');
+  const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
+  const tm = el('div', 'tm'); tm.append(el('span', null, d.teamName));
+  if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; tm.append(im); }
+  who.append(el('div', 'f', d.firstName), last, tm);
+  body.append(pos, who, el('div', 'bc-num', String(d.raceNumber)), el('i', 'bc-led'));
+  root.append(tag, body);
+  return { root, pos };
+}
+function renderBattleCard(c) {
+  const layer = $('battleCard');
+  if (bcCur && (!c || c.id !== bcCur.id)) {
+    const old = bcCur.cards; for (const k of old) k.root.classList.add('leaving');
+    setTimeout(() => old.forEach((k) => k.root.remove()), 350);
+    bcCur = null;
+  }
+  if (!c) return;
+  if (!bcCur) {
+    const cards = [bcCard(c.cars[0], 'a'), bcCard(c.cars[1], 'b')];
+    cards.forEach((k) => layer.append(k.root));
+    bcCur = { id: c.id, cards };
+  }
+  c.cars.forEach((d, i) => {
+    const p = bcCur.cards[i].pos;
+    setText(p, String(d.position));
+    setClass(p, `bc-pos${d.position === 1 ? ' p1' : ''}`);
+  });
+}
+
+// ───────── 팀 라디오 (11_team_radio) ─────────
+let trCur = null;
+function renderTeamRadio(r) {
+  const layer = $('teamRadio');
+  if (trCur && (!r || r.id !== trCur.id)) {
+    const old = trCur; old.el.classList.add('leaving'); clearInterval(old.typer); setTimeout(() => old.el.remove(), 220); trCur = null;
+  }
+  if (!r) return;
+  if (!trCur) {
+    const root = el('div', 'tr');
+    root.style.setProperty('--accent', r.teamColor);
+    const body = el('div', 'tr-body');
+    const head = el('div', 'tr-head');
+    const name = el('div', 'tr-name', r.lastName); name.style.color = r.teamColor;
+    const wave = el('div', 'tr-wave');
+    for (let i = 0; i < 26; i++) {
+      const b = el('i');
+      b.style.setProperty('--d', `${120 + Math.round(Math.random() * 260)}ms`);
+      b.style.setProperty('--o', `${Math.round(Math.random() * 200)}ms`);
+      b.style.setProperty('--h', (0.25 + Math.random() * 0.75).toFixed(2));
+      wave.append(b);
+    }
+    const logo = el('div', 'tr-logo');
+    if (teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); }
+    head.append(name, el('div', 'tr-radio', 'RADIO'), el('div', 'tr-num', String(r.raceNumber)), wave, logo);
+    const quote = el('div', 'tr-quote'); const p = el('p'); quote.append(p);
+    body.append(head, quote, el('i', 'tr-led'));
+    root.append(body);
+    layer.append(root);
+    trCur = { id: r.id, el: root, p, typer: 0, typed: false };
+  }
+  if (r.expanded && !trCur.typed) {
+    // 카드가 늘어나며 인용문이 한 글자씩 (36f ≈ 1.6자/프레임)
+    trCur.typed = true;
+    trCur.el.classList.add('expanded');
+    const text = `"${r.quote}"`;
+    let n = 0;
+    const cur = trCur;
+    cur.typer = setInterval(() => {
+      n = Math.min(text.length, n + Math.max(2, Math.ceil(text.length / 36)));
+      cur.p.textContent = text.slice(0, n);
+      if (n >= text.length) clearInterval(cur.typer);
+    }, 1000 / 60);
   }
 }
 

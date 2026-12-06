@@ -585,3 +585,68 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 @keyframes ltg-text { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
 .ltg.leaving { animation: fade-out 200ms linear both; }
 .row.battle .team { background: #1c1c28; }
+
+/* ───────── FASTEST LAP (13_fastest_lap) ─────────
+   플립인 21f(가운데부터 리빌) → 보라 단색 → 큰 화살촉 보라 띠가 왼→오로 훑음 15f. 퇴장 12f 페이드 */
+.tb-fastestLap { top: 1px; height: 63px; animation: tb-flip 350ms var(--out) both; --accent: #a030d0; }
+.tb-fastestLap > .tb-led { animation-delay: 300ms; }
+.fl-tag { position: relative; z-index: 1; display: grid; place-items: center; padding: 0 44px 0 26px; margin-right: -22px; background: #9c3bb0;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); font-weight: 700; font-size: 26px; letter-spacing: .04em; }
+.fl-who { display: flex; align-items: center; gap: 8px; padding: 0 22px 0 40px; background: #232026; font-size: 24px;
+  background-image: repeating-linear-gradient(115deg, transparent 0 40px, rgba(160,48,208,.08) 40px 52px); }
+.fl-who b { font-weight: 700; font-size: 26px; }
+.fl-who img { height: 22px; max-width: 34px; object-fit: contain; }
+.fl-time { display: grid; place-items: center; padding: 0 24px; background: #352441; color: #c86cf0; font-weight: 700; font-size: 30px; font-variant-numeric: tabular-nums; }
+.fl-sweep { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 120px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(176,64,230,.85) 60%, rgba(176,64,230,.85)); clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%);
+  transform: translateX(-130px); animation: fl-sweep 250ms linear both; animation-delay: 400ms; mix-blend-mode: screen; }
+@keyframes fl-sweep { from { transform: translateX(-130px); opacity: 1; } 90% { opacity: 1; } to { transform: translateX(700px); opacity: 0; } }
+.tb-fastestLap.leaving { animation: fade-out 200ms linear both; }
+
+/* ───────── 두 드라이버 배틀 카드 (12_battle_cards) ─────────
+   두 카드 동시에 각자 팀 색 하프톤 플립인 15f → 식음 9f, 1위 순위 칸은 사선 조각에서 빨강으로 24f, TAG 탭은 왼쪽 카드 위 +60f.
+   퇴장: 왼쪽 카드부터 12f 페이드, 오른쪽은 6–9f 늦게 */
+.battle-card-layer { position: absolute; left: 0; top: 948px; }
+.bc { position: absolute; top: 0; width: 480px; height: 86px; }
+.bc.a { left: 416px; } .bc.b { left: 1030px; }
+.bc-body { position: relative; height: 100%; display: grid; grid-template-columns: 77px 1fr 110px; align-items: center; overflow: hidden;
+  background: rgba(34, 32, 44, .93); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  transform-origin: 50% 100%; animation: flip-in 250ms var(--out) both; }
+.bc-body .bc-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px;
+  mix-blend-mode: screen; animation: led-cool 150ms linear both; animation-delay: 250ms; }
+.bc-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 44px; background: rgba(255,255,255,.04); }
+.bc-pos.p1 { background: #e00010; animation: bc-pos 400ms linear both; animation-delay: 300ms; }
+@keyframes bc-pos { 0% { clip-path: polygon(0 0, 40% 0, 0 40%); font-size: 30px; } 40% { clip-path: polygon(0 0, 100% 0, 100% 60%, 0 100%); } 100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); font-size: 44px; } }
+.bc-who { padding-left: 14px; line-height: 1; white-space: nowrap; overflow: hidden; }
+.bc-who .f { font-size: 20px; color: rgba(255,255,255,.9); }
+.bc-who .l { font-size: 32px; font-weight: 700; letter-spacing: .01em; margin-top: 1px; }
+.bc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); }
+.bc-who .tm img { height: 14px; max-width: 24px; object-fit: contain; }
+.bc-num { justify-self: end; padding-right: 26px; font-weight: 900; font-size: 72px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 35%, transparent); -webkit-text-stroke: 2px var(--accent); }
+.bc-tag { position: absolute; left: 4px; bottom: 100%; margin-bottom: 2px; height: 22px; padding: 3px 10px; background: rgba(18,18,22,.95); display: none; }
+.bc-tag img { height: 16px; }
+body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
+.bc.leaving { animation: fade-out 200ms linear both; }
+.bc.b.leaving { animation-delay: 120ms; }
+
+/* ───────── 팀 라디오 (11_team_radio) ─────────
+   팀 색 하프톤 띠 플립인 18f → 차콜 9f, 파형 움직임. 약 2초 뒤 카드가 아래로 늘어나며(16f) 인용문이 타이핑되듯 써짐(36f). 퇴장 12f 페이드 */
+.team-radio-layer { position: absolute; left: 1584px; top: 464px; }
+.tr { position: absolute; left: 0; top: 0; width: 245px; }
+.tr-body { position: relative; overflow: hidden; background: rgba(41, 39, 50, .93); transform-origin: 50% 100%; animation: flip-in 300ms var(--out) both; }
+.tr-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px;
+  mix-blend-mode: screen; animation: led-cool 150ms linear both; animation-delay: 250ms; }
+.tr-head { position: relative; height: 122px; }
+.tr-name { position: absolute; right: 12px; top: 6px; font-weight: 700; font-size: 27px; letter-spacing: .02em; line-height: 1; }
+.tr-radio { position: absolute; right: 12px; top: 34px; font-weight: 700; font-size: 27px; line-height: 1; }
+.tr-num { position: absolute; left: 8px; bottom: 10px; font-weight: 900; font-size: 50px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 45%, transparent); -webkit-text-stroke: 1.5px var(--accent); }
+.tr-wave { position: absolute; left: 70px; right: 46px; bottom: 6px; height: 40px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 2px solid var(--accent); }
+.tr-wave i { flex: 1; height: 100%; background: color-mix(in srgb, var(--accent) 75%, #000); transform-origin: 50% 100%; transform: scaleY(.1);
+  animation: tr-wave var(--d) ease-in-out infinite alternate; animation-delay: calc(300ms + var(--o)); }
+@keyframes tr-wave { from { transform: scaleY(.08); } to { transform: scaleY(var(--h)); } }
+.tr-logo { position: absolute; right: 12px; bottom: 10px; width: 26px; height: 26px; display: grid; place-items: center; }
+.tr-logo img { max-width: 26px; max-height: 26px; object-fit: contain; }
+.tr-quote { height: 0; overflow: hidden; transition: height 270ms var(--out); }
+.tr.expanded .tr-quote { height: 204px; }
+.tr-quote p { margin: 0; padding: 14px 14px 0; text-align: center; color: var(--accent); filter: brightness(1.35); font-weight: 700; font-size: 18px; line-height: 1.12; letter-spacing: .01em; }
+.tr.leaving { animation: fade-out 200ms linear both; }

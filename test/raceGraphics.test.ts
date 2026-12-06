@@ -61,3 +61,55 @@ test('배틀 모드: 2랩 이후 1초 안이면 BATTLE FOR 1ST, 세이프티카 
   assert.ok(on.every((f) => (f.vm.tower.lap?.current ?? 0) >= 2));
   assert.match(on[0]!.vm.tower.battle!.gaps[0]!, /^\+\d\.\d{3}$/);
 });
+
+test('FASTEST LAP: FTLP 이벤트마다 상단 배너, 랩타임 형식', () => {
+  const fl = frames.filter((f) => f.vm.topBanner?.kind === 'fastestLap');
+  assert.ok(fl.length > 0);
+  const ids = [...new Set(fl.map((f) => f.vm.topBanner!.id))];
+  assert.equal(ids.length, 2);
+  const b = fl[0]!.vm.topBanner!;
+  assert.ok(b.kind === 'fastestLap');
+  assert.equal(b.time, '1:31.734');
+  assert.ok(b.firstName.length > 0 && b.lastName.length > 0);
+  // 한 번에 6.5초 이하
+  const first = fl.filter((f) => f.vm.topBanner!.id === ids[0]);
+  assert.ok(first.at(-1)!.t - first[0]!.t <= 6.6);
+});
+
+test('배틀 카드: 배틀이 켜질 때 앞차·뒤차 두 장, 8초', () => {
+  const bc = frames.filter((f) => f.vm.battleCard);
+  assert.ok(bc.length > 0);
+  const firstOn = frames.find((f) => f.vm.tower.battle)!;
+  assert.ok(Math.abs(bc[0]!.t - firstOn.t) <= 0.6, `${bc[0]!.t} vs ${firstOn.t}`);
+  const c = bc[0]!.vm.battleCard!;
+  assert.equal(c.cars[0].position, 1);
+  assert.equal(c.cars[1].position, 2);
+  const same = bc.filter((f) => f.vm.battleCard!.id === c.id);
+  assert.ok(same.at(-1)!.t - same[0]!.t <= 8.1);
+});
+
+test('팀 라디오: 운영자가 띄우면 헤더 → 2초 뒤 인용문, 10초 뒤 사라짐', () => {
+  const e = new OverlayEngine();
+  const all = [...generateMockRace()];
+  let i = 0;
+  const until = (ms: number) => { for (; i < all.length && all[i]!.t <= ms; i++) e.ingest(all[i]!.data); return e.viewModel(); };
+  until(300_000);
+  e.control({ type: 'teamRadio', carIndex: 0, quote: 'box box, box box' });
+  let vm = until(300_500);
+  assert.ok(vm.teamRadio);
+  assert.equal(vm.teamRadio!.quote, 'BOX BOX, BOX BOX');
+  assert.equal(vm.teamRadio!.expanded, false);
+  vm = until(303_000);
+  assert.equal(vm.teamRadio!.expanded, true);
+  vm = until(311_000);
+  assert.equal(vm.teamRadio, null);
+  e.control({ type: 'teamRadio', carIndex: 1, quote: null });
+  vm = until(312_000);
+  assert.equal(vm.teamRadio!.quote, null);
+  e.control({ type: 'teamRadio', carIndex: null, quote: null });
+  assert.equal(e.viewModel().teamRadio, null);
+});
+
+test('상단 가운데: 배너와 LAPS TO GO는 동시에 뜨지 않는다', () => {
+  assert.ok(frames.every((f) => !(f.vm.topBanner && f.vm.lapsToGo)));
+});

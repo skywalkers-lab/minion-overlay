@@ -213,7 +213,46 @@ export type TopBannerVM =
       expanded: boolean;
       line1: string;
       line2: string;
+    }
+  | {
+      /** FTLP 이벤트: 세션 최고 랩 (중계 13_fastest_lap) */
+      kind: 'fastestLap';
+      id: string;
+      firstName: string;
+      lastName: string;
+      teamKey: string;
+      teamColor: string;
+      /** '1:37.096' */
+      time: string;
     };
+
+/** 하단 두 드라이버 배틀 카드 (중계 12_battle_cards). 앞차가 왼쪽 */
+export interface BattleCardDriverVM {
+  position: number;
+  firstName: string;
+  lastName: string;
+  teamName: string;
+  teamKey: string;
+  teamColor: string;
+  raceNumber: number;
+}
+export interface BattleCardVM {
+  id: string;
+  cars: [BattleCardDriverVM, BattleCardDriverVM];
+}
+
+/** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
+export interface TeamRadioVM {
+  id: string;
+  lastName: string;
+  raceNumber: number;
+  teamKey: string;
+  teamColor: string;
+  /** 인용문. 없으면 헤더만 */
+  quote: string | null;
+  /** 등장 약 2초 뒤 인용문 칸이 펼쳐짐 */
+  expanded: boolean;
+}
 
 /** 'N LAPS TO GO' / 'FINAL LAP' 빨간 태그 */
 export interface LapsToGoVM {
@@ -233,4 +272,6 @@ export interface OverlayVM {
   halo: HaloVM | null;
   topBanner: TopBannerVM | null;
   lapsToGo: LapsToGoVM | null;
+  battleCard: BattleCardVM | null;
+  teamRadio: TeamRadioVM | null;
 }

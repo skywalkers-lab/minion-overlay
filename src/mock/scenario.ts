@@ -144,6 +144,7 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
   let historyCursor = 0;
   const events: EventDetails[] = [];
   const penaltyIdx = 10; // HAMILTON
+  let ftlpLap = 0;
   let penaltyGiven = false;
 
   const header = () => ({ sessionUID: uid, sessionTime: t / 1000, frameIdentifier: Math.floor(t / tick) });
@@ -176,6 +177,11 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
       events.push({ code: 'SCAR', safetyCarType: 1, eventType: 2 });
     }
     if (leaderLap === 9 && yellowUntil < 0) yellowUntil = t + 15_000;
+    // 최고 랩 배너용: 3랩과 8랩에 FTLP
+    if ((leaderLap === 3 || leaderLap === 8) && ftlpLap !== leaderLap) {
+      ftlpLap = leaderLap;
+      events.push({ code: 'FTLP', vehicleIdx: leaderLap === 3 ? 2 : 1, lapTime: leaderLap === 3 ? 91.734 : 91.402 });
+    }
     if (leaderLap === 7 && !penaltyGiven) {
       penaltyGiven = true;
       events.push({ code: 'PENA', penaltyType: 4, infringementType: 7, vehicleIdx: penaltyIdx, otherVehicleIdx: 255, time: 5, lapNum: 7, placesGained: 0 });

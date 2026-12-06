@@ -5,6 +5,7 @@ import { buildTower, defaultTowerControls, type TowerControls } from './logic/to
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OnboardDirector } from './logic/onboard.ts';
+import { TeamRadioDirector } from './logic/teamRadio.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
@@ -12,7 +13,8 @@ export type ControlMessage =
   | { type: 'setTowerMode'; mode: TowerModeSetting }
   | { type: 'highlight'; carIndex: number | null }
   | { type: 'onboard'; on: boolean }
-  | { type: 'towerVisible'; on: boolean };
+  | { type: 'towerVisible'; on: boolean }
+  | { type: 'teamRadio'; carIndex: number | null; quote: string | null };
 
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
@@ -24,6 +26,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly lapTimers = new LapTimerDirector();
   private readonly quali = new QualiGraphicsDirector();
   private readonly onboard = new OnboardDirector();
+  private readonly radio = new TeamRadioDirector();
   private readonly race = new RaceGraphicsDirector();
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
@@ -61,6 +64,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
     if (msg.type === 'onboard') this.controls.onboard = msg.on;
     if (msg.type === 'towerVisible') this.controls.towerHidden = !msg.on;
+    if (msg.type === 'teamRadio') this.radio.trigger(msg.carIndex, msg.quote);
     this.dirty = true;
   }
 
@@ -80,6 +84,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       ...this.quali.build(this.state, hl),
       ...this.onboard.build(this.state, hl, this.controls.onboard ?? false),
       ...race,
+      teamRadio: this.radio.build(this.state),
     };
   }
 

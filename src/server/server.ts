@@ -39,6 +39,10 @@ export function parseControl(raw: string): ControlMessage | null {
   }
   if (m.type === 'onboard' && typeof m.on === 'boolean') return { type: 'onboard', on: m.on };
   if (m.type === 'towerVisible' && typeof m.on === 'boolean') return { type: 'towerVisible', on: m.on };
+  if (m.type === 'teamRadio' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
+    const quote = typeof m.quote === 'string' ? m.quote.slice(0, 200) : null;
+    return { type: 'teamRadio', carIndex: m.carIndex as number | null, quote };
+  }
   if (m.type === 'highlight' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
     return { type: 'highlight', carIndex: m.carIndex as number | null };
   }
