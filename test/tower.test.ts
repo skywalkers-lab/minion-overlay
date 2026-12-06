@@ -164,6 +164,8 @@ test('에셋 분류: 공식 서체·팀 로고 파일 이름 → 로컬 에셋 �
   const { classifyAsset } = await import('../scripts/import-assets.ts');
   assert.equal(classifyAsset('/x/Formula1 Display-Bold.otf')?.target, 'fonts/display-bold.otf');
   assert.equal(classifyAsset('/x/Formula1-Display-Black.otf')?.target, 'fonts/display-black.otf');
+  assert.equal(classifyAsset('/x/ChakraPetch-BoldItalic.ttf')?.target, 'fonts/number-bold-italic.ttf');
+  assert.equal(classifyAsset('/x/ChakraPetch-Bold.ttf')?.target, 'fonts/number-bold.ttf');
   assert.equal(classifyAsset('/x/Photos/George Russell.png')?.target, 'drivers/RUSSELL.png');
   assert.equal(classifyAsset('/x/Photos/Nico Hülkenberg.png')?.target, 'drivers/HULKENBERG.png');
   assert.equal(classifyAsset('/x/Photos/F1 Logo.png')?.target, 'brand/logo.png');

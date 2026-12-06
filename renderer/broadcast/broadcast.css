@@ -8,6 +8,12 @@
 @font-face { font-family: 'Position'; font-weight: 400; src: url(/assets/fonts/position-regular.otf) format('opentype'), url(/assets/fonts/position-regular.ttf) format('truetype'); }
 @font-face { font-family: 'Position'; font-weight: 700; src: url(/assets/fonts/position-bold.otf) format('opentype'), url(/assets/fonts/position-bold.ttf) format('truetype'); }
 @font-face { font-family: 'DisplayWide'; font-weight: 400; src: url(/assets/fonts/display-wide.otf) format('opentype'), url(/assets/fonts/display-wide.ttf) format('truetype'), url(fonts/titillium-web-latin-700-normal.woff2) format('woff2'); }
+/* 드라이버 번호 (Chakra Petch, 로컬 에셋). 없으면 Display로 대체 */
+@font-face { font-family: 'Number'; font-weight: 500; font-style: normal; src: url(/assets/fonts/number-medium.ttf) format('truetype'), url(/assets/fonts/number-medium.otf) format('opentype'); }
+@font-face { font-family: 'Number'; font-weight: 600; font-style: normal; src: url(/assets/fonts/number-semibold.ttf) format('truetype'), url(/assets/fonts/number-semibold.otf) format('opentype'); }
+@font-face { font-family: 'Number'; font-weight: 700; font-style: normal; src: url(/assets/fonts/number-bold.ttf) format('truetype'), url(/assets/fonts/number-bold.otf) format('opentype'); }
+@font-face { font-family: 'Number'; font-weight: 600; font-style: italic; src: url(/assets/fonts/number-semibold-italic.ttf) format('truetype'), url(/assets/fonts/number-semibold-italic.otf) format('opentype'); }
+@font-face { font-family: 'Number'; font-weight: 700; font-style: italic; src: url(/assets/fonts/number-bold-italic.ttf) format('truetype'), url(/assets/fonts/number-bold-italic.otf) format('opentype'); }
 
 :root {
   --panel: rgba(21, 21, 31, 0.88);
@@ -337,7 +343,7 @@ body.has-timing-sponsor .lt-tag { display: block; }
 }
 .sf.expanded .sf-name { clip-path: inset(0 0 0 0); }
 .sf-name .n { position: absolute; left: 22px; top: 0; line-height: 54px; font-weight: 700; font-size: 26px; letter-spacing: .02em; }
-.sf-name .num { position: absolute; right: 10px; top: -10px; font-style: normal; font-weight: 900; font-size: 66px; line-height: 1; color: transparent; -webkit-text-stroke: 1.5px; opacity: .45; }
+.sf-name .num { font-family: 'Number', 'Display', sans-serif; position: absolute; right: 10px; top: -10px; font-style: normal; font-weight: 900; font-size: 66px; line-height: 1; color: transparent; -webkit-text-stroke: 1.5px; opacity: .45; }
 .sf.leaving { animation: fade-out 150ms linear both; } /* 9f */
 
 /* ───────── 랩 결과 카드 (중계 3-4) ───────── */
@@ -532,7 +538,7 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .tb-shot .crop { position: absolute; left: -6px; right: -6px; bottom: 0; height: calc(100% + 16px); overflow: hidden; }
 /* 흉상 크롭: 사진의 머리~어깨만 보이게 JS(bustCrop)가 크기와 위치를 계산한다 */
 .tb-shot .crop img { position: absolute; max-width: none; }
-.tb-shot .num { font-weight: 900; font-size: 34px; color: #fff; }
+.tb-shot .num { font-family: 'Number', 'Display', sans-serif; font-weight: 700; font-size: 34px; color: #fff; }
 /* FIA 페널티 */
 .tb-penalty { animation: tb-flip 470ms var(--out) both; }
 .tb-penalty > .tb-led { animation-delay: 330ms; }
@@ -592,13 +598,19 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
    플립인 21f(가운데부터 리빌) → 보라 단색 → 큰 화살촉 보라 띠가 왼→오로 훑음 15f. 퇴장 12f 페이드 */
 .tb-fastestLap { top: 1px; height: 63px; animation: tb-flip 350ms var(--out) both; --accent: #a030d0; }
 .tb-fastestLap > .tb-led { animation-delay: 300ms; }
-.fl-tag { position: relative; z-index: 1; display: grid; place-items: center; padding: 0 44px 0 26px; margin-right: -22px; background: #9c3bb0;
-  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); font-weight: 700; font-size: 26px; letter-spacing: .04em; }
-.fl-who { display: flex; align-items: center; gap: 8px; padding: 0 22px 0 40px; background: #232026; font-size: 24px;
-  background-image: repeating-linear-gradient(115deg, transparent 0 40px, rgba(160,48,208,.08) 40px 52px); }
-.fl-who b { font-weight: 700; font-size: 26px; }
-.fl-who img { height: 22px; max-width: 34px; object-fit: contain; }
-.fl-time { display: grid; place-items: center; padding: 0 24px; background: #352441; color: #c86cf0; font-weight: 700; font-size: 30px; font-variant-numeric: tabular-nums; }
+/* 2026 방송·AE 렌더 기준: 본체는 한 장의 어두운 판(시간 칸 따로 없음), 태그는 보라 그라데이션 + 화살촉, 뒤로 옅은 쉐브론 2개 */
+.tb-fastestLap { background: #1d1a24; background-image: repeating-linear-gradient(120deg, transparent 0 46px, rgba(255,255,255,.025) 46px 60px); }
+.fl-tag { position: relative; z-index: 1; display: grid; place-items: center; padding: 0 44px 0 24px; margin-right: -4px;
+  background: linear-gradient(90deg, #a22dbf 0%, #8c2aa6 45%, #5d2472 100%);
+  clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); font-family: 'Position', 'DisplayWide', 'Display', sans-serif; font-weight: 700; font-size: 23px; letter-spacing: .08em; color: #fff; }
+.fl-who { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 30px 0 50px; font-size: 24px; color: #f4f2f8; }
+.fl-who::before, .fl-who::after { content: ''; position: absolute; top: 0; bottom: 0; width: 64px; clip-path: polygon(0 0, 50% 0, 100% 50%, 50% 100%, 0 100%, 50% 50%); }
+.fl-who::before { left: -10px; background: linear-gradient(90deg, rgba(120,36,140,.75), rgba(90,30,110,.45)); }
+.fl-who::after { left: 34px; background: linear-gradient(90deg, rgba(110,34,130,.4), rgba(80,28,100,.15)); }
+.fl-who > * { position: relative; z-index: 1; }
+.fl-who b { font-weight: 700; font-size: 27px; }
+.fl-who img { height: 22px; max-width: 34px; object-fit: contain; margin-left: 4px; }
+.fl-time { display: grid; place-items: center; padding: 0 22px 0 26px; color: #a536c2; font-weight: 700; font-size: 31px; font-variant-numeric: tabular-nums; }
 .fl-sweep { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 120px; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(176,64,230,.85) 60%, rgba(176,64,230,.85)); clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%);
   transform: translateX(-130px); animation: fl-sweep 250ms linear both; animation-delay: 400ms; mix-blend-mode: screen; }
@@ -624,7 +636,7 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .bc-who .l { font-size: 32px; font-weight: 700; letter-spacing: .01em; margin-top: 1px; }
 .bc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); }
 .bc-who .tm img { height: 14px; max-width: 24px; object-fit: contain; }
-.bc-num { justify-self: end; padding-right: 26px; font-weight: 900; font-size: 72px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 35%, transparent); -webkit-text-stroke: 2px var(--accent); }
+.bc-num { font-family: 'Number', 'Display', sans-serif; justify-self: end; padding-right: 26px; font-weight: 700; font-size: 72px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 35%, transparent); -webkit-text-stroke: 2px var(--accent); }
 .bc-tag { position: absolute; left: 4px; bottom: 100%; margin-bottom: 2px; height: 22px; padding: 3px 10px; background: rgba(18,18,22,.95); display: none; }
 .bc-tag img { height: 16px; }
 body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
@@ -641,7 +653,7 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .tr-head { position: relative; height: 122px; }
 .tr-name { position: absolute; right: 12px; top: 6px; font-weight: 700; font-size: 27px; letter-spacing: .02em; line-height: 1; }
 .tr-radio { position: absolute; right: 12px; top: 34px; font-weight: 700; font-size: 27px; line-height: 1; }
-.tr-num { position: absolute; left: 8px; bottom: 10px; font-weight: 900; font-size: 50px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 45%, transparent); -webkit-text-stroke: 1.5px var(--accent); }
+.tr-num { font-family: 'Number', 'Display', sans-serif; position: absolute; left: 8px; bottom: 10px; font-weight: 700; font-size: 50px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 45%, transparent); -webkit-text-stroke: 1.5px var(--accent); }
 .tr-wave { position: absolute; left: 70px; right: 46px; bottom: 6px; height: 40px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 2px solid var(--accent); }
 .tr-wave i { flex: 1; height: 100%; background: color-mix(in srgb, var(--accent) 75%, #000); transform-origin: 50% 100%; transform: scaleY(.1);
   animation: tr-wave var(--d) ease-in-out infinite alternate; animation-delay: calc(300ms + var(--o)); }

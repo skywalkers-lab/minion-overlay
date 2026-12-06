@@ -5,6 +5,7 @@
  *
  * 지정한 폴더를 재귀로 훑어서 아래 이름으로 복사한다. 같은 대상이 여러 개면 연도가 높은 파일, 흰색 버전을 우선한다.
  *   fonts/display-regular|bold|wide|black.(otf|ttf), fonts/position-light|regular|bold.(otf|ttf) (KH Interference, 순위 숫자)
+ *   fonts/number-medium|semibold|bold(-italic).ttf (Chakra Petch, 드라이버 번호)
  *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
  *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
  *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
@@ -22,6 +23,12 @@ const FONT_RULES: [RegExp, string][] = [
   [/^formula1[-_ ]?display[-_ ]?bold\.(otf|ttf)$/i, 'display-bold'],
   [/^formula1[-_ ]?display[-_ ]?wide\.(otf|ttf)$/i, 'display-wide'],
   [/^formula1[-_ ]?display[-_ ]?black\.(otf|ttf)$/i, 'display-black'],
+  // 드라이버 번호 서체 (Chakra Petch)
+  [/^chakra[-_ ]?petch[-_ ]?semibold\.(otf|ttf)$/i, 'number-semibold'],
+  [/^chakra[-_ ]?petch[-_ ]?bold\.(otf|ttf)$/i, 'number-bold'],
+  [/^chakra[-_ ]?petch[-_ ]?bold[-_ ]?italic\.(otf|ttf)$/i, 'number-bold-italic'],
+  [/^chakra[-_ ]?petch[-_ ]?semibold[-_ ]?italic\.(otf|ttf)$/i, 'number-semibold-italic'],
+  [/^chakra[-_ ]?petch[-_ ]?medium\.(otf|ttf)$/i, 'number-medium'],
   // 순위표 순위 숫자 서체 (실제 방송 버전)
   [/^kh[-_ ]?interference(trial)?[-_ ]?light\.(otf|ttf)$/i, 'position-light'],
   [/^kh[-_ ]?interference(trial)?[-_ ]?regular\.(otf|ttf)$/i, 'position-regular'],
