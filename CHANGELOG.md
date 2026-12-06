@@ -8,6 +8,7 @@
   LAPS TO GO 63px 박스·LED 블록 등장·1.8초 주기 빨강 스윕, 페널티 깜빡임·'!' 탭·두 줄 확장, 상태 띠 20f, 라이브 스피드 200km/h 색 규칙.
 - FASTEST LAP 상단 배너(FTLP 이벤트, 보라 셰브런 스윕), 하단 두 드라이버 배틀 카드(배틀 시작·순서 변경 때), 팀 라디오 카드(디버그 화면에서 드라이버·인용문 입력, 파형·타이핑 인용문). LAPS TO GO와 상단 배너는 겹치지 않게 차례로.
 - 실제 게임 적용 가이드 docs/SETUP.md.
+- 인게임 오버레이 `npm run ingame` (Electron 투명·클릭 통과·항상 위 창, 서버 자동 실행, Ctrl+Alt+O/T/H/Q 단축키). 16:9가 아닌 화면에서는 캔버스를 가운데 정렬.
 - 디버그 화면에 '타워 표시' 스위치 (끄면 타워 퇴장 애니메이션).
 - 레이스 그래픽: NEW RACE LEADER 배너(헤드샷 또는 차량 번호), FIA 페널티 배너(6초 뒤 FIA STEWARDS 두 줄 확장) + 타워 '!' 표시, N LAPS TO GO / FINAL LAP 태그, 타워 BATTLE FOR 1ST 모드(풀네임 바 + 큰 간격 칸).
 - `npm run assets`가 Photos 폴더의 드라이버 헤드샷을 drivers/<성>.png로 복사. `npm run mock -- --from <초>`로 특정 장면부터 재생.

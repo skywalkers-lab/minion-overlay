@@ -22,6 +22,7 @@ EA F1 25 (2026 Season Pack) 공식 UDP 텔레메트리로 구동하는 방송용
 | `npm run mock -- --speed 5` | 가짜 레이스(포메이션→SC→피트→리타이어→황색기→체커) 재생 |
 | `npm run mock -- --quali --speed 2` | 가짜 퀄리파잉(아웃랩→플라잉→인랩) 재생, 하단 랩 타이머 확인 |
 | `npm run mock -- --udp --speed 20` | Mock 패킷을 UDP로 쏴서 `npm start` 쪽 전체 경로 검증 |
+| `npm run ingame` | 게임 화면 위에 투명하게 겹치는 인게임 오버레이 (플레이어용, 게임은 테두리 없는 창 모드) |
 | `npm test` / `npm run typecheck` | 테스트 / 타입 검사 |
 
 공통 옵션: `--http-port 8080`, `--udp-port 20777`.

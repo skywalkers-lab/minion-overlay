@@ -5,10 +5,13 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 if (params.has('preview')) document.body.classList.add('preview');
 
-// 창 크기에 맞춰 1920x1080 캔버스를 확대/축소 (OBS에서 1280x720 소스로 넣어도 동작)
+// 창 크기에 맞춰 1920x1080 캔버스를 확대/축소 (OBS에서 1280x720 소스로 넣어도 동작).
+// 16:9가 아닌 화면(울트라와이드 모니터 위 인게임 오버레이 등)에서는 가운데에 둔다
 function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  $('canvas').style.transform = `scale(${s})`;
+  const dx = Math.max(0, (innerWidth - 1920 * s) / 2);
+  const dy = Math.max(0, (innerHeight - 1080 * s) / 2);
+  $('canvas').style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
 }
 addEventListener('resize', fit); fit();
 

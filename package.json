@@ -14,7 +14,8 @@
     "replay": "tsx src/main.ts replay",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
-    "assets": "tsx scripts/import-assets.ts"
+    "assets": "tsx scripts/import-assets.ts",
+    "ingame": "electron desktop/ingame.cjs"
   },
   "dependencies": {
     "ws": "^8.18.3"
@@ -24,5 +25,8 @@
     "@types/ws": "^8.18.1",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
+  },
+  "optionalDependencies": {
+    "electron": "^45.6.1"
   }
 }
