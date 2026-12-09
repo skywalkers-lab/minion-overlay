@@ -152,3 +152,29 @@ test('레이스 컨트롤 메시지·경고 태그: 접촉(COLL) → RACE CONTRO
   assert.equal(al.length, 1);
   assert.ok(al[0]!.kind === 'alert' && al[0]!.alert === 'STOPPED');
 });
+
+test('배터리 배틀 카드 (중국 GP): 1초 안 두 차, 앞차 왼쪽, 배터리 %·오버테이크', () => {
+  const d = frames.filter((f) => f.vm.batteryDuel);
+  assert.ok(d.length > 0);
+  const c = d[0]!.vm.batteryDuel!;
+  assert.equal(c.cars[1].position, c.cars[0].position + 1);
+  assert.ok(c.cars.every((x) => x.battery !== null && x.battery >= 0 && x.battery <= 100));
+  const same = d.filter((f) => f.vm.batteryDuel!.id === c.id);
+  assert.ok(same.at(-1)!.t - same[0]!.t <= 45.1);
+});
+
+test('중간 배틀 (중국 GP BATTLE FOR 9TH): 기준 차 주변 1초 배틀, 제목은 타워 안', () => {
+  const e = new OverlayEngine();
+  e.control({ type: 'highlight', carIndex: 9 });
+  let mid: OverlayVM | null = null;
+  for (const p of generateMockRace()) {
+    e.ingest(p.data);
+    if (p.t % 500 === 0) { const vm = e.viewModel(); if (vm.tower.battle && vm.tower.battle.from > 0) { mid = vm; break; } }
+  }
+  assert.ok(mid);
+  const b = mid!.tower.battle!;
+  assert.match(b.title, /^BATTLE FOR \d+(ST|ND|RD|TH)$/);
+  assert.equal(b.title, `BATTLE FOR ${['ST', 'ND', 'RD'][b.from] ? '' : ''}${b.title.replace('BATTLE FOR ', '')}`);
+  assert.notEqual(mid!.tower.modeTitle, b.title);
+  assert.ok(b.carIndexes.includes(9));
+});

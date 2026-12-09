@@ -4,7 +4,7 @@ import { applyPacket, createRaceState, type RaceState } from './state/raceState.
 import { buildTower, defaultTowerControls, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
-import { OnboardDirector } from './logic/onboard.ts';
+import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
 import type { OnboardStyle } from './viewmodel/types.ts';
 import { TeamRadioDirector } from './logic/teamRadio.ts';
 import { PitWindowDirector } from './logic/pitWindow.ts';
@@ -81,11 +81,11 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
     const tower = buildTower(this.state, this.controls);
-    const { battle, ...race } = this.race.build(this.state);
+    const { battle, ...race } = this.race.build(this.state, focusCarIndex(this.state, hl));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;
-      tower.modeTitle = battle.title;
+      if (battle.from === 0) tower.modeTitle = battle.title; // 중간 배틀은 타워 안에 제목 줄
       tower.feature = null; // 선두 배틀 칸과 겹치지 않게
     }
     return {

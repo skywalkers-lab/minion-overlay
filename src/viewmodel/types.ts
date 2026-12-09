@@ -96,6 +96,9 @@ export interface TowerVM {
 
 export interface TowerBattleVM {
   title: string;
+  /** 배틀 첫 행의 타워 인덱스 (0 = 선두 배틀, 맨 위 헤더 자리에 제목). 0보다 크면 그 행 위에 제목 줄을 끼운다 */
+  from: number;
+  carIndexes: number[];
   /** 배틀에 든 차 수 (2 또는 3) */
   count: number;
   /** 앞차와의 간격 (count-1개) '+0.436' */
@@ -297,6 +300,22 @@ export interface BattleCardVM {
   cars: [BattleCardDriverVM, BattleCardDriverVM];
 }
 
+/** 배터리 배틀 카드 (중국 GP 2026 하단 가운데): 두 드라이버 이름, BOOST/OVERTAKE, 배터리 % */
+export interface BatteryDuelDriverVM {
+  position: number;
+  lastName: string;
+  teamKey: string;
+  teamColor: string;
+  /** ERS 저장량 % (estimated: 4MJ 기준). 모르면 null */
+  battery: number | null;
+  boost: boolean;
+  overtake: 'active' | 'available' | 'none' | null;
+}
+export interface BatteryDuelVM {
+  id: string;
+  cars: [BatteryDuelDriverVM, BatteryDuelDriverVM];
+}
+
 /** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
 export type TyreLabel = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTER' | 'WET';
 
@@ -348,6 +367,7 @@ export interface OverlayVM {
   topBanner: TopBannerVM | null;
   lapsToGo: LapsToGoVM | null;
   battleCard: BattleCardVM | null;
+  batteryDuel: BatteryDuelVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
   fastestSectors: FastestSectorsVM | null;

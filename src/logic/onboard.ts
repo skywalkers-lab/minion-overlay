@@ -24,7 +24,7 @@ export const LIVE_SPEED = {
 } as const;
 
 /** ERS 저장 최대 (J). 명세에 최대값이 없어 규정값으로 나눈다 (estimated) */
-const ERS_MAX_J = 4_000_000;
+export const ERS_MAX_J = 4_000_000;
 
 export function focusCarIndex(state: RaceState, highlight: number | null): number | null {
   if (highlight !== null) return highlight;

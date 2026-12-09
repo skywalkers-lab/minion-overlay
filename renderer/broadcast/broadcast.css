@@ -843,3 +843,52 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .lap.clock b.zero { color: #e10600; }
 /* 강조 행: 팀 로고 칸을 팀 색으로 (Q3 RUSSELL 청록, Q2 NORRIS 주황) */
 .row.hl .team { background: var(--team, transparent); }
+
+/* ───────── 배터리 배틀 카드 (중국 GP 2026, 1080p60 실측) ─────────
+   x 621–1298 (677px), y 903–1033. 헤더 42px #1e1c28 + 순위 칸 44px #0f0e17, 본문 88px #24222e.
+   알약 150×17 (#37363f, 글자 #8b8a93), OVERTAKE 켜짐은 초록 테두리 #3ecf4a. 배터리 아이콘 32×69 하늘색 테두리.
+   등장 24f (사선 빨강 하프톤 띠 → 펴짐 → 숯색으로 식음), 퇴장 14f 페이드 */
+.duel-layer { position: absolute; left: 621px; top: 903px; }
+.duel { position: absolute; left: 0; top: 0; width: 677px; height: 130px; color: #fff; font-weight: 700;
+  animation: du-in 400ms linear both; }
+.duel.leaving { animation: du-out 230ms linear both; }
+@keyframes du-in {
+  0% { clip-path: polygon(36% 8%, 46% 8%, 33% 100%, 23% 100%); }
+  33% { clip-path: polygon(30% 0, 70% 0, 56% 100%, 16% 100%); }
+  58% { clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); }
+  83%, 100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+@keyframes du-out { from { opacity: 1; } to { opacity: 0; } }
+.du-led { position: absolute; inset: 0; pointer-events: none; background-color: #e10600; background-image: radial-gradient(circle, rgba(0,0,0,.45) 38%, transparent 42%); background-size: 6px 6px; mix-blend-mode: normal; opacity: .85;
+  animation: du-cool 400ms linear both; }
+@keyframes du-cool { 0%, 60% { opacity: .85; } 100% { opacity: 0; } }
+.du-head { height: 42px; background: #1e1c28; display: flex; justify-content: space-between; }
+.du-h { display: flex; align-items: center; gap: 12px; height: 42px; }
+.du-h .pos { width: 44px; height: 42px; line-height: 43px; text-align: center; background: #0f0e17; font-weight: 400; font-size: 21px; }
+.du-h .nm { font-size: 22px; letter-spacing: .01em; line-height: 1; }
+.du-h .lg { width: 30px; height: 22px; display: grid; place-items: center; }
+.du-h .lg img { max-width: 30px; max-height: 22px; }
+.du-h.a .lg:not(:has(img)), .du-h.b .lg:not(:has(img)) { width: 8px; height: 22px; }
+.du-body { height: 88px; background: #24222e; display: grid; grid-template-columns: 150px 32px 1fr 32px 150px; align-items: center; column-gap: 24px; padding: 0 19px; box-sizing: border-box; }
+.du-pills { display: flex; flex-direction: column; gap: 5px; }
+.du-pills .pill { display: block; height: 17px; line-height: 18px; text-align: center; font-style: normal; font-size: 12px; letter-spacing: .14em; color: #8b8a93; background: #37363f; border-radius: 3px; box-sizing: border-box; }
+.du-pills .pill.on { color: #fff; background: rgba(60,140,255,.55); }
+.du-pills .pill.avail { color: #cfd3da; border: 1px solid rgba(255,255,255,.35); }
+.du-pills .pill.active { color: #5df06a; background: #12341a; border: 2px solid #3ecf4a; line-height: 14px; }
+.du-bat { position: relative; width: 32px; height: 64px; margin-top: 6px; border: 2px solid #9fdcec; border-radius: 4px; box-sizing: border-box; overflow: hidden; }
+.du-bat::before { content: ''; position: absolute; left: 9px; top: -8px; width: 10px; height: 5px; background: #9fdcec; border-radius: 2px 2px 0 0; }
+.du-bat i { position: absolute; left: 2px; right: 2px; bottom: 2px; top: 2px; background: linear-gradient(#5dc6e2, #2f9fc2); transform-origin: 50% 100%; transition: transform .3s; }
+.du-bat .bb { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #e8fbff; line-height: 0; }
+.du-mid { text-align: center; }
+.du-mid .lbl { font-weight: 400; font-size: 17px; letter-spacing: .02em; margin-bottom: 2px; }
+.du-nums { display: flex; justify-content: center; align-items: baseline; gap: 14px; }
+.du-nums .v { font-size: 33px; line-height: 36px; min-width: 70px; font-variant-numeric: tabular-nums; }
+.du-nums .v:first-child { text-align: right; } .du-nums .v:last-child { text-align: left; }
+.du-nums .v small { font-size: 20px; margin-left: 1px; }
+.du-nums .bolt { color: #7fd8f0; line-height: 0; } .du-nums .bolt svg { width: 13px; height: 24px; }
+
+/* 중간 배틀 제목 줄 (중국 GP 'BATTLE FOR 9TH'): 간격 칸이 열릴 때 함께 펼쳐진다 */
+.rows .battle-title { position: absolute; left: 0; top: 0; width: var(--tower-w); height: 38px; line-height: 40px; list-style: none; text-align: center; white-space: nowrap;
+  font-weight: 700; font-size: 21px; letter-spacing: .02em; color: #fff; background: #07060d; opacity: 0; transition: transform var(--swap) var(--ease), opacity 150ms linear; }
+.rows .battle-title.open { opacity: 1; }
+.rows .battle-title sup { font-size: .6em; vertical-align: .55em; }

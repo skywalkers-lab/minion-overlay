@@ -15,6 +15,7 @@ import { ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts'
 import type { EventDetails, LapData } from '../parser/types.ts';
 import {
   encodeCarStatus,
+  encodeCarTelemetry2,
   encodeEvent,
   encodeLapData,
   encodeParticipants,
@@ -305,7 +306,17 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
     yield {
       t,
       data: encodeCarStatus(
-        cars.map((c) => ({ visualTyreCompound: c.visual, actualTyreCompound: c.visual === HARD ? 19 : c.visual === MEDIUM ? 18 : 17, tyresAgeLaps: c.tyreAge })),
+        cars.map((c) => ({ visualTyreCompound: c.visual, actualTyreCompound: c.visual === HARD ? 19 : c.visual === MEDIUM ? 18 : 17, tyresAgeLaps: c.tyreAge,
+          // 배터리 배틀 카드용 ERS (중국 GP 2026처럼 20–80% 사이를 오르내림)
+          ersStoreEnergy: 4e6 * (0.5 + 0.3 * Math.sin(t / 7000 + c.idx * 1.7)) })),
+        header(),
+      ),
+    };
+    // 2026: 오버테이크 모드 (1초 안 뒤차는 사용 가능, 가끔 사용 중)
+    yield {
+      t,
+      data: encodeCarTelemetry2(
+        cars.map((c) => ({ activeAeroMode: 0, overtakeAvailable: c.idx % 3 === 0 ? 1 : 0, overtakeActive: c.idx % 3 === 0 && Math.floor(t / 4000) % 3 === 0 ? 1 : 0 })),
         header(),
       ),
     };

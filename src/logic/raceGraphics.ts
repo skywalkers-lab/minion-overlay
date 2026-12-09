@@ -17,7 +17,8 @@ import { SafetyCarStatus } from '../parser/constants.ts';
 import type { RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
-import type { BattleCardDriverVM, BattleCardVM, LapsToGoVM, TopBannerVM, TowerBattleVM } from '../viewmodel/types.ts';
+import type { BatteryDuelDriverVM, BatteryDuelVM, BattleCardDriverVM, BattleCardVM, LapsToGoVM, TopBannerVM, TowerBattleVM } from '../viewmodel/types.ts';
+import { ERS_MAX_J } from './onboard.ts';
 import type { CarState } from '../state/raceState.ts';
 import { displaySurname, formatLapTime } from './format.ts';
 import { ordinal } from './quali.ts';
@@ -35,6 +36,9 @@ export const RACE_GRAPHICS = {
   fastestLapHoldMs: 6500,
   battleCardHoldMs: 8000,
   battleCardDelayMs: 3000,
+  /** 배터리 배틀 카드: 배틀이 열리고 나서 뜨기까지, 최대 표시 시간 (중국 GP 26초·53초) */
+  duelArmMs: 1500,
+  duelMaxMs: 45000,
   /** 레이스 컨트롤 메시지 (Las Vegas 1766·2551·3106초): 두 줄 7초, 한 줄 5초 */
   raceControlHoldMs: 7000,
   raceControlShortHoldMs: 5000,
@@ -111,6 +115,12 @@ export class RaceGraphicsDirector {
   private slotFreeAt = 0;
   private battleOn = false;
   private battleSince: number | null = null;
+  /** 배틀 앞차 순위 (1 = 선두 배틀) */
+  private battleFrom = 1;
+  private duel: { key: string; from: number; since: number; seq: number; shown: boolean } | null = null;
+  /** 최대 시간을 채우고 내려간 배틀 (같은 배틀이 이어지는 동안 다시 띄우지 않음) */
+  private duelDone: string | null = null;
+  private duelSeq = 0;
   private cardPair: string | null = null;
   private card: { vm: BattleCardVM; since: number } | null = null;
   private cardDue: { pair: [number, number]; due: number } | null = null;
@@ -119,7 +129,7 @@ export class RaceGraphicsDirector {
   private offSince = new Map<number, number>();
   private lastOffAlert = new Map<number, number>();
 
-  build(state: RaceState): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null } {
+  build(state: RaceState, focus: number | null = null): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.leader = null;
@@ -133,6 +143,9 @@ export class RaceGraphicsDirector {
       this.slotFreeAt = 0;
       this.battleOn = false;
       this.battleSince = null;
+      this.battleFrom = 1;
+      this.duel = null;
+      this.duelDone = null;
       this.cardPair = null;
       this.card = null;
       this.cardDue = null;
@@ -140,7 +153,7 @@ export class RaceGraphicsDirector {
       this.offSince.clear();
       this.lastOffAlert.clear();
     }
-    if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null, battleCard: null };
+    if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null, battleCard: null, batteryDuel: null };
     const now = state.sessionTime;
     const order = state.cars
       .filter((c) => c.lap && c.participant && c.lap.carPosition > 0 && c.lap.resultStatus >= 2 && c.lap.resultStatus <= 3)
@@ -246,8 +259,8 @@ export class RaceGraphicsDirector {
     }
 
 
-    const battle = this.battle(state, order, now);
-    return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle, battleCard: this.battleCard(state, order, !!battle, now) };
+    const battle = this.battle(state, order, now, focus);
+    return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle, battleCard: this.battleCard(state, order, !!battle, now), batteryDuel: this.batteryDuel(state, order, battle, focus, now) };
   }
 
   /** 배틀이 켜지면 바로, 배틀 중 순서가 바뀌면 잠시 뒤 하단 두 카드 */
@@ -318,33 +331,99 @@ export class RaceGraphicsDirector {
     };
   }
 
-  private battle(state: RaceState, order: RaceState['cars'], now: number): TowerBattleVM | null {
+  /**
+   * 타워 배틀 모드. 선두 배틀(Las Vegas)에 더해, 화면 기준 차(강조·관전·플레이어)가 앞뒤 차와 1초 안이면
+   * 그 자리 배틀을 띄운다 (중국 GP 7랩: 베르스타펜 온보드 → 타워 가운데 'BATTLE FOR 9TH' LINDBLAD·VERSTAPPEN·BEARMAN).
+   */
+  private battle(state: RaceState, order: RaceState['cars'], now: number, focus: number | null): TowerBattleVM | null {
     const sc = state.session?.safetyCarStatus ?? 0;
-    const p2 = order[1];
     const lead = order[0];
-    const usable = sc === SafetyCarStatus.None && lead && p2 && lead.lap!.currentLapNum >= 2 && !state.redFlag.active;
-    const gap2 = usable ? p2.lap!.deltaToCarInFrontInMS : Infinity;
-    const want = this.battleOn ? gap2 <= RACE_GRAPHICS.battleOffMs : gap2 <= RACE_GRAPHICS.battleOnMs;
+    const usable = sc === SafetyCarStatus.None && !!lead && !!order[1] && lead.lap!.currentLapNum >= 2 && !state.redFlag.active;
+    /** from 순위 차와 그 뒤 차의 간격 (ms) */
+    const gapBehind = (from: number) => order[from]?.lap!.deltaToCarInFrontInMS ?? Infinity;
+    const thr = (from: number) => (this.battleOn && from === this.battleFrom ? RACE_GRAPHICS.battleOffMs : RACE_GRAPHICS.battleOnMs);
+    let want: number | null = null;
+    if (usable) {
+      const fpos = focus !== null ? order.findIndex((c) => c.index === focus) + 1 : 0;
+      if (fpos > 1 && gapBehind(fpos - 1) <= thr(fpos - 1)) want = fpos - 1;
+      else if (fpos >= 1 && gapBehind(fpos) <= thr(fpos)) want = fpos;
+      if (want === null && gapBehind(1) <= thr(1)) want = 1;
+    }
+    const cur = this.battleOn ? this.battleFrom : null;
     if (!usable) {
       this.battleOn = false;
       this.battleSince = null;
-    } else if (want !== this.battleOn) {
+    } else if (want !== cur) {
       if (this.battleSince === null) this.battleSince = now;
       if ((now - this.battleSince) * 1000 >= RACE_GRAPHICS.battleArmMs) {
-        this.battleOn = want;
+        this.battleOn = want !== null;
+        if (want !== null) this.battleFrom = want;
         this.battleSince = null;
       }
     } else {
       this.battleSince = null;
     }
-    if (!this.battleOn || !lead || !p2) return null;
-    const p3 = order[2];
-    const three = p3 && p3.lap!.deltaToCarInFrontInMS <= RACE_GRAPHICS.battleOnMs;
-    const cars = three ? [lead, p2, p3] : [lead, p2];
+    if (!this.battleOn) return null;
+    const from = this.battleFrom;
+    const a = order[from - 1], b2 = order[from];
+    if (!a || !b2) return null;
+    const c3 = order[from + 1];
+    const three = c3 && c3.lap!.deltaToCarInFrontInMS <= RACE_GRAPHICS.battleOnMs;
+    const cars = three ? [a, b2, c3] : [a, b2];
     const gaps = cars.slice(1).map((c) => `+${(c.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}`);
     const colors = cars.slice(1).map((c) => teamInfo(c.participant!.teamId).color);
-    return { title: `BATTLE FOR ${ordinal(1)}`, count: cars.length, gaps, colors };
+    return { title: `BATTLE FOR ${ordinal(from)}`, from: from - 1, count: cars.length, gaps, colors, carIndexes: cars.map((c) => c.index) };
   }
+
+  /**
+   * 배터리 배틀 카드 (중국 GP 2026: 3랩 ANTONELLI·HAMILTON 1위 다툼 26초, 7랩 LINDBLAD·VERSTAPPEN 9위 다툼 53초).
+   * 타워 배틀과 따로 판단한다: 7랩에서는 카드가 먼저(1155s) 뜨고 타워 'BATTLE FOR 9TH'는 40초 뒤에 열렸다.
+   * 기준 차(강조·관전·플레이어)가 앞차(없으면 뒤차)와 1초 안이면 그 쌍, 아니면 선두 쌍.
+   * duelArmMs 동안 이어지면 뜨고, 간격이 벌어지거나 duelMaxMs가 지나면 내려간다. 앞차가 왼쪽.
+   */
+  private batteryDuel(state: RaceState, order: RaceState['cars'], _battle: TowerBattleVM | null, focus: number | null, now: number): BatteryDuelVM | null {
+    const sc = state.session?.safetyCarStatus ?? 0;
+    const usable = sc === SafetyCarStatus.None && !!order[0] && order[0].lap!.currentLapNum >= 2 && !state.redFlag.active;
+    const gapBehind = (from: number) => order[from]?.lap!.deltaToCarInFrontInMS ?? Infinity;
+    const shownFrom = this.duel?.from ?? null;
+    const thr = (from: number) => (shownFrom === from && this.duel!.shown ? RACE_GRAPHICS.battleOffMs : RACE_GRAPHICS.battleOnMs);
+    let from: number | null = null;
+    if (usable) {
+      const fpos = focus !== null ? order.findIndex((c) => c.index === focus) + 1 : 0;
+      if (fpos > 1 && gapBehind(fpos - 1) <= thr(fpos - 1)) from = fpos - 1;
+      else if (fpos >= 1 && gapBehind(fpos) <= thr(fpos)) from = fpos;
+      else if (gapBehind(1) <= thr(1)) from = 1;
+    }
+    if (from === null) { this.duel = null; this.duelDone = null; return null; }
+    const a = order[from - 1]!, b = order[from]!;
+    const key = `${a.index}>${b.index}`;
+    if (this.duelDone === key) return null;
+    if (!this.duel || this.duel.key !== key) this.duel = { key, from, since: now, seq: ++this.duelSeq, shown: false };
+    const age = (now - this.duel.since) * 1000;
+    if (age < RACE_GRAPHICS.duelArmMs) return null;
+    if (age >= RACE_GRAPHICS.duelArmMs + RACE_GRAPHICS.duelMaxMs) { this.duelDone = key; this.duel = null; return null; }
+    this.duel.shown = true;
+    return { id: `duel:${this.duel.seq}`, cars: [duelDriver(a), duelDriver(b)] };
+  }
+}
+
+function duelDriver(car: CarState): BatteryDuelDriverVM {
+  const p = car.participant!;
+  const team = teamInfo(p.teamId);
+  const ersJ = car.status?.ersStoreEnergy ?? 0;
+  const ers = ersJ > 0 ? Math.max(0, Math.min(1, ersJ / ERS_MAX_J)) : null;
+  const t2 = car.telemetry2;
+  const overtake = t2 && t2.regulations2026 ? (t2.overtakeActive ? 'active' : t2.overtakeAvailable ? 'available' : 'none') : null;
+  const throttle = car.telemetry?.throttle ?? 0;
+  return {
+    position: car.lap!.carPosition,
+    lastName: displaySurname(p.name),
+    teamKey: team.key,
+    teamColor: team.color,
+    battery: ers !== null ? Math.round(ers * 100) : null,
+    boost: throttle > 0.9 && overtake !== 'active' && (ers ?? 0) > 0.05,
+    overtake,
+  };
 }
 
 function cardDriver(car: CarState): BattleCardDriverVM {

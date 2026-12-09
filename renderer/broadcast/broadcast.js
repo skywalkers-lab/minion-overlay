@@ -248,15 +248,22 @@ function render(vm) {
   const bt = bp.bt;
   const BATTLE_ROW = 32, GAP_H = 64;
   const gapH = bp.open ? GAP_H : 0;
-  renderBattleGaps(bt, bp.open, BATTLE_ROW, GAP_H);
+  // 중간 배틀 (중국 GP 'BATTLE FOR 9TH'): 앞 행들은 그대로, 배틀 첫 행 위에 제목 줄을 끼운다
+  const bFrom = bt ? bt.from ?? 0 : 0;
+  const midTitle = battleTitleRow(rows, bt && bFrom > 0 ? bt.title : null, bp.open);
+  let battleY = 0;
   const feat = towerFeature(t.feature, rows, now);
   let y = 0;
   const keep = new Set();
   t.rows.forEach((r, i) => {
-    const inBattle = !!bt && i < bt.count;
+    const inBattle = !!bt && i >= bFrom && i < bFrom + bt.count;
     if (elimAt && r.position === elimAt) y += ELIM_H;
+    if (bt && i === bFrom) {
+      if (midTitle) { midTitle.style.transform = `translate3d(0, ${y}px, 0)`; if (bp.open) y += BATTLE_TITLE_H; }
+      battleY = y;
+    }
     const rowY = y;
-    y += inBattle ? BATTLE_ROW + (i < bt.count - 1 ? gapH : 0) : rowH;
+    y += inBattle ? BATTLE_ROW + (i < bFrom + bt.count - 1 ? gapH : 0) : rowH;
     if (feat && feat.carIndex === r.carIndex) {
       feat.place(y);
       if (feat.open) y += FEAT_H;
@@ -272,6 +279,7 @@ function render(vm) {
     row.update(r, t, rowY, inBattle ? bp.rowsState : false, i);
     keep.add(r.carIndex);
   });
+  renderBattleGaps(bt, bp.open, BATTLE_ROW, GAP_H, battleY);
   rows.style.height = `${y}px`;
   for (const [k, row] of rowEls) if (!keep.has(k)) { row.li.remove(); rowEls.delete(k); }
   renderOthers(vm);
@@ -312,16 +320,30 @@ function renderOthers(vm) {
   renderHalo(vm.halo ?? null);
   renderTopBanner(vm.topBanner ?? null);
   renderLapsToGo(vm.lapsToGo ?? null);
-  renderBattleCard(vm.battleCard ?? null);
+  // 배터리 배틀 카드(중국 GP)가 있으면 그것을, 없으면 Las Vegas식 두 장 카드. ?duel=classic이면 예전 카드만
+  const classicDuel = params.get('duel') === 'classic';
+  renderBatteryDuel(classicDuel ? null : vm.batteryDuel ?? null);
+  renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
 }
 
 
+// 중간 배틀 제목 줄 (중국 GP 1200s 실측: 'BATTLE FOR 9TH' 흰 글자 38px 줄, 타워 바탕 위)
+const BATTLE_TITLE_H = 38;
+let battleTitleEl = null;
+function battleTitleRow(rows, title, open) {
+  if (!title) { if (battleTitleEl) { battleTitleEl.remove(); battleTitleEl = null; } return null; }
+  if (!battleTitleEl) { battleTitleEl = el('li', 'battle-title'); rows.append(battleTitleEl); }
+  battleTitleEl.innerHTML = title.replace(/(\d+)(ST|ND|RD|TH)$/, '$1<sup>$2</sup>');
+  battleTitleEl.classList.toggle('open', open);
+  return battleTitleEl;
+}
+
 // 배틀 간격 칸: 팀 색 하프톤이 왼쪽→오른쪽으로 쓸고, 숫자가 굴러서 확정된 뒤 어둡게 식는다
 const battleGapEls = [];
-function renderBattleGaps(bt, open, rowB, gapH) {
+function renderBattleGaps(bt, open, rowB, gapH, baseY = 0) {
   const rows = $('rows');
   const n = bt ? bt.count - 1 : 0;
   while (battleGapEls.length < n) {
@@ -336,7 +358,7 @@ function renderBattleGaps(bt, open, rowB, gapH) {
     if (!open && b.wasOpen) b.g.classList.add('closed');
     b.wasOpen = open;
     b.g.style.setProperty('--accent', bt.colors[i]);
-    b.g.style.transform = `translate3d(0, ${(i + 1) * rowB + i * (open ? gapH : 0)}px, 0)`;
+    b.g.style.transform = `translate3d(0, ${baseY + (i + 1) * rowB + i * (open ? gapH : 0)}px, 0)`;
     setText(b.v, bt.gaps[i]);
   });
 }
@@ -825,6 +847,57 @@ function renderBattleCard(c) {
     const p = bcCur.cards[i].pos;
     setText(p, String(d.position));
     setClass(p, `bc-pos${d.position === 1 ? ' p1' : ''}`);
+  });
+}
+
+// ───────── 배터리 배틀 카드 (중국 GP 2026, 1080p60 실측) ─────────
+// 자리: x 621–1298, y 903–1033 (헤더 42px #1e1c28, 본문 88px #24222e). 가운데 BATTERY + 두 차 %, 양옆 배터리 아이콘, 바깥 BOOST/OVERTAKE.
+// 등장 24f: F1 빨강 하프톤 사선 띠가 가운데 왼쪽에서 생겨 양옆으로 넓어지며 내용을 드러냄(0–14f) → 직사각형으로 펴짐(14–20f)
+// → 빨강이 식어 숯색(18–24f). 퇴장: 통째로 페이드 약 14f.
+let duelCur = null;
+const BOLT_SVG = '<svg viewBox="0 0 10 18" width="10" height="18"><path d="M6.5 0 0 10h4l-1.5 8L10 7H5.8z" fill="currentColor"/></svg>';
+function boltEl(cls) { const b = el('i', cls); b.innerHTML = BOLT_SVG; return b; }
+function duelSide(d, side) {
+  const head = el('div', `du-h ${side}`);
+  const pos = el('b', 'pos', String(d.position));
+  const name = el('span', 'nm', d.lastName);
+  const logo = el('span', 'lg');
+  if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; logo.append(im); }
+  else logo.style.background = d.teamColor;
+  if (side === 'a') head.append(pos, logo, name); else head.append(name, logo, pos);
+  const pills = el('div', `du-pills ${side}`);
+  const boost = el('i', 'pill', 'BOOST'); const ot = el('i', 'pill', 'OVERTAKE');
+  pills.append(boost, ot);
+  const bat = el('div', `du-bat ${side}`); const fill = el('i'); bat.append(fill, boltEl('bb'));
+  return { head, pills, bat, fill, pos, boost, ot };
+}
+function renderBatteryDuel(c) {
+  const layer = $('batteryDuel');
+  if (duelCur && (!c || c.id !== duelCur.id)) {
+    const old = duelCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 260); duelCur = null;
+  }
+  if (!c) return;
+  if (!duelCur) {
+    const root = el('div', 'duel');
+    const a = duelSide(c.cars[0], 'a'), b = duelSide(c.cars[1], 'b');
+    const head = el('div', 'du-head'); head.append(a.head, b.head);
+    const mid = el('div', 'du-mid');
+    const va = el('span', 'v'), vb = el('span', 'v');
+    const nums = el('div', 'du-nums'); nums.append(va, boltEl('bolt'), vb);
+    mid.append(el('div', 'lbl', 'BATTERY'), nums);
+    const body = el('div', 'du-body'); body.append(a.pills, a.bat, mid, b.bat, b.pills);
+    root.append(head, body, el('i', 'du-led'));
+    layer.append(root);
+    duelCur = { id: c.id, el: root, sides: [a, b], vals: [va, vb] };
+  }
+  c.cars.forEach((d, i) => {
+    const s = duelCur.sides[i];
+    setText(s.pos, String(d.position));
+    const pct = d.battery;
+    duelCur.vals[i].innerHTML = pct == null ? '–' : `${pct}<small>%</small>`;
+    s.fill.style.transform = `scaleY(${pct == null ? 0 : Math.max(0, Math.min(1, pct / 100))})`;
+    s.boost.classList.toggle('on', !!d.boost);
+    setClass(s.ot, `pill ${d.overtake === 'active' ? 'active' : d.overtake === 'available' ? 'avail' : ''}`);
   });
 }
 
