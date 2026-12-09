@@ -637,13 +637,13 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 /* FIA 페널티 */
 .tb-penalty { animation: tb-flip 470ms var(--out) both; }
 .tb-penalty > .tb-led { animation-delay: 330ms; }
-.tb-fia { width: 80px; display: grid; place-items: center; background: #1e2a50; }
-.tb-fia img { height: 38px; }
-.tb-red { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 20px; min-width: 160px; background: #d0071c; font-weight: 700; font-size: 20px; line-height: 22px; }
+.tb-fia { width: 98px; display: grid; place-items: center; background: #1e2a50; }
+.tb-fia img { height: 44px; }
+.tb-red { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 10px; min-width: 229px; background: #d0071c; font-weight: 700; font-size: 24px; line-height: 23px; } /* 라스베이거스 실측: 칸 x710–939 */
 .tb-red > div, .tb-bang { animation: tb-blink 267ms ease-in-out 4 both; animation-delay: 400ms; }
 @keyframes tb-blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
-.tb-who { display: flex; align-items: center; gap: 8px; padding: 0 18px; background: #1e2a50; font-size: 24px; }
-.tb-who b { font-weight: 700; font-size: 26px; }
+.tb-who { display: flex; align-items: center; gap: 8px; padding: 0 18px; background: #1e2a50; font-size: 23px; }
+.tb-who b { font-weight: 700; font-size: 25px; }
 .tb-who img { height: 24px; max-width: 36px; object-fit: contain; }
 .tb-bang { width: 52px; overflow: hidden; display: grid; place-items: center; background: #d00014; font-weight: 700; font-size: 30px; }
 .tb-bang { animation: tb-bang-in 130ms var(--out) both, tb-blink 267ms ease-in-out 3 both; animation-delay: 600ms, 730ms; }
