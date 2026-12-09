@@ -214,3 +214,22 @@ test('퀄리·연습 오른쪽 탭: 피트·차고는 P, 시계 0 뒤 랩을 마
   assert.equal(sideTag(mk(0), car(DriverStatus.InLap)), 'flag');
   assert.equal(sideTag(mk(0), car(DriverStatus.InGarage)), 'flag');
 });
+
+test('배지 줄 (VymaxCore 순위표): 최고 랩 보라, 페널티 ! + 초, 경고는 늘어난 뒤 잠시', async () => {
+  const { WarningTracker } = await import('../src/logic/tower.ts');
+  const s = feed(newState(), session(), participants, lapData(), encodeEvent({ code: 'FTLP', vehicleIdx: 0, lapTime: 91.2 }));
+  const wt = new WarningTracker();
+  let t = buildTower(s, defaultTowerControls, wt.update(s));
+  assert.deepEqual(t.rows.find((r) => r.code === 'VER')!.badges, [{ kind: 'fastest' }]);
+  assert.deepEqual(t.rows.find((r) => r.code === 'RUS')!.badges, []);
+  // RUSSELL(인덱스 1) 경고 1 → 노랑 !, ALBON(3) 5초 페널티
+  feed(s, encodeLapData([
+    { carPosition: 2, currentLapNum: 10, totalDistance: 49_970, resultStatus: ResultStatus.Active },
+    { carPosition: 1, currentLapNum: 10, totalDistance: 50_000, resultStatus: ResultStatus.Active, totalWarnings: 1 },
+    { carPosition: 3, currentLapNum: 9, totalDistance: 44_900, resultStatus: ResultStatus.Active },
+    { carPosition: 4, currentLapNum: 3, totalDistance: 12_000, resultStatus: ResultStatus.Active, penalties: 5 },
+  ]));
+  t = buildTower(s, defaultTowerControls, wt.update(s));
+  assert.deepEqual(t.rows.find((r) => r.code === 'RUS')!.badges, [{ kind: 'warning' }]);
+  assert.deepEqual(t.rows.find((r) => r.code === 'ALB')!.badges, [{ kind: 'penalty' }, { kind: 'penTime', text: '5s' }]);
+});

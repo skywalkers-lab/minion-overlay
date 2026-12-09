@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { parsePacket, PacketParseError } from './parser/packets.ts';
 import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
-import { buildTower, defaultTowerControls, type TowerControls } from './logic/tower.ts';
+import { buildTower, defaultTowerControls, WarningTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
@@ -34,6 +34,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private onboardStyle: OnboardStyle = 'halo';
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
+  private readonly warnings = new WarningTracker();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
   private dirty = false;
@@ -80,7 +81,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
 
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
-    const tower = buildTower(this.state, this.controls);
+    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state));
     const { battle, ...race } = this.race.build(this.state, focusCarIndex(this.state, hl));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {

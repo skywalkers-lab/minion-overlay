@@ -96,9 +96,10 @@ class Row {
     this.code.append(this.name, this.pit);
     this.val = el('span', 'val');
     this.tyre = el('span', 'tyre');
-    this.pen = el('span', 'pen', '!'); // 페널티 표시 (타워 오른쪽 바깥)
-    this.side = el('span', 'side'); // 퀄리·연습: P(피트) / 체커기 탭 (타워 오른쪽 바깥)
-    this.li.append(this.pos, this.team, this.code, this.val, this.tyre, this.pen, this.side);
+    // 타워 오른쪽 바깥 배지 줄 (VymaxCore Sidebar badges): P/체커기, 페널티 !, 경고 !, 최고 랩, 페널티 초
+    this.bdg = el('span', 'bdg');
+    this.bdgKey = '';
+    this.li.append(this.pos, this.team, this.code, this.val, this.tyre, this.bdg);
     this.y = null;
     this.prevPos = null;
     this.fxUntil = 0;
@@ -125,8 +126,22 @@ class Row {
     setText(this.pos, String(r.position));
     setText(this.name, t.mode === 'names' || r.highlighted || battle === true ? r.displayName.toUpperCase() : r.code);
     this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag;
-    const side = r.sideTag ?? '';
-    if (this.sideKey !== side) { this.sideKey = side; setClass(this.side, side ? `side ${side}` : 'side'); setText(this.side, side === 'pit' ? 'P' : ''); }
+    const badges = r.badges ?? [];
+    const bkey = badges.map((b) => b.kind + (b.text ?? '')).join('|');
+    if (bkey !== this.bdgKey) {
+      // 이미 있던 배지는 그대로 두고 (다시 튀지 않게) 새 배지만 등장 애니메이션
+      const had = new Map([...this.bdg.children].map((n) => [n.dataset.k, n]));
+      const next = badges.map((b) => {
+        const k = b.kind + (b.text ?? '');
+        const old = had.get(k);
+        if (old) { had.delete(k); return old; }
+        const n = el('i', `b ${b.kind}`, b.kind === 'pit' ? 'P' : b.kind === 'penalty' || b.kind === 'warning' ? '!' : b.kind === 'penTime' ? b.text : '');
+        n.dataset.k = k;
+        return n;
+      });
+      this.bdg.replaceChildren(...next);
+      this.bdgKey = bkey;
+    }
     const gapMode = t.mode === 'interval' || t.mode === 'leader' || t.mode === 'qualifying';
     renderValue(this.val, r.value, t.mode === 'names' || battle === true || (r.highlighted && gapMode));
     const letter = t.mode !== 'names' && r.tyre ? r.tyre.letter : '';
