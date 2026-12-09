@@ -343,6 +343,7 @@ function renderOthers(vm) {
   renderBatteryDuel(classicDuel ? null : vm.batteryDuel ?? null);
   renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null);
   renderBattleForecast(vm.battleForecast ?? null);
+  renderSpeedTrap(vm.speedTrap ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
@@ -962,6 +963,34 @@ function renderBattleForecast(f) {
   setText(bfCur.lw, f.laps === 1 ? 'LAP' : 'LAPS');
   setText(bfCur.gap, f.gap);
   f.cars.forEach((d, i) => { const s = bfCur.sides[i]; setText(s.n, String(d.position)); setText(s.suf, ordSuffix(d.position).toUpperCase()); });
+}
+
+// ───────── 스피드 트랩 (VymaxCore Speed Trap) ─────────
+let stCur = null;
+function renderSpeedTrap(t) {
+  const layer = $('speedTrap');
+  if (stCur && (!t || t.id !== stCur.id)) { const old = stCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 520); stCur = null; }
+  if (!t) return;
+  if (!stCur) {
+    const root = el('div', 'st');
+    const head = el('div', 'st-head');
+    head.append(el('span', 'tt', 'SPEED TRAP'), el('span', 'u', 'KM/H'), el('span', 'u', 'MPH'));
+    const body = el('div', 'st-body');
+    root.append(el('div', 'st-stripes'), head, body, el('i', 'st-sep'));
+    layer.append(root);
+    stCur = { id: t.id, el: root, body, key: '' };
+  }
+  const key = t.rows.map((r) => `${r.lastName}:${r.kph}`).join('|');
+  if (key === stCur.key) return;
+  stCur.key = key;
+  stCur.body.replaceChildren(...t.rows.map((r) => {
+    const row = el('div', 'st-row');
+    const logo = el('span', 'lg');
+    if (teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); }
+    else { logo.classList.add('chip'); logo.style.background = r.teamColor; }
+    row.append(el('span', 'rk', String(r.rank)), logo, el('span', 'nm', r.lastName), el('span', 'v', r.kph), el('span', 'v', r.mph));
+    return row;
+  }));
 }
 
 // ───────── 팀 라디오 (11_team_radio) ─────────

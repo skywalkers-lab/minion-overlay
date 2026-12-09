@@ -115,6 +115,7 @@ app.whenReady().then(async () => {
   globalShortcut.register('Control+Alt+B', () => { onboardStyle = onboardStyle === 'halo' ? 'box' : 'halo'; onboard = true; control({ type: 'onboard', on: true, style: onboardStyle }); });
   globalShortcut.register('Control+Alt+P', () => control({ type: 'pitWindow', on: true }));
   globalShortcut.register('Control+Alt+S', () => control({ type: 'fastestSectors', on: true }));
+  globalShortcut.register('Control+Alt+V', () => control({ type: 'speedTrap', on: true }));
   globalShortcut.register('Control+Alt+Q', () => app.quit());
   console.log('[ingame] 오버레이 표시 중. Ctrl+Alt+O 숨기기, Ctrl+Alt+T 타워, Ctrl+Alt+H 온보드, Ctrl+Alt+B 헤일로↔속도 박스, Ctrl+Alt+P 피트 창, Ctrl+Alt+S 섹터 최고, Ctrl+Alt+Q 종료');
 });

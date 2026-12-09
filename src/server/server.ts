@@ -41,6 +41,7 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'towerVisible' && typeof m.on === 'boolean') return { type: 'towerVisible', on: m.on };
   if (m.type === 'pitWindow' && typeof m.on === 'boolean') return { type: 'pitWindow', on: m.on };
   if (m.type === 'fastestSectors' && typeof m.on === 'boolean') return { type: 'fastestSectors', on: m.on };
+  if (m.type === 'speedTrap' && typeof m.on === 'boolean') return { type: 'speedTrap', on: m.on };
   if (m.type === 'teamRadio' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
     const quote = typeof m.quote === 'string' ? m.quote.slice(0, 200) : null;
     return { type: 'teamRadio', carIndex: m.carIndex as number | null, quote };

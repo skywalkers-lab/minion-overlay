@@ -983,3 +983,26 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 /* 등장 중에는 배틀 간격 칸이 행이 거의 자리잡은 뒤(80f) 나타난다 */
 .tower.intro .rows .battle-gap { animation: tw-show calc(12 * var(--f)) linear both; animation-delay: calc(80 * var(--f)); }
 @keyframes tw-show { from { opacity: 0; } to { opacity: 1; } }
+
+/* ───────── 스피드 트랩 (VymaxCore Speed Trap Body.djson) ─────────
+   804×(76+70×행+14), 바탕 #10121D 94%, 사선 줄무늬 4%. 제목 34px, KM/H·MPH 열 532·664px (32px), 열 사이 1px 선 19% 흰색.
+   행 70px: 순위 28px(28px), 팀 로고 48×52(78px), 성 34px 굵게(144px), 값 38px 굵게. 0.75배로 오른쪽 아래.
+   등장·퇴장은 VymaxCore 공통 0.5초 (가운데에서 열림 + 투명도) */
+.st-layer { position: absolute; right: 60px; bottom: 60px; width: 804px; transform: scale(.75); transform-origin: 100% 100%; }
+.st { position: relative; width: 804px; padding-bottom: 14px; color: #f4f5f7; background: rgba(16, 18, 29, .94); overflow: hidden; font-family: 'Display', sans-serif;
+  animation: bf-in 500ms linear both; }
+.st.leaving { animation: bf-out 500ms linear both; }
+.st-stripes { position: absolute; inset: 0; opacity: .04; pointer-events: none;
+  background: repeating-linear-gradient(-60deg, #fff 0 26px, transparent 26px 150px); animation: st-drift 7s steps(1) infinite; }
+@keyframes st-drift { 0%, 49.9% { background-position: 0 0; } 50%, 100% { background-position: -60px 0; } }
+.st-head { position: relative; display: grid; grid-template-columns: 504px 132px 132px; height: 76px; align-items: center; padding-left: 28px; }
+.st-head .tt { font-size: 34px; font-weight: 400; }
+.st-head .u { font-size: 32px; font-weight: 400; text-align: center; }
+.st-sep { position: absolute; left: 652px; top: 82px; bottom: 22px; width: 1px; background: rgba(255, 255, 255, .19); }
+.st-row { position: relative; display: grid; grid-template-columns: 50px 66px 388px 132px 132px; height: 70px; align-items: center; padding-left: 28px; }
+.st-row .rk { font-size: 28px; font-family: 'Position', 'Display', sans-serif; }
+.st-row .lg { width: 48px; height: 52px; display: grid; place-items: center; }
+.st-row .lg img { max-width: 48px; max-height: 40px; }
+.st-row .lg.chip { width: 14px; height: 40px; margin-left: 17px; transform: skewX(-12deg); }
+.st-row .nm { font-size: 34px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.st-row .v { font-size: 34px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.04em; transform: scaleX(.9); } /* 중계 숫자처럼 좁게 */

@@ -342,6 +342,10 @@ export interface BattleForecastVM {
   cars: [BattleForecastDriverVM, BattleForecastDriverVM];
 }
 
+/** 스피드 트랩 순위 (VymaxCore Speed Trap) */
+export interface SpeedTrapRowVM { rank: number; lastName: string; teamKey: string; teamColor: string; kph: string; mph: string }
+export interface SpeedTrapVM { id: string; rows: SpeedTrapRowVM[] }
+
 /** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
 export type TyreLabel = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTER' | 'WET';
 
@@ -395,6 +399,7 @@ export interface OverlayVM {
   battleCard: BattleCardVM | null;
   batteryDuel: BatteryDuelVM | null;
   battleForecast: BattleForecastVM | null;
+  speedTrap: SpeedTrapVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
   fastestSectors: FastestSectorsVM | null;
