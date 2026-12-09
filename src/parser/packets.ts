@@ -5,6 +5,8 @@ import type {
   CarTelemetryData,
   CarTelemetry2Data,
   CarTelemetry2Packet,
+  CarMotionData,
+  MotionPacket,
   CarTelemetryPacket,
   CarStatusPacket,
   EventDetails,
@@ -251,6 +253,22 @@ function parseCarTelemetry(r: BinaryReader, header: PacketHeader): CarTelemetryP
   return { header, carTelemetryData };
 }
 
+function parseMotion(r: BinaryReader, header: PacketHeader): MotionPacket {
+  const carMotionData: CarMotionData[] = [];
+  for (let i = 0; i < MAX_CARS; i++) {
+    const worldPositionX = r.f32();
+    const worldPositionY = r.f32();
+    const worldPositionZ = r.f32();
+    r.skip(3 * 4); // world velocity
+    r.skip(6 * 2); // forward·right direction (int16)
+    r.skip(3 * 2); // g-force (int16)
+    const yaw = r.f32();
+    r.skip(2 * 4); // pitch, roll
+    carMotionData.push({ worldPositionX, worldPositionY, worldPositionZ, yaw });
+  }
+  return { header, carMotionData };
+}
+
 function parseCarTelemetry2(r: BinaryReader, header: PacketHeader): CarTelemetry2Packet {
   const carTelemetry2Data: CarTelemetry2Data[] = [];
   for (let i = 0; i < MAX_CARS; i++) {
@@ -401,6 +419,9 @@ export function parsePacket(buf: Buffer): ParsedPacket | null {
   }
   let parsed: ParsedPacket | null;
   switch (header.packetId) {
+    case PacketId.Motion:
+      parsed = { kind: 'motion', packet: parseMotion(r, header) };
+      break;
     case PacketId.Session:
       parsed = { kind: 'session', packet: parseSession(r, header) };
       break;

@@ -154,6 +154,18 @@ export interface CarTelemetry2Data {
   regulations2026: number;
 }
 
+/** Motion 패킷 차 한 대 (54바이트). 트랙 지도에 위치만 쓴다 */
+export interface CarMotionData {
+  worldPositionX: number;
+  worldPositionY: number;
+  worldPositionZ: number;
+  yaw: number;
+}
+export interface MotionPacket {
+  header: PacketHeader;
+  carMotionData: CarMotionData[];
+}
+
 export interface CarTelemetry2Packet {
   header: PacketHeader;
   carTelemetry2Data: CarTelemetry2Data[];
@@ -254,6 +266,7 @@ export interface EventPacket {
 
 export type ParsedPacket =
   | { kind: 'session'; packet: SessionPacket }
+  | { kind: 'motion'; packet: MotionPacket }
   | { kind: 'lapData'; packet: LapDataPacket }
   | { kind: 'event'; packet: EventPacket }
   | { kind: 'participants'; packet: ParticipantsPacket }

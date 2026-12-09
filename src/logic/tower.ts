@@ -1,7 +1,7 @@
 import { PitStatus, ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts';
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
-import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerFeatureVM, TowerRowVM, TowerVM } from '../viewmodel/types.ts';
+import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerFeatureVM, TowerRowVM, TowerVM, TowerBadge } from '../viewmodel/types.ts';
 import { displaySurname, driverCode, formatDelta, formatGap, formatLapTime, formatLapped, tyreLabel, tyreLetter } from './format.ts';
 import { isTimedSession } from './lapTimer.ts';
 import { bestLapRanking, eliminationCutoff, formatClock, qualiStage, sessionLabel } from './quali.ts';
@@ -199,6 +199,10 @@ export function featuredCar(state: RaceState, controls: TowerControls): { carInd
  * 퀄리·연습 타워의 오른쪽 탭 (Qatar Q2·Q3, Brazil FP2 실측).
  * 시계가 0이 된 뒤 마지막 랩을 마친 차(인랩·차고·결과 확정)는 체커기, 그 전에는 피트 레인·차고에 있으면 P.
  */
+function isRaceType(t: number | undefined): boolean {
+  return t === 15 || t === 16 || t === 17;
+}
+
 export function sideTag(state: RaceState, car: CarState): 'pit' | 'flag' | null {
   const lap = car.lap;
   if (!lap) return null;
@@ -209,7 +213,42 @@ export function sideTag(state: RaceState, car: CarState): 'pit' | 'flag' | null 
   return null;
 }
 
-export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
+/** 경고 배지를 띄울 시간: 경고 수가 늘어난 차에 이만큼 노란 '!' */
+export const WARNING_BADGE_MS = 12000;
+
+/** 차별 경고 수가 늘어난 시각을 기억한다 (엔진이 매 프레임 갱신) */
+export class WarningTracker {
+  private uid: bigint | null = null;
+  private last = new Map<number, number>();
+  private since = new Map<number, number>();
+  update(state: RaceState): Set<number> {
+    if (state.sessionUID !== this.uid) { this.uid = state.sessionUID; this.last.clear(); this.since.clear(); }
+    const now = state.sessionTime;
+    const out = new Set<number>();
+    for (const c of state.cars) {
+      if (!c.lap) continue;
+      const w = c.lap.totalWarnings;
+      const prev = this.last.get(c.index);
+      if (prev !== undefined && w > prev) this.since.set(c.index, now);
+      this.last.set(c.index, w);
+      const t = this.since.get(c.index);
+      if (t !== undefined && (now - t) * 1000 < WARNING_BADGE_MS) out.add(c.index);
+    }
+    return out;
+  }
+}
+
+function badgesOf(state: RaceState, car: CarState, side: 'pit' | 'flag' | null, penalty: boolean, warned: boolean, race: boolean): TowerBadge[] {
+  const b: TowerBadge[] = [];
+  if (side) b.push({ kind: side });
+  if (penalty) b.push({ kind: 'penalty' });
+  if (warned && !penalty) b.push({ kind: 'warning' });
+  if (race && state.fastestLap?.carIndex === car.index) b.push({ kind: 'fastest' });
+  if (car.lap && car.lap.penalties > 0) b.push({ kind: 'penTime', text: `${car.lap.penalties}s` });
+  return b;
+}
+
+export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set()): TowerVM {
   const mode = resolveMode(state, controls.mode);
   const listed = state.cars.filter(isListed);
   const running = listed.filter((c) => !OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
@@ -224,6 +263,8 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
     const isOut = OUT_STATUSES.has(car.lap.resultStatus);
     const ahead = !isOut && i > 0 ? running[i - 1] ?? null : null;
     const team = teamInfo(car.participant.teamId);
+    const pen = !isOut && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0);
+    const side = timed && !isOut ? sideTag(state, car) : null;
     return {
       carIndex: car.index,
       position: i + 1,
@@ -236,9 +277,10 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
       tyre: !isOut && (mode === 'interval' || mode === 'leader' || mode === 'qualifying') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
       highlighted: controls.highlightCarIndex === car.index || featCar === car,
       eliminated: cutoff !== null && i + 1 > cutoff,
-      penalty: !isOut && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0),
+      penalty: pen,
       inPit: car.lap.pitStatus !== PitStatus.None,
-      sideTag: timed && !isOut ? sideTag(state, car) : null,
+      sideTag: side,
+      badges: isOut ? [] : badgesOf(state, car, side, pen, warned.has(car.index), !timed && isRaceType(state.session?.sessionType)),
       out: isOut,
       outLabel: isOut ? outLabel(car.lap.resultStatus) : null,
     };

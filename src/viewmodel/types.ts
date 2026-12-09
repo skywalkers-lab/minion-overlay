@@ -37,6 +37,10 @@ export type RowValue =
   | { kind: 'count'; text: string; count: number }
   | { kind: 'none' };
 
+export type TowerBadge =
+  | { kind: 'pit' | 'flag' | 'penalty' | 'warning' | 'fastest' }
+  | { kind: 'penTime'; text: string };
+
 export interface TowerRowVM {
   carIndex: number;
   position: number;
@@ -57,6 +61,11 @@ export interface TowerRowVM {
   inPit: boolean;
   /** 타워 오른쪽 바깥 흰 탭 (퀄리·연습 중계): 'pit' = P (피트·차고), 'flag' = 체커기 (세션 시계가 끝난 뒤 랩을 마친 차) */
   sideTag: 'pit' | 'flag' | null;
+  /**
+   * 타워 오른쪽 바깥 배지 줄 (VymaxCore 순위표 Sidebar badges 순서): P/체커기, 페널티 '!', 경고 '!',
+   * 최고 랩(보라), 페널티 초('5s'). 퀄리·연습 P/체커기는 sideTag와 같다
+   */
+  badges: TowerBadge[];
   out: boolean;
   outLabel: string | null;
 }

@@ -172,14 +172,11 @@ function setTowerVisible(on, rowCount) {
   void tower.offsetWidth;
   if (on) {
     tower.hidden = false;
-    // 사선 띠가 행 전체를 지나 아래로 빠질 때까지 (초당 1600px)
+    // 패널 높이: 빨간 띠가 끝까지 내려가는 거리, 행 내용이 아래에서 올라오는 거리
     const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
-    const rise = tower.querySelector('.rows')?.offsetWidth * 0.7 || 172;
-    const end = h + rise + 25;
-    tower.style.setProperty('--sw-end', `${end}px`);
-    tower.style.setProperty('--sw-dur', `${Math.round((end + 46) / 1.6)}ms`);
+    tower.style.setProperty('--rows-h', `${h}px`);
     tower.classList.add('intro');
-    towerTimer = setTimeout(() => tower.classList.remove('intro'), 1500);
+    towerTimer = setTimeout(() => tower.classList.remove('intro'), 1800); // 마지막 순위 열이 102f에 자리잡음
   } else {
     tower.classList.add('outro');
     towerTimer = setTimeout(() => { tower.hidden = true; tower.classList.remove('outro'); }, 1470);

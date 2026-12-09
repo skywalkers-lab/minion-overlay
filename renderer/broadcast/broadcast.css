@@ -178,21 +178,50 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row.p1.gain .pos::before { border-bottom-color: #fff; }
 @keyframes p1-fill { 0%, 90% { background-color: rgba(225, 6, 0, 0); } 100% { background-color: var(--accent); } }
 
-/* 타워 등장: 중계(04_tower_quali)의 행 슬롯머신 스크롤에 VymaxCore 순위표의 빨간 사선 띠를 얹었다.
-   VymaxCore RedStripsAnimation: 빨강 #FF0000 막대 2개(가로 35px, 기울기 55°, 서로 22px·31px 어긋남)가
-   초당 1600px 일정한 속도로 위에서 아래로 지나간다. 띠가 지나간 자리부터 패널이 드러나고,
-   행 내용은 띠가 그 행을 지날 때 아래에서 스크롤해 들어온다 (39px ÷ 1600px/s ≈ 24ms 간격). */
-@property --sy { syntax: '<length>'; inherits: true; initial-value: 0px; }
-.tower { --rise: calc(var(--tower-w) * .7); --sw-gap: 46px; --sw-t: 24.5px; }
-.tower.intro .rows { animation: tw-sweep var(--sw-dur, 700ms) linear both; animation-delay: 60ms;
-  clip-path: polygon(0 0, calc(100% + 140px) 0, calc(100% + 140px) calc(var(--sy) + var(--sw-gap) - var(--rise) * 1.57), 100% calc(var(--sy) + var(--sw-gap) - var(--rise)), 0 calc(var(--sy) + var(--sw-gap))); }
-@keyframes tw-sweep { from { --sy: calc(var(--sw-gap) * -1); } to { --sy: var(--sw-end, 1200px); } }
-.tower.intro .rows::before, .tower.intro .rows::after { content: ''; position: absolute; z-index: 6; left: 0; top: 0; width: 100%; height: 100%; background: #ff0000; pointer-events: none; }
-.tower.intro .rows::before { clip-path: polygon(0 calc(var(--sy) - var(--sw-t)), 100% calc(var(--sy) - var(--sw-t) - var(--rise)), 100% calc(var(--sy) - var(--rise)), 0 var(--sy)); }
-.tower.intro .rows::after { clip-path: polygon(0 calc(var(--sy) + var(--sw-gap) - var(--sw-t)), 100% calc(var(--sy) + var(--sw-gap) - var(--sw-t) - var(--rise)), 100% calc(var(--sy) + var(--sw-gap) - var(--rise)), 0 calc(var(--sy) + var(--sw-gap))); }
-.tower.intro .row > * { animation: tw-scroll 270ms var(--out) both; animation-delay: calc(60ms + (var(--i, 0) + 1) * 24ms); }
-@keyframes tw-scroll { from { transform: translateY(calc(var(--row-h) * 2)); opacity: 0; } 40% { opacity: .5; } to { transform: none; opacity: 1; } }
-.tower.intro .row.p1 > .pos { animation: tw-scroll 270ms var(--out) both, p1-fill 1000ms linear both; animation-delay: calc(60ms + (var(--i, 0) + 1) * 24ms), 0ms; }
+/* 타워 등장 (공식 AE 템플릿 Starting Tyres 데모 1080p60 실측, 2026-12-09. 0f = F1 로고만 있는 첫 프레임)
+   6f  헤더 칸이 모서리가 깎인 평행사변형으로 나타나 13f까지 펴짐, 빨강 하프톤이 덮었다가 30f까지 숯색으로 식음
+   25f 헤더 아래 흰 줄, 28–37f 제목 줄(LAP·모드 제목)이 아래로 열리며 글자가 밑에서 올라옴, 37f 빨간 밑줄
+   48–68f 행 패널이 아래로 열림 (20f, 가속 후 감속). 빨간 막대 2개(타워 왼쪽 +100px, 23px·틈 3px·23px)가 패널 끝을 따라 내려오고
+   55–92f 막대 윗부분이 사선(49px에 46px)으로 잘려 내려가며 사라짐 = 내려오는 빨간 띠
+   59f 값 열, 63f 이름 열, 67f 순위 열이 패널 높이만큼 아래에서 올라옴 (각 33–35f, 감속). VymaxCore 순위표의 빨간 띠도 같은 생각 */
+@property --bt { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.tower { --f: 16.667ms; --reel: cubic-bezier(.33, 1, .68, 1); }
+.tower.intro .brand { animation: tw-brand-in calc(13 * var(--f)) linear both; }
+@keyframes tw-brand-in {
+  0%, 45% { background-color: transparent; }
+  46% { clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 70%, calc(100% - 26px) 100%, 0 100%, 0 0); background-color: rgba(30, 30, 40, .55); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 0, 100% 100%, 100% 100%, 0 100%, 0 0); background-color: var(--panel-head); }
+}
+.tower.intro .brand > :not(.brand-bg) { animation: none; }
+.tower.intro .brand::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(circle, rgba(200, 10, 30, .9) 38%, transparent 44%) 0 0 / 4px 4px,
+    linear-gradient(90deg, rgba(150, 0, 20, .85), rgba(60, 10, 25, .35) 40%, rgba(60, 10, 25, .35) 60%, rgba(150, 0, 20, .85));
+  mix-blend-mode: screen; animation: tw-cool calc(30 * var(--f)) linear both; }
+@keyframes tw-cool { 0%, 19% { opacity: 0; } 20%, 52% { opacity: 1; } 100% { opacity: 0; } }
+.tower.intro .brand::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; z-index: 3; background: #fff;
+  animation: tw-line calc(4 * var(--f)) linear both; animation-delay: calc(25 * var(--f)); }
+@keyframes tw-line { from { transform: scaleX(0); } to { transform: none; } }
+.tower.intro .lap, .tower.intro .mode-title, .tower.intro .status { animation: tw-title calc(9 * var(--f)) var(--out) both; animation-delay: calc(28 * var(--f)); }
+@keyframes tw-title { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.tower.intro .lap { position: relative; }
+.tower.intro .lap::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent);
+  animation: tw-uline calc(30 * var(--f)) linear both; animation-delay: calc(37 * var(--f)); }
+@keyframes tw-uline { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.tower.intro .rows { animation: tw-drop calc(20 * var(--f)) cubic-bezier(.45, 0, .4, 1) both; animation-delay: calc(48 * var(--f)); }
+@keyframes tw-drop { from { clip-path: inset(0 -140px 100% 0); } to { clip-path: inset(0 -140px 0 0); } }
+.tower.intro .rows::before { content: ''; position: absolute; z-index: 6; left: 100px; top: 0; width: 49px; height: 100%; pointer-events: none;
+  background: linear-gradient(90deg, #d0121b 0 23px, transparent 23px 26px, #d0121b 26px);
+  clip-path: polygon(0 var(--bt), 100% calc(var(--bt) + 46px), 100% 100%, 0 100%);
+  animation: tw-band calc(37 * var(--f)) cubic-bezier(.3, .55, .35, 1) both; animation-delay: calc(55 * var(--f)); }
+@keyframes tw-band { from { --bt: 0px; } to { --bt: var(--rows-h, 900px); } }
+.tower.intro .row { background-color: transparent; border-top-color: transparent; }
+.tower.intro .row.battle::before, .tower.intro .row.hl::before { animation: tw-reel calc(33 * var(--f)) var(--reel) both; animation-delay: calc(63 * var(--f)); }
+.tower.intro .row > * { animation: tw-reel calc(33 * var(--f)) var(--reel) both; }
+.tower.intro .row > .val, .tower.intro .row > .tyre { animation-delay: calc(59 * var(--f)); }
+.tower.intro .row > .team, .tower.intro .row > .code { animation-delay: calc(63 * var(--f)); }
+.tower.intro .row > .pos { animation-duration: calc(35 * var(--f)); animation-delay: calc(67 * var(--f)); }
+@keyframes tw-reel { from { transform: translateY(var(--rows-h, 880px)); } to { transform: none; } }
+.tower.intro .row.p1 > .pos { animation: tw-reel calc(35 * var(--f)) var(--reel) both, p1-fill calc(102 * var(--f)) linear both; animation-delay: calc(67 * var(--f)), 0ms; }
 /* 타워 퇴장 (88f): 행 내용이 위로 스크롤되며 빠짐 → 빈 패널이 위로 말려 올라감 → 헤더가 사선으로 잘려 사라짐 */
 .tower.outro .row > * { animation: tw-scroll-out 400ms ease-in both; animation-delay: calc(var(--n, 20) * 10ms - var(--i, 0) * 10ms); }
 @keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
@@ -942,3 +971,6 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .bf-name.b { right: 14px; text-align: right; }
 .bf-name .fn { font-size: 37px; font-weight: 400; margin-bottom: 4px; }
 .bf-name .ln { font-size: 51px; font-weight: 700; letter-spacing: .01em; }
+/* 등장 중에는 배틀 간격 칸이 행이 거의 자리잡은 뒤(80f) 나타난다 */
+.tower.intro .rows .battle-gap { animation: tw-show calc(12 * var(--f)) linear both; animation-delay: calc(80 * var(--f)); }
+@keyframes tw-show { from { opacity: 0; } to { opacity: 1; } }

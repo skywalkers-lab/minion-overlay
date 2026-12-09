@@ -158,6 +158,20 @@ export interface CarTelemetryInput {
   drs?: number;
 }
 
+/** Motion: 위치 x·z와 진행 방향만 채운다 */
+export interface MotionInput { x: number; y?: number; z: number; yaw?: number }
+export function encodeMotion(list: MotionInput[], h: HeaderInput = {}): Buffer {
+  const w = new BinaryWriter(size(PacketId.Motion));
+  writeHeader(w, PacketId.Motion, h);
+  for (let i = 0; i < MAX_CARS; i++) {
+    const c = list[i];
+    w.f32(c?.x ?? 0).f32(c?.y ?? 0).f32(c?.z ?? 0);
+    w.skip(3 * 4 + 6 * 2 + 3 * 2);
+    w.f32(c?.yaw ?? 0).skip(2 * 4);
+  }
+  return w.buf;
+}
+
 export interface CarTelemetry2Input {
   activeAeroMode: number;
   overtakeAvailable: number;
@@ -261,6 +275,10 @@ export function encodeEvent(e: EventDetails, h: HeaderInput = {}): Buffer {
     case 'SCAR': w.u8(e.safetyCarType).u8(e.eventType); break;
     case 'COLL': w.u8(e.vehicle1Idx).u8(e.vehicle2Idx).u8(e.severity); break;
     case 'OVTK': w.u8(e.overtakingVehicleIdx).u8(e.beingOvertakenVehicleIdx); break;
+    case 'SPTP':
+      w.u8(e.vehicleIdx).f32(e.speed).u8(e.isOverallFastestInSession).u8(e.isDriverFastestInSession);
+      w.u8(e.fastestVehicleIdxInSession).f32(e.fastestSpeedInSession);
+      break;
     default: break;
   }
   return w.buf;

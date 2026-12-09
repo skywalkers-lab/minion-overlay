@@ -5,6 +5,7 @@ import {
   encodeCarStatus,
   encodeEvent,
   encodeLapData,
+  encodeMotion,
   encodeParticipants,
   encodeSession,
   encodeSessionHistory,
@@ -111,10 +112,23 @@ test('event packet: SCAR / RTMT / PENA', () => {
 });
 
 test('사용하지 않는 패킷 ID는 null', () => {
-  const buf = Buffer.alloc(1349);
+  const buf = Buffer.alloc(1133);
   buf.writeUInt16LE(2026, 0);
-  buf.writeUInt8(0, 6); // Motion
+  buf.writeUInt8(5, 6); // CarSetups
   assert.equal(parsePacket(buf), null);
+});
+
+test('Motion 패킷: 차별 월드 좌표 (명세 1325바이트, 차 한 대 54바이트)', () => {
+  const buf = encodeMotion([{ x: 12.5, z: -40 }, { x: -3, y: 2, z: 7, yaw: 1.5 }]);
+  assert.equal(buf.length, 1325);
+  const p = parsePacket(buf)!;
+  assert.equal(p.kind, 'motion');
+  if (p.kind !== 'motion') return;
+  assert.equal(p.packet.carMotionData.length, 24);
+  assert.equal(p.packet.carMotionData[0]!.worldPositionX, 12.5);
+  assert.equal(p.packet.carMotionData[0]!.worldPositionZ, -40);
+  assert.equal(p.packet.carMotionData[1]!.worldPositionY, 2);
+  assert.equal(p.packet.carMotionData[1]!.yaw, 1.5);
 });
 
 test('포맷이나 크기가 명세와 다르면 에러 (추측해서 읽지 않음)', () => {

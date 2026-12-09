@@ -1,5 +1,6 @@
 import { MAX_CARS, ResultStatus, SafetyCarEventType, SafetyCarStatus } from '../parser/constants.ts';
 import type {
+  CarMotionData,
   CarStatusData,
   CarTelemetryData,
   CarTelemetry2Data,
@@ -34,6 +35,8 @@ export interface CarState {
   telemetry: CarTelemetryData | null;
   /** 2026 액티브 에어로·오버테이크 */
   telemetry2: CarTelemetry2Data | null;
+  /** 월드 좌표 (Motion 패킷). 트랙 지도 */
+  motion: CarMotionData | null;
 }
 
 /**
@@ -70,12 +73,16 @@ export interface RaceState {
   events: LoggedEvent[];
   /** 헤더의 플레이어 차량 인덱스 (255 = 관전 등) */
   playerCarIndex: number;
+  /** 세션 최고 랩 보유 차 (FTLP 이벤트) */
+  fastestLap: { carIndex: number; lapTime: number; sessionTime: number } | null;
+  /** 차별 스피드 트랩 최고 속도 km/h (SPTP 이벤트) */
+  speedTraps: Map<number, { speed: number; sessionTime: number }>;
 }
 
 const EVENT_LOG_LIMIT = 100;
 
 function emptyCar(index: number): CarState {
-  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null };
+  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null, motion: null };
 }
 
 export function createRaceState(): RaceState {
@@ -90,6 +97,8 @@ export function createRaceState(): RaceState {
     redFlag: { active: false, clearedBy: null },
     events: [],
     playerCarIndex: 255,
+    fastestLap: null,
+    speedTraps: new Map(),
   };
 }
 
@@ -144,6 +153,13 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
       });
       break;
     }
+    case 'motion': {
+      parsed.packet.carMotionData.forEach((d, i) => {
+        const car = state.cars[i];
+        if (car) car.motion = d;
+      });
+      break;
+    }
     case 'carTelemetry2': {
       parsed.packet.carTelemetry2Data.forEach((d, i) => {
         const car = state.cars[i];
@@ -173,7 +189,7 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
       break;
     }
     case 'event': {
-      applyEvent(state, parsed.packet.event);
+      applyEvent(state, parsed.packet.event, header.sessionTime);
       state.events.push({ sessionTime: header.sessionTime, event: parsed.packet.event });
       if (state.events.length > EVENT_LOG_LIMIT) state.events.shift();
       break;
@@ -181,8 +197,16 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
   }
 }
 
-function applyEvent(state: RaceState, e: EventDetails): void {
+function applyEvent(state: RaceState, e: EventDetails, sessionTime: number): void {
   switch (e.code) {
+    case 'FTLP':
+      if (e.lapTime > 0) state.fastestLap = { carIndex: e.vehicleIdx, lapTime: e.lapTime, sessionTime };
+      break;
+    case 'SPTP': {
+      const prev = state.speedTraps.get(e.vehicleIdx);
+      if (e.speed > 0 && (!prev || e.speed > prev.speed)) state.speedTraps.set(e.vehicleIdx, { speed: e.speed, sessionTime });
+      break;
+    }
     case 'SCAR':
       if (e.eventType === SafetyCarEventType.Deployed) state.safetyCarPhase = 'deployed';
       else if (e.eventType === SafetyCarEventType.Returning) state.safetyCarPhase = 'returning';
