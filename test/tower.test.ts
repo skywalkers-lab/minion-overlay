@@ -163,6 +163,8 @@ test('간격 모드 행에는 현재 타이어 글자, 다른 모드와 OUT에�
 test('에셋 분류: 공식 서체·팀 로고 파일 이름 → 로컬 에셋 경로', async () => {
   const { classifyAsset } = await import('../scripts/import-assets.ts');
   assert.equal(classifyAsset('/x/Formula1 Display-Bold.otf')?.target, 'fonts/display-bold.otf');
+  assert.equal(classifyAsset('/x/Renders/Background_Animation.mp4')?.target, 'bg/background.mp4');
+  assert.equal(classifyAsset('/x/Renders/Fastest_Lap.mp4'), null);
   assert.equal(classifyAsset('/x/Formula1-Display-Black.otf')?.target, 'fonts/display-black.otf');
   assert.equal(classifyAsset('/x/ChakraPetch-BoldItalic.ttf')?.target, 'fonts/number-bold-italic.ttf');
   assert.equal(classifyAsset('/x/ChakraPetch-Bold.ttf')?.target, 'fonts/number-bold.ttf');

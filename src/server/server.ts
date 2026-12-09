@@ -20,6 +20,7 @@ const MIME: Record<string, string> = {
   '.otf': 'font/otf',
   '.ttf': 'font/ttf',
   '.woff': 'font/woff',
+  '.mp4': 'video/mp4',
 };
 
 const MODES: ReadonlySet<string> = new Set(['auto', 'interval', 'leader', 'currentTyre', 'startingTyres', 'gainedLost', 'pitStops', 'names', 'qualifying']);

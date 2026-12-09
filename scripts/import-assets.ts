@@ -10,6 +10,7 @@
  *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
  *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
  *   flags/<국가 코드>.png    (Flags 폴더의 국기, 예: Flags/España.png → flags/es.png. 세션 정보 띠)
+ *   bg/background.mp4        (Renders/Background_Animation.mp4, 그래픽 공용 움직이는 배경. 없으면 렌더러가 실측값으로 직접 그린다)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,6 +59,7 @@ export function classifyAsset(file: string): AssetMatch | null {
   const base = path.basename(file);
   const ext = path.extname(base).toLowerCase();
   for (const [re, name] of FONT_RULES) if (re.test(base)) return { target: `fonts/${name}${ext}`, score: 0 };
+  if (/^background[ _-]?animation\.mp4$/i.test(base)) return { target: 'bg/background.mp4', score: 0 };
   if (ext !== '.png') return null;
   if (/^f1[ _-]?logo\.png$/i.test(base)) return { target: 'brand/logo.png', score: 0 };
   if (/^fia[ _-]?logo\.png$/i.test(base)) return { target: 'brand/fia.png', score: 0 };

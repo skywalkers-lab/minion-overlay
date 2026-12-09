@@ -9,20 +9,11 @@
   <!-- Broadcast Renderer: View Model을 방송 화면 배치로 그린다. 계산 로직은 두지 않는다.
        1920x1080 기준. OBS 브라우저 소스는 1920x1080, 배경 투명으로 넣는다. -->
   <div id="canvas" class="canvas">
-    <section id="tower" class="tower" hidden>
+    <section id="tower" class="tower" data-mbg-group hidden>
       <header class="brand">
-        <!-- 헤더 배경 바 애니메이션: 사선 바가 천천히 왼쪽으로 흐르며 생겼다 사라진다 (중계 영상 실측) -->
-        <div class="brand-bg" aria-hidden="true">
-          <i class="bar light" style="--x:10px;--w:46px;--d:7.5s;--o:0s"></i>
-          <i class="bar dark" style="--x:70px;--w:34px;--d:6.2s;--o:-2.1s"></i>
-          <i class="bar light" style="--x:140px;--w:58px;--d:8.4s;--o:-4.3s"></i>
-          <i class="bar dark" style="--x:200px;--w:40px;--d:7s;--o:-1.2s"></i>
-          <i class="bar light" style="--x:250px;--w:30px;--d:5.8s;--o:-3.4s"></i>
-          <i class="bar dark" style="--x:-20px;--w:52px;--d:9s;--o:-6s"></i>
-        </div>
         <div class="brand-lockup">
           <img id="brandLogo" class="brand-logo" alt="" />
-          <div class="brand-fia"><img id="fiaLogo" alt="" /><span>FIA Formula 1<br />World Championship</span></div>
+          <div class="brand-fia"><img id="fiaLogo" alt="" /><span>FIA Formula 1<br />World Championship<sup>TM</sup></span></div>
         </div>
         <div class="brand-fallback">
           <div class="brand-mark"><span class="slash"></span>MINION</div>
@@ -57,6 +48,7 @@
     <div id="fastestSectors" class="fs-layer"></div>
   </div>
   <div id="conn" class="conn" hidden>연결 끊김</div>
+  <script src="motion-bg.js"></script>
   <script src="broadcast.js"></script>
 </body>
 </html>

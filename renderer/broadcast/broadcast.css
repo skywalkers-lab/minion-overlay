@@ -54,42 +54,34 @@ body.preview { background: #3a3d44 linear-gradient(135deg, #2a2d33, #4a4f58); }
 .tower { position: absolute; left: 92px; top: 44px; width: var(--tower-w); --row-h: 39px; }
 .tower.dense { --row-h: 35px; }
 
-/* 헤더: 로컬 로고가 있으면 이미지, 없으면 자체 워드마크 */
+/* 헤더: 로컬 로고가 있으면 이미지, 없으면 자체 워드마크.
+   실측 (Renders/Header_F1_leaderboard.mp4, 1:1 픽셀): 헤더 90px, 회색 세로 그라데이션(위 밝음),
+   F1 로고 보이는 부분 128x32 at (56,16), FIA 원형 로고 22px + 두 줄 글자 at (56,55), 아래 2px 밝은 구분선.
+   배경 무늬는 Background_Animation을 약 7% 흰색으로 깐 것 (motion-bg.js) */
 .brand {
-  position: relative; overflow: hidden;
-  height: 92px; background: var(--panel-head); display: grid; place-items: center;
+  position: relative; overflow: hidden; height: 90px;
+  background: linear-gradient(180deg, #55545c 0, #45444b 14%, #36353d 50%, #2f2d36 100%);
 }
-.brand > :not(.brand-bg) { position: relative; z-index: 1; }
-/* 바: 약 60° 사선, 왼쪽으로 약 20px/s 이동, 페이드 인/아웃. transform·opacity만 써서 60fps 합성 */
-.brand-bg { position: absolute; inset: 0; }
-.brand-bg .bar {
-  position: absolute; top: -10px; bottom: -10px; left: var(--x); width: var(--w);
-  transform: skewX(-30deg); opacity: 0; will-change: transform, opacity;
-  animation: bar-drift var(--d) linear var(--o) infinite;
-}
-.brand-bg .bar.light { background: linear-gradient(90deg, transparent, rgba(255,255,255,.09) 35%, rgba(255,255,255,.09) 65%, transparent); }
-.brand-bg .bar.dark { background: linear-gradient(90deg, transparent, rgba(0,0,0,.32) 35%, rgba(0,0,0,.32) 65%, transparent); }
-@keyframes bar-drift {
-  0%   { transform: translate3d(40px, 0, 0) skewX(-30deg); opacity: 0; }
-  25%  { opacity: 1; }
-  70%  { opacity: 1; }
-  100% { transform: translate3d(-110px, 0, 0) skewX(-30deg); opacity: 0; }
-}
-.brand-lockup { display: none; flex-direction: column; align-items: flex-start; gap: 5px; margin-top: 2px; }
-body.has-brand-logo .brand-lockup { display: flex; }
-.brand-logo { width: 160px; filter: brightness(0) invert(1); } /* 방송처럼 흰색 로고 */
-.brand-fia { display: none; align-items: center; gap: 3px; margin-left: -2px; font-size: 8.4px; line-height: 1.02; font-weight: 400; letter-spacing: -.01em; }
+.brand > :not(.mbg) { position: relative; z-index: 1; }
+.brand-lockup { display: none; position: absolute !important; left: 40px; top: 0; }
+body.has-brand-logo .brand-lockup { display: block; }
+/* logo.png는 1440x576에 로고가 (144..1296, 144..432)라 위아래·좌우 여백 16px이 생긴다 */
+.brand-logo { display: block; width: 160px; height: 64px; filter: brightness(0) invert(1); opacity: .95; }
+.brand-fia { display: none; position: absolute; left: 12px; top: 55px; align-items: center; gap: 1px; white-space: nowrap; color: #e6e4ee; }
 body.has-fia-logo .brand-fia { display: flex; }
-.brand-fia img { height: 19px; } /* 흰 로고로 바꾸는 처리는 broadcast.js */
+.brand-fia img { height: 22px; }
+.brand-fia span { font-size: 10.6px; line-height: 9.4px; font-weight: 400; letter-spacing: -.035em; transform: scaleX(.8); transform-origin: 0 50%; margin-top: 1px; }
+.brand-fia sup { font-size: 5px; vertical-align: 0; margin-left: 1px; }
 body.has-brand-logo .brand-fallback { display: none; }
-.brand-fallback { text-align: center; }
+.brand-fallback { text-align: center; padding-top: 14px; }
 .brand-mark { font-weight: 900; font-size: 36px; letter-spacing: .06em; font-style: italic; line-height: 1; }
 .brand-mark .slash { display: inline-block; width: 10px; height: 28px; margin-right: 10px; background: var(--accent); transform: skewX(-20deg); vertical-align: -3px; }
 .brand-sub { font-size: 12px; font-weight: 700; letter-spacing: .3em; color: var(--muted); margin-top: 6px; }
 
-.lap { height: 50px; line-height: 52px; text-align: center; background: var(--panel); border-top: 1px solid var(--line); font-size: 21px; }
-.lap b { font-weight: 700; font-size: 27px; }
-.lap .total { color: rgba(255,255,255,.8); }
+.lap { position: relative; overflow: hidden; height: 50px; line-height: 45px; text-align: center; background: linear-gradient(180deg, #2e2c35, #28262f); border-top: 2px solid #4b4a52; font-size: 22px; }
+.lap > :not(.mbg) { position: relative; }
+.lap b { font-weight: 900; font-size: 25px; }
+.lap .total { color: rgba(255,255,255,.82); font-weight: 700; }
 
 .status { text-align: center; text-transform: uppercase; }
 /* 상태 띠 (중계 14_sc_tower): 목록이 밀려 내려가며 띠가 열리고(감속) 어두운 올리브 → 노랑으로 밝아짐 20f,
@@ -195,7 +187,7 @@ body.has-brand-logo .brand-fallback { display: none; }
   46% { clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 70%, calc(100% - 26px) 100%, 0 100%, 0 0); background-color: rgba(30, 30, 40, .55); }
   to { clip-path: polygon(0 0, 100% 0, 100% 0, 100% 100%, 100% 100%, 0 100%, 0 0); background-color: var(--panel-head); }
 }
-.tower.intro .brand > :not(.brand-bg) { animation: none; }
+.tower.intro .brand > :not(.mbg) { animation: none; }
 .tower.intro .brand::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: radial-gradient(circle, rgba(200, 10, 30, .9) 38%, transparent 44%) 0 0 / 4px 4px,
     linear-gradient(90deg, rgba(150, 0, 20, .85), rgba(60, 10, 25, .35) 40%, rgba(60, 10, 25, .35) 60%, rgba(150, 0, 20, .85));
@@ -1047,3 +1039,8 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .tm-car.focus circle { stroke: #ffd600; }
 .tm-car.pit { opacity: .45; }
 .tm-lbl { fill: #fff; font: 700 34px 'Display', sans-serif; text-anchor: middle; paint-order: stroke; stroke: #10121d; stroke-width: 8px; }
+
+/* 공용 움직이는 배경 (motion-bg.js, Background_Animation.mp4 실측). 패널 바탕 위, 글자 아래에 흰 사선 무늬를 약 7%로 깐다 */
+.mbg-host { isolation: isolate; }
+.mbg { position: absolute !important; left: 0; top: 0; width: 100%; height: 100%; z-index: -1 !important; pointer-events: none;
+  opacity: var(--mbg-o, .09); mix-blend-mode: screen; filter: blur(1.5px); animation: none !important; }

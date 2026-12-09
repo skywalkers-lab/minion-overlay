@@ -143,3 +143,11 @@ OBS와 별개로, 게임하는 사람 모니터의 게임 화면 위에 같은 �
 국기 이미지는 저장소에 없습니다. `Flags` 폴더에 국기 PNG를 넣고 `npm run assets -- "<폴더>"` 를 다시 실행하면
 `assets/local/flags/<국가 코드>.png` 로 들어갑니다. 파일 이름은 영어(`United States.png`)나 스페인어(`Estados Unidos.png`, VymaxCore 국기 폴더),
 국가 코드(`us.png`) 모두 됩니다. 국기가 없으면 띠는 국기 칸 없이 글자만 보입니다.
+
+## 그래픽 공용 움직이는 배경
+
+타워 헤더·랩 바, 하단 랩 타이머, 랩 결과 카드, 드라이버 비교, 레이스 컨트롤·페널티 배너, 남은 랩, 피트 창, 스피드 트랩, 세션 정보의
+바탕에 흰 사선 무늬가 약 9% 밝기로 천천히 흐릅니다 (`renderer/broadcast/motion-bg.js`).
+`npm run assets -- "H:\F1_font_and_logos"` 를 다시 실행하면 `Renders/Background_Animation.mp4` 가 `assets/local/bg/background.mp4` 로 복사되고,
+그 영상을 그대로 씁니다. 영상이 없으면 같은 영상을 프레임 단위로 잰 값(5초 주기, 40px/s)으로 직접 그립니다.
+세기는 CSS 변수 `--mbg-o` 로 바꿀 수 있습니다.
