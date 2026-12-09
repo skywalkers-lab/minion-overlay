@@ -324,6 +324,7 @@ function renderOthers(vm) {
   const classicDuel = params.get('duel') === 'classic';
   renderBatteryDuel(classicDuel ? null : vm.batteryDuel ?? null);
   renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null);
+  renderBattleForecast(vm.battleForecast ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
@@ -899,6 +900,50 @@ function renderBatteryDuel(c) {
     s.boost.classList.toggle('on', !!d.boost);
     setClass(s.ot, `pill ${d.overtake === 'active' ? 'active' : d.overtake === 'available' ? 'avail' : ''}`);
   });
+}
+
+// ───────── 배틀 예고 (VymaxCore Battle Forecast) ─────────
+// 1202×264 원본 배치를 그대로 쓰고 .bf-layer에서 줄인다. 등장·퇴장은 가운데에서 폭이 열리고 닫히는 0.5초 선형 + 투명도 0.5초
+let bfCur = null;
+const ordSuffix = (n) => { const t = n % 100; return t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] ?? 'th'; };
+function bfSide(d, side) {
+  const pos = el('div', `bf-pos ${side}`);
+  const n = el('b'), suf = el('sup'); pos.append(n, suf);
+  const name = el('div', `bf-name ${side}`);
+  const ln = el('div', 'ln', d.lastName); ln.style.color = d.teamColor;
+  name.append(el('div', 'fn', d.firstName), ln);
+  return { pos, name, n, suf };
+}
+function renderBattleForecast(f) {
+  const layer = $('battleForecast');
+  if (bfCur && (!f || f.id !== bfCur.id)) {
+    const old = bfCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 520); bfCur = null;
+  }
+  if (!f) return;
+  if (!bfCur) {
+    const root = el('div', 'bf');
+    const bg = el('div', 'bf-bg');
+    const stripes = el('div', 'bf-stripes');
+    for (let i = 0; i < 12; i++) { const g = el('i'); g.style.left = `${-322 + i * 148}px`; g.style.setProperty('--k', String(i % 2)); stripes.append(g); }
+    bg.append(stripes);
+    const title = el('div', 'bf-title');
+    const tn = el('span');
+    title.append('BATTLE FOR ', tn);
+    const mid = el('div', 'bf-mid');
+    const laps = el('div', 'bf-laps'); const ln = el('b'); const lw = el('span');
+    laps.append(ln, lw);
+    const gap = el('div', 'bf-gap');
+    mid.append(el('div', 'bf-in', 'BATTLE IN'), laps, gap);
+    const a = bfSide(f.cars[0], 'a'), b = bfSide(f.cars[1], 'b');
+    root.append(bg, title, el('i', 'bf-bar'), mid, a.pos, a.name, b.pos, b.name);
+    layer.append(root);
+    bfCur = { id: f.id, el: root, tn, ln, lw, gap, sides: [a, b] };
+  }
+  setText(bfCur.tn, `${f.position}${ordSuffix(f.position)}`);
+  setText(bfCur.ln, String(f.laps));
+  setText(bfCur.lw, f.laps === 1 ? 'LAP' : 'LAPS');
+  setText(bfCur.gap, f.gap);
+  f.cars.forEach((d, i) => { const s = bfCur.sides[i]; setText(s.n, String(d.position)); setText(s.suf, ordSuffix(d.position).toUpperCase()); });
 }
 
 // ───────── 팀 라디오 (11_team_radio) ─────────

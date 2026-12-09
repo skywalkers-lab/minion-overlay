@@ -178,3 +178,39 @@ test('중간 배틀 (중국 GP BATTLE FOR 9TH): 기준 차 주변 1초 배틀, �
   assert.notEqual(mid!.tower.modeTitle, b.title);
   assert.ok(b.carIndexes.includes(9));
 });
+
+test('배틀 예고 (VymaxCore Battle Forecast): 랩마다 줄어드는 간격으로 남은 랩 계산, 10초 뒤 내려가고 같은 쌍은 5분 뒤에', async () => {
+  const { RaceGraphicsDirector } = await import('../src/logic/raceGraphics.ts');
+  const d = new RaceGraphicsDirector();
+  // 0: 선두, 1: 2위(멀리), 2: 3위가 2위를 랩당 0.5초씩 따라잡는다
+  const mk = (i: number, name: string, team: number) => ({
+    index: i, participant: { name, teamId: team, raceNumber: 10 + i }, status: null, telemetry: null, telemetry2: null,
+    lap: { carPosition: i + 1, resultStatus: 2, currentLapNum: 1, deltaToCarInFrontInMS: 0, pitStatus: 0 },
+  });
+  const cars = [mk(0, 'VERSTAPPEN', 2), mk(1, 'HAMILTON', 1), mk(2, 'ANTONELLI', 0)];
+  const state: any = { sessionUID: 1n, sessionTime: 0, session: { sessionType: 15, safetyCarStatus: 0, totalLaps: 30 }, cars, events: [], redFlag: { active: false } };
+  const shown: any[] = [];
+  for (let lap = 1; lap <= 14; lap++) {
+    for (let k = 0; k < 90; k++) {
+      state.sessionTime += 1;
+      for (const c of cars) c.lap.currentLapNum = lap;
+      cars[1]!.lap.deltaToCarInFrontInMS = 15000;
+      cars[2]!.lap.deltaToCarInFrontInMS = Math.max(0, 6000 - (lap - 1) * 500 - Math.round(k * 500 / 90));
+      const f = d.build(state).battleForecast;
+      if (f && shown.at(-1)?.id !== f.id) shown.push({ ...f, t: state.sessionTime, lap });
+      if (f) shown.at(-1).last = state.sessionTime;
+    }
+  }
+  // 같은 쌍은 5분에 한 번 (줄어드는 랩 수로 다시)
+  assert.ok(shown.length >= 2);
+  assert.ok(shown[1].t - shown[0].t >= 300);
+  assert.ok(shown[1].laps < shown[0].laps);
+  const f = shown[0];
+  assert.equal(f.lap, 3); // 1·2·3랩 시작 간격 3개가 모이면
+  assert.equal(f.position, 2);
+  assert.equal(f.laps, Math.ceil((5.0 - 1) / 0.5));
+  assert.match(f.gap, /^\+5\.0\d\ds$/);
+  assert.deepEqual(f.cars.map((c: any) => c.lastName), ['HAMILTON', 'ANTONELLI']);
+  assert.equal(f.cars[0].firstName, 'Lewis');
+  assert.ok(f.last - f.t <= 10);
+});

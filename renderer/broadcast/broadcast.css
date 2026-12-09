@@ -892,3 +892,50 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
   font-weight: 700; font-size: 21px; letter-spacing: .02em; color: #fff; background: #07060d; opacity: 0; transition: transform var(--swap) var(--ease), opacity 150ms linear; }
 .rows .battle-title.open { opacity: 1; }
 .rows .battle-title sup { font-size: .6em; vertical-align: .55em; }
+
+/* ───────── 배틀 예고 (VymaxCore Battle Forecast.djson 실측) ─────────
+   1202×264, 바탕 #10121D, 제목 아래 6px 주황 #FB9C02 줄(y 62). 가운데 301px: 주황 'BATTLE IN' 46px 칸(검정 33px),
+   주황 숫자 76px + LAPS 45px, 흰 간격 39px. 양옆 순위 79px 주황 + 접미사 38px, 이름 37px 흰색 / 성 51px 팀 색.
+   등장: 가운데에서 폭이 열림(폭×2/초 = 0.5초 선형) + 투명도 0→100 (200/초 = 0.5초). 퇴장은 거꾸로.
+   바탕 사선 줄무늬(Franja)는 3.5초마다 기울기가 바뀌고 4% 불투명 */
+.bf-layer { position: absolute; left: 359px; top: 770px; width: 1202px; height: 264px; transform: scale(.75); transform-origin: 50% 100%; }
+.bf { position: absolute; inset: 0; color: #fff; font-family: 'Display', sans-serif; overflow: hidden;
+  animation: bf-in 500ms linear both; }
+.bf.leaving { animation: bf-out 500ms linear both; }
+@keyframes bf-in { from { clip-path: inset(0 50% 0 50%); opacity: 0; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+@keyframes bf-out { from { clip-path: inset(0 0 0 0); opacity: 1; } to { clip-path: inset(0 50% 0 50%); opacity: 0; } }
+.bf-bg { position: absolute; inset: 0; background-color: #10121d;
+  background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,0,0,.35), transparent 30%, transparent 70%, rgba(0,0,0,.2));
+  background-size: 40px 40px, 40px 40px, 100% 100%; background-position: 0 28px, 12px 0, 0 0; }
+/* 가운데 아래 주황 사선 띠 (GradientItem 210–1003, y 153–318) */
+.bf-bg::after { content: ''; position: absolute; left: 210px; top: 205px; width: 793px; height: 59px;
+  background: repeating-linear-gradient(-55deg, rgba(251,156,2,.55) 0 12px, transparent 12px 26px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent), linear-gradient(transparent, #000);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.bf-mid::before { content: ''; position: absolute; left: 0; top: 46px; width: 301px; height: 130px;
+  background: linear-gradient(rgba(251,156,2,.08), rgba(251,156,2,.42)); }
+.bf-stripes { position: absolute; inset: 0; opacity: .04; animation: bf-slide 7s steps(1) infinite; }
+.bf-stripes i { position: absolute; top: 93px; width: 700px; height: 49px; background: #fff;
+  transform: skewX(-45deg); animation: bf-skew 7s ease-out infinite; animation-delay: calc(var(--k) * 120ms); }
+@keyframes bf-skew { 0%, 49.9% { transform: skewX(-45deg); } 50%, 100% { transform: skewX(-71deg); } }
+@keyframes bf-slide { 0%, 49.9% { transform: translateX(0); } 50%, 100% { transform: translateX(-200px); } }
+.bf-title { position: absolute; left: 14px; top: 7px; height: 49px; line-height: 52px; font-size: 34px; font-weight: 400; white-space: nowrap; }
+.bf-title span { margin-left: 6px; }
+.bf-bar { position: absolute; left: 0; top: 62px; width: 100%; height: 6px; background: #fb9c02; }
+.bf-mid { position: absolute; left: 450px; top: 76px; width: 301px; height: 176px; text-align: center; }
+.bf-in { height: 46px; line-height: 50px; background: #fb9c02; color: #000; font-size: 31px; font-weight: 900; letter-spacing: .01em; }
+.bf-laps { position: relative; height: 70px; line-height: 74px; color: #fb9c02; white-space: nowrap; }
+.bf-laps b { font-family: 'Position', 'Display', sans-serif; font-size: 76px; font-weight: 700; vertical-align: top; }
+.bf-laps span { font-size: 45px; font-weight: 700; margin-left: 10px; vertical-align: top; }
+.bf-gap { position: relative; height: 48px; line-height: 48px; font-size: 39px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bf-pos { position: absolute; top: 74px; font-family: 'Position', 'Display', sans-serif; height: 100px; color: #fb9c02; white-space: nowrap; line-height: 100px; }
+.bf-pos.a { left: 22px; }
+.bf-pos.b { right: 22px; }
+.bf-pos b { font-size: 79px; font-weight: 700; }
+.bf-pos sup { font-size: 38px; font-weight: 700; vertical-align: top; position: relative; top: -14px; margin-left: 2px; }
+.bf-name { position: absolute; top: 140px; width: 420px; line-height: 1; }
+.bf-name.a { left: 14px; text-align: left; }
+.bf-name.b { right: 14px; text-align: right; }
+.bf-name .fn { font-size: 37px; font-weight: 400; margin-bottom: 4px; }
+.bf-name .ln { font-size: 51px; font-weight: 700; letter-spacing: .01em; }

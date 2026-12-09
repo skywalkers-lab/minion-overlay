@@ -316,6 +316,23 @@ export interface BatteryDuelVM {
   cars: [BatteryDuelDriverVM, BatteryDuelDriverVM];
 }
 
+/** 배틀 예고 (VymaxCore Battle Forecast): 'BATTLE FOR 3rd', 'BATTLE IN 4 LAPS', 간격. 앞차가 왼쪽 */
+export interface BattleForecastDriverVM {
+  position: number;
+  firstName: string;
+  lastName: string;
+  teamKey: string;
+  teamColor: string;
+}
+export interface BattleForecastVM {
+  id: string;
+  /** 다투는 순위 (앞차 순위) */
+  position: number;
+  laps: number;
+  gap: string;
+  cars: [BattleForecastDriverVM, BattleForecastDriverVM];
+}
+
 /** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
 export type TyreLabel = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTER' | 'WET';
 
@@ -368,6 +385,7 @@ export interface OverlayVM {
   lapsToGo: LapsToGoVM | null;
   battleCard: BattleCardVM | null;
   batteryDuel: BatteryDuelVM | null;
+  battleForecast: BattleForecastVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
   fastestSectors: FastestSectorsVM | null;

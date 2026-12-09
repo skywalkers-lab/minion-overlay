@@ -17,7 +17,7 @@ import { SafetyCarStatus } from '../parser/constants.ts';
 import type { RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
-import type { BatteryDuelDriverVM, BatteryDuelVM, BattleCardDriverVM, BattleCardVM, LapsToGoVM, TopBannerVM, TowerBattleVM } from '../viewmodel/types.ts';
+import type { BattleForecastVM, BattleForecastDriverVM, BatteryDuelDriverVM, BatteryDuelVM, BattleCardDriverVM, BattleCardVM, LapsToGoVM, TopBannerVM, TowerBattleVM } from '../viewmodel/types.ts';
 import { ERS_MAX_J } from './onboard.ts';
 import type { CarState } from '../state/raceState.ts';
 import { displaySurname, formatLapTime } from './format.ts';
@@ -51,6 +51,21 @@ export const RACE_GRAPHICS = {
   offTrackCooldownMs: 30000,
   /** 큐에서 이보다 오래 기다린 경고 태그는 버린다 (이미 지난 일) */
   alertStaleMs: 8000,
+  /**
+   * 배틀 예고 (VymaxCore Battle Forecast: 'BATTLE FOR 3rd · BATTLE IN 4 LAPS · +4.487s').
+   * 앞차와 forecastMinGapMs~forecastMaxGapMs 떨어진 차가 랩마다 forecastMinRate초 넘게 줄이고 있으면
+   * 1초 안에 들어오기까지 남은 랩(forecastMaxLaps 이하, 남은 레이스 안)을 띄운다.
+   */
+  forecastMinGapMs: 1500,
+  forecastMaxGapMs: 8000,
+  forecastMinRate: 0.15,
+  forecastMaxLaps: 10,
+  /** 간격 변화를 볼 랩 수 (최소 2랩 기록이 있어야 계산) */
+  forecastWindowLaps: 3,
+  forecastHoldMs: 10000,
+  /** 같은 두 차는 이 시간 안에 다시 띄우지 않는다, 아무 예고든 이 간격을 둔다 */
+  forecastPairCooldownMs: 300000,
+  forecastGapMs: 45000,
 } as const;
 
 /** 트랙 밖 노면: 바위, 자갈, 진흙, 모래, 잔디, 물 */
@@ -128,8 +143,14 @@ export class RaceGraphicsDirector {
   private lastCollision = new Map<string, number>();
   private offSince = new Map<number, number>();
   private lastOffAlert = new Map<number, number>();
+  /** 차별 랩 시작 순간의 앞차 간격 기록 (배틀 예고용) */
+  private gapLog = new Map<number, { lap: number; ahead: number; gap: number }[]>();
+  private forecast: { vm: BattleForecastVM; since: number; pair: [number, number] } | null = null;
+  private forecastLast = new Map<string, number>();
+  private forecastFreeAt = 0;
+  private forecastSeq = 0;
 
-  build(state: RaceState, focus: number | null = null): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null } {
+  build(state: RaceState, focus: number | null = null): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.leader = null;
@@ -152,8 +173,12 @@ export class RaceGraphicsDirector {
       this.lastCollision.clear();
       this.offSince.clear();
       this.lastOffAlert.clear();
+      this.gapLog.clear();
+      this.forecast = null;
+      this.forecastLast.clear();
+      this.forecastFreeAt = 0;
     }
-    if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null, battleCard: null, batteryDuel: null };
+    if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null, battleCard: null, batteryDuel: null, battleForecast: null };
     const now = state.sessionTime;
     const order = state.cars
       .filter((c) => c.lap && c.participant && c.lap.carPosition > 0 && c.lap.resultStatus >= 2 && c.lap.resultStatus <= 3)
@@ -260,7 +285,80 @@ export class RaceGraphicsDirector {
 
 
     const battle = this.battle(state, order, now, focus);
-    return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle, battleCard: this.battleCard(state, order, !!battle, now), batteryDuel: this.batteryDuel(state, order, battle, focus, now) };
+    const battleCard = this.battleCard(state, order, !!battle, now);
+    const batteryDuel = this.batteryDuel(state, order, battle, focus, now);
+    const battleForecast = this.battleForecast(state, order, focus, now, !!(battleCard || batteryDuel));
+    return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle, battleCard, batteryDuel, battleForecast };
+  }
+
+  /**
+   * 배틀 예고 (VymaxCore Battle Forecast). 차마다 랩이 바뀌는 순간 앞차 간격을 적어 두고,
+   * 같은 앞차 기준 최근 forecastWindowLaps 랩 동안 줄어든 평균 속도로 1초 안까지 남은 랩을 낸다.
+   * 기준 차가 낀 쌍을 먼저, 없으면 가장 빨리 붙는 쌍. 하단 배틀 카드가 떠 있으면 기다린다.
+   */
+  private battleForecast(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, bottomBusy: boolean): BattleForecastVM | null {
+    const G = RACE_GRAPHICS;
+    for (let i = 1; i < order.length; i++) {
+      const car = order[i]!, ahead = order[i - 1]!;
+      const lap = car.lap!.currentLapNum;
+      const log = this.gapLog.get(car.index) ?? [];
+      const last = log[log.length - 1];
+      if (!last || lap > last.lap) {
+        // 피트 레인·피트 직후 랩은 간격이 튀므로 기록을 끊는다
+        if (car.lap!.pitStatus !== 0 || ahead.lap!.pitStatus !== 0) log.length = 0;
+        else log.push({ lap, ahead: ahead.index, gap: car.lap!.deltaToCarInFrontInMS / 1000 });
+        if (log.length > G.forecastWindowLaps + 1) log.shift();
+        this.gapLog.set(car.index, log);
+      }
+    }
+    if (this.forecast) {
+      const f = this.forecast;
+      const [ai, bi] = f.pair;
+      const a = state.cars[ai], b = state.cars[bi];
+      const stillPair = a?.lap && b?.lap && b.lap.carPosition === a.lap.carPosition + 1;
+      if ((now - f.since) * 1000 >= G.forecastHoldMs || !stillPair) {
+        this.forecast = null;
+        this.forecastFreeAt = now + G.forecastGapMs / 1000;
+      } else {
+        f.vm.gap = `+${(b!.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}s`;
+        return f.vm;
+      }
+    }
+    const sc = state.session?.safetyCarStatus ?? 0;
+    const total = state.session?.totalLaps ?? 0;
+    const lead = order[0];
+    if (bottomBusy || now < this.forecastFreeAt || sc !== SafetyCarStatus.None || state.redFlag.active || !lead || lead.lap!.currentLapNum < 3 || total <= 0) return null;
+    type Cand = { a: CarState; b: CarState; laps: number; focus: boolean };
+    const cands: Cand[] = [];
+    for (let i = 1; i < order.length; i++) {
+      const b = order[i]!, a = order[i - 1]!;
+      const gapMs = b.lap!.deltaToCarInFrontInMS;
+      if (gapMs < G.forecastMinGapMs || gapMs > G.forecastMaxGapMs) continue;
+      const key = `${a.index}>${b.index}`;
+      if (now - (this.forecastLast.get(key) ?? -Infinity) < G.forecastPairCooldownMs / 1000) continue;
+      const log = (this.gapLog.get(b.index) ?? []).filter((r) => r.ahead === a.index);
+      if (log.length < 3) continue;
+      const first = log[0]!, lastR = log[log.length - 1]!;
+      const rate = (first.gap - lastR.gap) / (lastR.lap - first.lap);
+      if (!(rate >= G.forecastMinRate)) continue;
+      const laps = Math.ceil((gapMs / 1000 - G.battleOnMs / 1000) / rate);
+      const remaining = total - b.lap!.currentLapNum;
+      if (laps < 1 || laps > G.forecastMaxLaps || laps > remaining) continue;
+      cands.push({ a, b, laps, focus: focus !== null && (a.index === focus || b.index === focus) });
+    }
+    if (!cands.length) return null;
+    cands.sort((x, y) => Number(y.focus) - Number(x.focus) || x.laps - y.laps || x.a.lap!.carPosition - y.a.lap!.carPosition);
+    const c = cands[0]!;
+    this.forecastLast.set(`${c.a.index}>${c.b.index}`, now);
+    const vm: BattleForecastVM = {
+      id: `bf:${++this.forecastSeq}`,
+      position: c.a.lap!.carPosition,
+      laps: c.laps,
+      gap: `+${(c.b.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}s`,
+      cars: [forecastDriver(c.a), forecastDriver(c.b)],
+    };
+    this.forecast = { vm, since: now, pair: [c.a.index, c.b.index] };
+    return vm;
   }
 
   /** 배틀이 켜지면 바로, 배틀 중 순서가 바뀌면 잠시 뒤 하단 두 카드 */
@@ -424,6 +522,13 @@ function duelDriver(car: CarState): BatteryDuelDriverVM {
     boost: throttle > 0.9 && overtake !== 'active' && (ers ?? 0) > 0.05,
     overtake,
   };
+}
+
+function forecastDriver(car: CarState): BattleForecastDriverVM {
+  const p = car.participant!;
+  const last = displaySurname(p.name);
+  const team = teamInfo(p.teamId);
+  return { position: car.lap!.carPosition, firstName: firstName(p.name, last), lastName: last, teamKey: team.key, teamColor: team.color };
 }
 
 function cardDriver(car: CarState): BattleCardDriverVM {
