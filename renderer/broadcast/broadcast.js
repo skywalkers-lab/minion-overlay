@@ -172,6 +172,12 @@ function setTowerVisible(on, rowCount) {
   void tower.offsetWidth;
   if (on) {
     tower.hidden = false;
+    // 사선 띠가 행 전체를 지나 아래로 빠질 때까지 (초당 1600px)
+    const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
+    const rise = tower.querySelector('.rows')?.offsetWidth * 0.7 || 172;
+    const end = h + rise + 25;
+    tower.style.setProperty('--sw-end', `${end}px`);
+    tower.style.setProperty('--sw-dur', `${Math.round((end + 46) / 1.6)}ms`);
     tower.classList.add('intro');
     towerTimer = setTimeout(() => tower.classList.remove('intro'), 1500);
   } else {

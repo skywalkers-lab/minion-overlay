@@ -178,18 +178,21 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row.p1.gain .pos::before { border-bottom-color: #fff; }
 @keyframes p1-fill { 0%, 90% { background-color: rgba(225, 6, 0, 0); } 100% { background-color: var(--accent); } }
 
-/* 타워 등장 (중계 04_tower_quali enter, 88f): 패널이 위에서 내려옴 16f → 빨간 세로 줄 2개가 자랐다 위에서 걷힘
-   → 행 내용이 아래에서 위로 스크롤(슬롯머신) 16f, 행마다 시차 → 1위 배지 */
-.tower.intro .rows { animation: tw-drop 270ms var(--out) both; animation-delay: 60ms; }
-@keyframes tw-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
-.tower.intro .rows::before { content: ''; position: absolute; z-index: 5; left: 60px; top: 0; width: 30px; height: 100%;
-  background: linear-gradient(90deg, #e10600 0 10px, transparent 10px 20px, #e10600 20px 30px);
-  animation: tw-stripes 470ms linear both; animation-delay: 200ms; }
-@keyframes tw-stripes { 0% { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); } 43% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 14px)); }
-  60% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 14px)); } 100% { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); } }
-.tower.intro .row > * { animation: tw-scroll 270ms var(--out) both; animation-delay: calc(530ms + var(--i, 0) * 12ms); }
+/* 타워 등장: 중계(04_tower_quali)의 행 슬롯머신 스크롤에 VymaxCore 순위표의 빨간 사선 띠를 얹었다.
+   VymaxCore RedStripsAnimation: 빨강 #FF0000 막대 2개(가로 35px, 기울기 55°, 서로 22px·31px 어긋남)가
+   초당 1600px 일정한 속도로 위에서 아래로 지나간다. 띠가 지나간 자리부터 패널이 드러나고,
+   행 내용은 띠가 그 행을 지날 때 아래에서 스크롤해 들어온다 (39px ÷ 1600px/s ≈ 24ms 간격). */
+@property --sy { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.tower { --rise: calc(var(--tower-w) * .7); --sw-gap: 46px; --sw-t: 24.5px; }
+.tower.intro .rows { animation: tw-sweep var(--sw-dur, 700ms) linear both; animation-delay: 60ms;
+  clip-path: polygon(0 0, calc(100% + 140px) 0, calc(100% + 140px) calc(var(--sy) + var(--sw-gap) - var(--rise) * 1.57), 100% calc(var(--sy) + var(--sw-gap) - var(--rise)), 0 calc(var(--sy) + var(--sw-gap))); }
+@keyframes tw-sweep { from { --sy: calc(var(--sw-gap) * -1); } to { --sy: var(--sw-end, 1200px); } }
+.tower.intro .rows::before, .tower.intro .rows::after { content: ''; position: absolute; z-index: 6; left: 0; top: 0; width: 100%; height: 100%; background: #ff0000; pointer-events: none; }
+.tower.intro .rows::before { clip-path: polygon(0 calc(var(--sy) - var(--sw-t)), 100% calc(var(--sy) - var(--sw-t) - var(--rise)), 100% calc(var(--sy) - var(--rise)), 0 var(--sy)); }
+.tower.intro .rows::after { clip-path: polygon(0 calc(var(--sy) + var(--sw-gap) - var(--sw-t)), 100% calc(var(--sy) + var(--sw-gap) - var(--sw-t) - var(--rise)), 100% calc(var(--sy) + var(--sw-gap) - var(--rise)), 0 calc(var(--sy) + var(--sw-gap))); }
+.tower.intro .row > * { animation: tw-scroll 270ms var(--out) both; animation-delay: calc(60ms + (var(--i, 0) + 1) * 24ms); }
 @keyframes tw-scroll { from { transform: translateY(calc(var(--row-h) * 2)); opacity: 0; } 40% { opacity: .5; } to { transform: none; opacity: 1; } }
-.tower.intro .row.p1 > .pos { animation: tw-scroll 270ms var(--out) both, p1-fill 1000ms linear both; animation-delay: calc(530ms + var(--i, 0) * 12ms), 0ms; }
+.tower.intro .row.p1 > .pos { animation: tw-scroll 270ms var(--out) both, p1-fill 1000ms linear both; animation-delay: calc(60ms + (var(--i, 0) + 1) * 24ms), 0ms; }
 /* 타워 퇴장 (88f): 행 내용이 위로 스크롤되며 빠짐 → 빈 패널이 위로 말려 올라감 → 헤더가 사선으로 잘려 사라짐 */
 .tower.outro .row > * { animation: tw-scroll-out 400ms ease-in both; animation-delay: calc(var(--n, 20) * 10ms - var(--i, 0) * 10ms); }
 @keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
