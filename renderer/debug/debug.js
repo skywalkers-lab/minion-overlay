@@ -95,6 +95,8 @@ $('onboardBox').onchange = sendOnboard;
 $('radioOn').onclick = () => send({ type: 'teamRadio', carIndex: Number($('radioCar').value), quote: $('radioQuote').value || null });
 $('fsOn').onclick = () => send({ type: 'fastestSectors', on: true });
 $('fsOff').onclick = () => send({ type: 'fastestSectors', on: false });
+$('siOn').onclick = () => send({ type: 'sessionInfo', on: true });
+$('siOff').onclick = () => send({ type: 'sessionInfo', on: false });
 $('stOn').onclick = () => send({ type: 'speedTrap', on: true });
 $('stOff').onclick = () => send({ type: 'speedTrap', on: false });
 $('pitOn').onclick = () => send({ type: 'pitWindow', on: true });

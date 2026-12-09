@@ -344,6 +344,7 @@ function renderOthers(vm) {
   renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null);
   renderBattleForecast(vm.battleForecast ?? null);
   renderSpeedTrap(vm.speedTrap ?? null);
+  renderSessionInfo(vm.sessionInfo ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
@@ -991,6 +992,29 @@ function renderSpeedTrap(t) {
     row.append(el('span', 'rk', String(r.rank)), logo, el('span', 'nm', r.lastName), el('span', 'v', r.kph), el('span', 'v', r.mph));
     return row;
   }));
+}
+
+// ───────── 세션 정보 띠 (VymaxCore Session Info) ─────────
+let siCur = null;
+function renderSessionInfo(s) {
+  const layer = $('sessionInfo');
+  if (siCur && (!s || s.id !== siCur.id)) { const old = siCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 520); siCur = null; }
+  if (!s) return;
+  if (siCur) return;
+  const root = el('div', 'si');
+  // 국기는 로컬 에셋(/assets/flags/<코드>.png)이 있을 때만. 없으면 국기 칸 없이 글자만
+  const bg = el('div', 'si-flagbg'); const flag = el('div', 'si-flag');
+  root.classList.add('no-flag');
+  const img = new Image();
+  img.onload = () => { const u = `url(/assets/flags/${s.flag}.png) center / cover no-repeat`; bg.style.background = u; flag.style.background = u; root.classList.remove('no-flag'); };
+  img.src = `/assets/flags/${s.flag}.png`;
+  const ev = el('div', 'si-ev');
+  ev.append(el('div', 'l1', `${s.series} · ${s.place.split(',')[0].toUpperCase()}`), el('div', 'l2', s.event), el('div', 'l3', s.year));
+  const ses = el('div', 'si-ses');
+  ses.append(el('div', 'nm', s.session), el('div', 'pl', s.place));
+  root.append(bg, el('i', 'si-fade'), el('div', 'bf-stripes si-stripes'), flag, ev, el('i', 'si-sep'), ses);
+  layer.append(root);
+  siCur = { id: s.id, el: root };
 }
 
 // ───────── 팀 라디오 (11_team_radio) ─────────

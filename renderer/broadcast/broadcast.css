@@ -1006,3 +1006,27 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .st-row .lg.chip { width: 14px; height: 40px; margin-left: 17px; transform: skewX(-12deg); }
 .st-row .nm { font-size: 34px; font-weight: 700; white-space: nowrap; overflow: hidden; }
 .st-row .v { font-size: 34px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.04em; transform: scaleX(.9); } /* 중계 숫자처럼 좁게 */
+
+/* ───────── 세션 정보 띠 (VymaxCore Session Info Overlay.djson) ─────────
+   높이 400, 바탕 #10121D. 왼쪽에 국기를 크게 흐리게 깔고(80%) 오른쪽으로 바탕색에 녹임, 국기 516×344(34,32).
+   대회 칸 x585: 1줄 64px, 2줄 65px(최대 두 줄), 연도 87px. 회색 7px 세로줄, 세션 이름 86px·도시 66px.
+   화면에서는 0.4배, 하단 가운데. 등장·퇴장은 VymaxCore 공통 0.5초 (가운데에서 열림 + 투명도) */
+.si-layer { position: absolute; left: 50%; bottom: 70px; width: 0; height: 0; }
+.si { position: absolute; left: 0; bottom: 0; width: max-content; height: 400px; display: flex; align-items: stretch; background: #10121d; color: #fff; overflow: hidden;
+  transform: translateX(-50%) scale(.4); transform-origin: 50% 100%; font-family: 'Display', sans-serif; animation: bf-in 500ms linear both; }
+.si.leaving { animation: bf-out 500ms linear both; }
+.si-flagbg { position: absolute; left: -200px; top: -75px; width: 900px; height: 550px; opacity: .8; filter: blur(18px) saturate(1.1); }
+.si-fade { position: absolute; left: 170px; top: 0; width: 420px; height: 100%; background: linear-gradient(90deg, transparent, #10121d 92%); }
+.si-fade::after { content: ''; position: absolute; left: 100%; top: 0; width: 4000px; height: 100%; background: #10121d; }
+.si-stripes { z-index: 1; }
+.si-flag { position: relative; z-index: 2; flex: none; width: 516px; height: 344px; margin: 28px 34px 0 34px; box-shadow: 0 0 30px rgba(0,0,0,.35); }
+.si-ev { position: relative; z-index: 2; flex: none; width: 904px; padding: 14px 0 0 0; display: flex; flex-direction: column; }
+.si-ev .l1 { font-size: 60px; line-height: 72px; font-weight: 400; white-space: nowrap; overflow: hidden; }
+.si-ev .l2 { font-size: 64px; line-height: 70px; font-weight: 700; flex: 1; display: flex; align-items: center; }
+.si-ev .l3 { font-size: 84px; line-height: 96px; font-weight: 400; }
+.si-sep { position: relative; z-index: 2; flex: none; width: 7px; margin: 0 56px 0 40px; background: #808080; }
+.si-ses { position: relative; z-index: 2; flex: none; max-width: 1000px; padding: 64px 80px 0 0; }
+.si-ses .nm { font-size: 86px; line-height: 100px; font-weight: 700; white-space: nowrap; }
+.si-ses .pl { font-size: 64px; line-height: 76px; font-weight: 400; margin-top: 20px; }
+.si.no-flag .si-flag, .si.no-flag .si-flagbg, .si.no-flag .si-fade { display: none; }
+.si.no-flag .si-ev { margin-left: 70px; }

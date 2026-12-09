@@ -9,12 +9,14 @@
  *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
  *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
  *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
+ *   flags/<국가 코드>.png    (Flags 폴더의 국기, 예: Flags/España.png → flags/es.png. 세션 정보 띠)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_ASSETS_DIR } from '../src/server/server.ts';
 import { KNOWN_SURNAMES } from '../src/shared/drivers.ts';
+import { flagCodeOf } from '../src/shared/tracks.ts';
 
 export interface AssetMatch { target: string; score: number }
 
@@ -66,6 +68,10 @@ export function classifyAsset(file: string): AssetMatch | null {
     const plain = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
     const hit = KNOWN_SURNAMES.find((s) => new RegExp(`\\b${s}\\b`).test(plain));
     if (hit) return { target: `drivers/${hit}.png`, score: 0 };
+  }
+  if (/^flags?$/i.test(parent)) {
+    const code = flagCodeOf(base);
+    return code ? { target: `flags/${code}.png`, score: 0 } : null;
   }
   // "Team Logos/Red Bull.png" 처럼 팀 로고 폴더에 정리해 둔 파일은 이름에 logo가 없어도 받고, 가장 우선한다
   const dirs = path.dirname(file).split(/[\\/]/);

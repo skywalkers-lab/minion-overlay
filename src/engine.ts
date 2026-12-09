@@ -10,6 +10,7 @@ import { TeamRadioDirector } from './logic/teamRadio.ts';
 import { PitWindowDirector } from './logic/pitWindow.ts';
 import { FastestSectorsDirector } from './logic/fastestSectors.ts';
 import { SpeedTrapDirector } from './logic/speedTrap.ts';
+import { SessionInfoDirector } from './logic/sessionInfo.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
@@ -21,7 +22,8 @@ export type ControlMessage =
   | { type: 'teamRadio'; carIndex: number | null; quote: string | null }
   | { type: 'pitWindow'; on: boolean }
   | { type: 'fastestSectors'; on: boolean }
-  | { type: 'speedTrap'; on: boolean };
+  | { type: 'speedTrap'; on: boolean }
+  | { type: 'sessionInfo'; on: boolean };
 
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
@@ -38,6 +40,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly pitWindow = new PitWindowDirector();
   private readonly warnings = new WarningTracker();
   private readonly speedTrap = new SpeedTrapDirector();
+  private readonly sessionInfo = new SessionInfoDirector();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
   private dirty = false;
@@ -80,6 +83,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (msg.type === 'pitWindow') this.pitWindow.trigger(msg.on);
     if (msg.type === 'fastestSectors') this.sectors.trigger(msg.on);
     if (msg.type === 'speedTrap') this.speedTrap.trigger(msg.on);
+    if (msg.type === 'sessionInfo') this.sessionInfo.trigger(msg.on);
     this.dirty = true;
   }
 
@@ -104,6 +108,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       pitWindow: this.pitWindow.build(this.state),
       fastestSectors: this.sectors.build(this.state),
       speedTrap: this.speedTrap.build(this.state),
+      sessionInfo: this.sessionInfo.build(this.state),
     };
   }
 

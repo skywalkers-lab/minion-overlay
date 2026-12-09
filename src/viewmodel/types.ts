@@ -346,6 +346,19 @@ export interface BattleForecastVM {
 export interface SpeedTrapRowVM { rank: number; lastName: string; teamKey: string; teamColor: string; kph: string; mph: string }
 export interface SpeedTrapVM { id: string; rows: SpeedTrapRowVM[] }
 
+/** 세션 정보 띠 (VymaxCore Session Info) */
+export interface SessionInfoVM {
+  id: string;
+  /** 국기 코드 (/assets/flags/<flag>.png). 없으면 colors로 세 줄 띠 */
+  flag: string;
+  colors: [string, string, string];
+  series: string;
+  event: string;
+  year: string;
+  session: string;
+  place: string;
+}
+
 /** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
 export type TyreLabel = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTER' | 'WET';
 
@@ -400,6 +413,7 @@ export interface OverlayVM {
   batteryDuel: BatteryDuelVM | null;
   battleForecast: BattleForecastVM | null;
   speedTrap: SpeedTrapVM | null;
+  sessionInfo: SessionInfoVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
   fastestSectors: FastestSectorsVM | null;
