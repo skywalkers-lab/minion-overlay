@@ -345,6 +345,7 @@ function renderOthers(vm) {
   renderBattleForecast(vm.battleForecast ?? null);
   renderSpeedTrap(vm.speedTrap ?? null);
   renderSessionInfo(vm.sessionInfo ?? null);
+  renderTrackMap(vm.trackMap ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
@@ -1015,6 +1016,60 @@ function renderSessionInfo(s) {
   root.append(bg, el('i', 'si-fade'), el('div', 'bf-stripes si-stripes'), flag, ev, el('i', 'si-sep'), ses);
   layer.append(root);
   siCur = { id: s.id, el: root };
+}
+
+// ───────── 트랙 지도 (VymaxCore Map) ─────────
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}) => { const n = document.createElementNS(SVG_NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+let tmCur = null;
+function renderTrackMap(m) {
+  const layer = $('trackMap');
+  if (tmCur && !m) { const old = tmCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 520); tmCur = null; }
+  if (!m) return;
+  if (!tmCur) {
+    const root = el('div', 'tm');
+    const svg = svgEl('svg', { viewBox: '0 0 1000 1000' });
+    if (params.has('mapflip')) svg.style.transform = 'scaleX(-1)';
+    const border = svgEl('polygon', { class: 'tm-border' });
+    const inner = svgEl('polygon', { class: 'tm-inner' });
+    const start = svgEl('line', { class: 'tm-start' });
+    const dots = svgEl('g');
+    svg.append(border, inner, start, dots);
+    root.append(svg);
+    layer.append(root);
+    tmCur = { el: root, border, inner, start, dots, path: '', cars: new Map() };
+  }
+  if (m.path !== tmCur.path) {
+    tmCur.path = m.path;
+    tmCur.border.setAttribute('points', m.path); tmCur.inner.setAttribute('points', m.path);
+    const s = m.startLine;
+    tmCur.start.setAttribute('x1', s.x1); tmCur.start.setAttribute('y1', s.y1); tmCur.start.setAttribute('x2', s.x2); tmCur.start.setAttribute('y2', s.y2);
+  }
+  const seen = new Set();
+  for (const c of m.cars) {
+    seen.add(c.carIndex);
+    let d = tmCur.cars.get(c.carIndex);
+    if (!d) {
+      const g = svgEl('g', { class: 'tm-car' });
+      const dot = svgEl('circle', { r: 17 });
+      const lbl = svgEl('text', { class: 'tm-lbl', y: -28 });
+      g.append(dot, lbl);
+      d = { g, dot, lbl, key: '' };
+      tmCur.cars.set(c.carIndex, d);
+    }
+    tmCur.dots.append(d.g); // 순서대로 다시 붙여 앞 순위가 위에
+    d.g.setAttribute('transform', `translate(${c.x} ${c.y})`);
+    const key = `${c.color}|${c.focus}|${c.position}|${c.inPit}`;
+    if (key !== d.key) {
+      d.key = key;
+      d.dot.setAttribute('fill', c.color);
+      d.g.classList.toggle('focus', c.focus);
+      d.g.classList.toggle('lead', c.position === 1);
+      d.g.classList.toggle('pit', c.inPit);
+      d.lbl.textContent = c.focus || c.position === 1 ? c.code : '';
+    }
+  }
+  for (const [i, d] of tmCur.cars) if (!seen.has(i)) { d.g.remove(); tmCur.cars.delete(i); }
 }
 
 // ───────── 팀 라디오 (11_team_radio) ─────────

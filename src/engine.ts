@@ -11,6 +11,7 @@ import { PitWindowDirector } from './logic/pitWindow.ts';
 import { FastestSectorsDirector } from './logic/fastestSectors.ts';
 import { SpeedTrapDirector } from './logic/speedTrap.ts';
 import { SessionInfoDirector } from './logic/sessionInfo.ts';
+import { TrackMapDirector } from './logic/trackMap.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
@@ -23,7 +24,8 @@ export type ControlMessage =
   | { type: 'pitWindow'; on: boolean }
   | { type: 'fastestSectors'; on: boolean }
   | { type: 'speedTrap'; on: boolean }
-  | { type: 'sessionInfo'; on: boolean };
+  | { type: 'sessionInfo'; on: boolean }
+  | { type: 'trackMap'; on: boolean };
 
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
@@ -41,6 +43,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly warnings = new WarningTracker();
   private readonly speedTrap = new SpeedTrapDirector();
   private readonly sessionInfo = new SessionInfoDirector();
+  private readonly trackMap = new TrackMapDirector();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
   private dirty = false;
@@ -66,6 +69,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       const parsed = parsePacket(buf);
       if (!parsed) return;
       applyPacket(this.state, parsed);
+      if (parsed.kind === 'motion') this.trackMap.learn(this.state); // 지도를 안 띄워도 트랙 모양은 계속 배운다
       this.dirty = true;
     } catch (err) {
       this.parseErrors++;
@@ -84,6 +88,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (msg.type === 'fastestSectors') this.sectors.trigger(msg.on);
     if (msg.type === 'speedTrap') this.speedTrap.trigger(msg.on);
     if (msg.type === 'sessionInfo') this.sessionInfo.trigger(msg.on);
+    if (msg.type === 'trackMap') this.trackMap.trigger(msg.on);
     this.dirty = true;
   }
 
@@ -109,6 +114,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       fastestSectors: this.sectors.build(this.state),
       speedTrap: this.speedTrap.build(this.state),
       sessionInfo: this.sessionInfo.build(this.state),
+      trackMap: this.trackMap.build(this.state, hl),
     };
   }
 

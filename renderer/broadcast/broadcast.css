@@ -1030,3 +1030,20 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .si-ses .pl { font-size: 64px; line-height: 76px; font-weight: 400; margin-top: 20px; }
 .si.no-flag .si-flag, .si.no-flag .si-flagbg, .si.no-flag .si-fade { display: none; }
 .si.no-flag .si-ev { margin-left: 70px; }
+
+/* ───────── 트랙 지도 (VymaxCore Map.djson) ─────────
+   1000×1000 칸, 트랙 800×800: 흰 테두리 20 + 안쪽 비움 31 (두 줄 윤곽), 빨간 출발선 10×70, 차 점은 흰 테두리.
+   화면 오른쪽 위 340px, 반투명 남색 바탕. 등장·퇴장은 VymaxCore 공통 0.5초 */
+.tm-layer { position: absolute; right: 40px; top: 300px; width: 340px; height: 340px; }
+.tm { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(16, 18, 29, .78), rgba(16, 18, 29, .55) 70%, transparent 72%); animation: bf-in 500ms linear both; }
+.tm.leaving { animation: bf-out 500ms linear both; }
+.tm svg { width: 100%; height: 100%; overflow: visible; }
+.tm-border { fill: none; stroke: #fff; stroke-width: 34; stroke-linejoin: round; }
+.tm-inner { fill: none; stroke: #10121d; stroke-width: 16; stroke-linejoin: round; }
+.tm-start { stroke: #ff0000; stroke-width: 10; }
+.tm-car { transition: transform 120ms linear; }
+.tm-car circle { stroke: #fff; stroke-width: 4; }
+.tm-car.lead circle, .tm-car.focus circle { r: 22; stroke-width: 6; }
+.tm-car.focus circle { stroke: #ffd600; }
+.tm-car.pit { opacity: .45; }
+.tm-lbl { fill: #fff; font: 700 34px 'Display', sans-serif; text-anchor: middle; paint-order: stroke; stroke: #10121d; stroke-width: 8px; }

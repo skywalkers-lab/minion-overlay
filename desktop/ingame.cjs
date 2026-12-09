@@ -114,6 +114,9 @@ app.whenReady().then(async () => {
   // 온보드 계기 바꾸기: 헤일로 HUD ↔ 오른쪽 아래 속도 박스 (T캠). 바꾸면 온보드도 켠다
   globalShortcut.register('Control+Alt+B', () => { onboardStyle = onboardStyle === 'halo' ? 'box' : 'halo'; onboard = true; control({ type: 'onboard', on: true, style: onboardStyle }); });
   globalShortcut.register('Control+Alt+P', () => control({ type: 'pitWindow', on: true }));
+  // 트랙 지도 켜고 끄기 (오른쪽 위)
+  let trackMapOn = false;
+  globalShortcut.register('Control+Alt+M', () => { trackMapOn = !trackMapOn; control({ type: 'trackMap', on: trackMapOn }); });
   globalShortcut.register('Control+Alt+S', () => control({ type: 'fastestSectors', on: true }));
   globalShortcut.register('Control+Alt+V', () => control({ type: 'speedTrap', on: true }));
   globalShortcut.register('Control+Alt+I', () => control({ type: 'sessionInfo', on: true }));

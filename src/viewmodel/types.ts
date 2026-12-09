@@ -359,6 +359,16 @@ export interface SessionInfoVM {
   place: string;
 }
 
+/** 트랙 지도 (VymaxCore Map). 좌표는 0–1000 정사각형 */
+export interface TrackMapCarVM { carIndex: number; x: number; y: number; color: string; code: string; position: number; focus: boolean; inPit: boolean }
+export interface TrackMapVM {
+  trackId: number;
+  /** SVG polygon points "x,y x,y ..." */
+  path: string;
+  startLine: { x1: number; y1: number; x2: number; y2: number };
+  cars: TrackMapCarVM[];
+}
+
 /** 팀 라디오 카드 (중계 11_team_radio). 게임에 라디오 데이터가 없어 운영자가 띄운다 */
 export type TyreLabel = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTER' | 'WET';
 
@@ -414,6 +424,7 @@ export interface OverlayVM {
   battleForecast: BattleForecastVM | null;
   speedTrap: SpeedTrapVM | null;
   sessionInfo: SessionInfoVM | null;
+  trackMap: TrackMapVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
   fastestSectors: FastestSectorsVM | null;
