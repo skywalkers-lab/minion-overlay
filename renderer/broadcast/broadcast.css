@@ -656,6 +656,7 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .tb-leader .tb-box { position: relative; flex: 1; display: flex; align-items: center; gap: 18px; padding: 0 12px 1px 22px; background: linear-gradient(180deg, #302e39, #221f2b); }
 .tb-leader .nm, .tb-leader .tx { font-weight: 700; font-size: 31px; letter-spacing: .01em; } /* 대문자 23px */
 .tb-leader .tx { color: #e3e1ec; }
+.tb-leader > .tb-led { mix-blend-mode: normal; background-color: color-mix(in srgb, var(--accent) 52%, #000); } /* 07_new_leader f81: 플립 중 하프톤은 어두운 와인색(평균 125,70,90) */
 .tb-shot { position: relative; width: 76px; overflow: visible; display: grid; place-items: center; background: linear-gradient(180deg, #302e39, #221f2b); animation: tb-shot-in 120ms var(--out) both; animation-delay: 150ms; }
 @keyframes tb-shot-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 /* 실측: 사진 뒤로 팀 색 차 번호가 크게 비치고, 머리는 판 위로 27px 솟는다 */
