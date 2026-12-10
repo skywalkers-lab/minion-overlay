@@ -52,7 +52,10 @@ body.preview { background: #3a3d44 linear-gradient(135deg, #2a2d33, #4a4f58); }
 }
 
 .tower { position: absolute; left: 92px; top: 44px; width: var(--tower-w); --row-h: 39px; }
-.tower.dense { --row-h: 35px; }
+.tower.dense { --row-h: 34px; }
+.tower.battling { --row-h: 31px; }
+.tower.elim-on { --row-h: 37px; }
+.tower.battling .row:not(.battle) { font-size: 19px; }
 
 /* 헤더: 로컬 로고가 있으면 이미지, 없으면 자체 워드마크.
    실측 (Renders/Header_F1_leaderboard.mp4, 1:1 픽셀): 헤더 90px, 회색 세로 그라데이션(위 밝음),
@@ -108,7 +111,8 @@ body.has-brand-logo .brand-fallback { display: none; }
   animation: wipe .4s var(--ease);
 }
 /* BATTLE FOR 1ST 헤더 (중계 08_battle_tower): 남색 40px, 위에서 내려오며 생김 */
-.mode-title.battle { height: 40px; line-height: 42px; background: #150f1f; border-bottom: 0; font-size: 20px;
+.mode-title sup { font-size: .62em; vertical-align: .5em; margin-left: 1px; line-height: 0; }
+.mode-title.battle { height: 40px; line-height: 42px; background: #150f1f; border-bottom: 0; font-size: 21px; font-weight: 400; letter-spacing: .01em; /* 실측: 보통 굵기, 폭 188px */
   animation: mt-drop 230ms var(--out) both; transform-origin: 50% 0; }
 @keyframes mt-drop { from { transform: translateY(-40%) scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -134,7 +138,8 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row .pit { display: inline-block; margin-left: 6px; padding: 0 4px; font-size: 13px; line-height: 17px; color: #111; background: #fff; border-radius: 2px; vertical-align: 3px; }
 .row .pit[hidden] { display: none; }
 /* 중계 숫자는 공식 서체보다 약 10% 좁고 자간이 촘촘함 (FP2 실측 "+0.176" 63px, "1:11.857" 80px) */
-.row .val { text-align: right; padding-left: 6px; white-space: nowrap; padding-top: 2px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 100% 50%; }
+.row:not(.mode-names):not(.battle) .code { overflow: visible; } /* 3글자 약자는 값 칸의 빈 왼쪽(축소로 생긴 여백)까지 써도 겹치지 않는다 */
+.row .val { text-align: right; padding-left: 6px; margin-left: -8px; /* scaleX(.9)로 비는 왼쪽 폭을 돌려받는다 */ white-space: nowrap; padding-top: 2px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 100% 50%; }
 .row .inpit { color: color-mix(in srgb, var(--team, #fff) 70%, #fff); font-weight: 700; font-size: .86em; letter-spacing: .02em; }
 .row.mswap .val, .row.mswap .tyre, .row.mswap .code { animation: mswap-in 400ms linear both; }
 @keyframes mswap-in { from { opacity: 0; } to { opacity: 1; } }
@@ -353,15 +358,16 @@ body.has-timing-sponsor .lt-tag { display: block; }
 
 /* ───────── 퀄리 타워 ───────── */
 .lap.clock { height: 42px; line-height: 45px; text-align: center; font-size: 22px; }
-.lap.clock #lapLabel { color: #fff; font-weight: 400; margin-right: 2px; }
-.lap.clock b { display: inline-block; font-size: 22px; letter-spacing: -.02em; transform: scaleX(.92); transform-origin: 0 50%; }
-.row.mode-qualifying .val { font-size: 18px; }
+.lap.clock #lapLabel { color: #fff; font-weight: 400; font-size: 21px; margin-right: 4px; }
+.lap.clock b { display: inline-block; font-size: 21px; font-weight: 700; letter-spacing: 0; transform: scaleX(.93); transform-origin: 0 50%; } /* 실측 8:44 = 52×17, Bold */
+.row.mode-qualifying .val { font-size: 21px; } /* 카타르·브라질 실측: 1:22.557 = 78×15, +0.151 = 62×15 (행 글자와 같은 크기) */
 /* 탈락 구역: 순위 칸이 짙은 빨강 사선 무늬 (중계 실측) */
 .row.elim .pos { background: #6d0f1f repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 6px); }
 .elim-label {
-  position: absolute; left: 0; top: 0; width: var(--tower-w); height: 26px; line-height: 28px;
-  padding-left: 12px; background: var(--panel); border-top: 1px solid var(--line);
-  color: #e10600; font-weight: 700; font-size: 14px; letter-spacing: .04em;
+  /* 카타르 퀄리 실측: 한 행 높이(37px), 글자 대문자 16px·폭 232px로 가운데 */
+  position: absolute; left: 0; top: 0; width: var(--tower-w); height: 37px; line-height: 39px; text-align: center;
+  background: var(--panel); border-top: 1px solid var(--line);
+  color: #e10600; font-weight: 700; font-size: 21px; letter-spacing: -.03em;
   transition: transform var(--swap) var(--ease); will-change: transform;
 }
 .elim-label[hidden] { display: none; }
@@ -468,17 +474,15 @@ body.result-card-on .lap-timers { opacity: 0; }
 .ls.named .ls-head .live { clip-path: inset(0 0 0 100%); }
 .ls.named .ls-head .name { clip-path: inset(0 0 0 0); }
 .ls-row { display: flex; align-items: baseline; gap: 10px; padding-left: 16px; }
-.ls-row .led {
-  color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.1em;
-  -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 70%); -webkit-mask-size: 3px 3px;
-  mask-image: radial-gradient(circle, #000 62%, transparent 70%); mask-size: 3px 3px;
-}
+/* 카타르 퀄리·브라질 FP3 실측: 속도 숫자와 단위는 각진 KH Interference(순위 숫자 서체). km/h는 굵게(대문자 37px), mph는 보통(35px) */
+.ls-row .led { font-family: 'Position', 'Display', sans-serif; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 1.9em; }
+.ls-row .u { font-family: 'Position', 'Display', sans-serif; }
 /* 200 km/h 이상이면 빨강, 미만이면 흰색 (즉시 전환) */
-.ls-row.big { height: 72px; align-items: center; } .ls-row.big .led { font-size: 58px; line-height: 64px; }
-.ls-row.small { height: 54px; align-items: center; } .ls-row.small .led { font-size: 42px; line-height: 46px; color: #d8d8dc; }
+.ls-row.big { height: 66px; align-items: center; } .ls-row.big .led { font-size: 56px; line-height: 60px; }
+.ls-row.small { height: 58px; align-items: center; } .ls-row.small .led { font-size: 51px; line-height: 52px; font-weight: 400; color: #d8d8dc; }
 .ls.fast .ls-row.big .led { color: #e02020; } .ls.fast .ls-row.small .led { color: #c51d2e; }
-.ls-row .u { font-weight: 700; font-size: 17px; }
-.ls-row.small .u { font-weight: 400; color: rgba(255,255,255,.85); }
+.ls-row .u { font-weight: 700; font-size: 21px; }
+.ls-row.small .u { font-weight: 400; font-size: 20px; color: rgba(255,255,255,.85); }
 .ls-tag { position: absolute; left: 64px; width: 179px; bottom: 100%; margin-bottom: 7px; height: 27px; padding: 3px 12px; background: #1b8ee0; display: none; }
 .ls-tag img { height: 21px; }
 body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms linear both, fade-out 150ms linear forwards; animation-delay: 350ms, 8000ms; }
@@ -487,14 +491,14 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 /* 연습 온보드 박스 (브라질 FP2 실측, 1585–1830 × 787–965): 무채색 바탕, 팀 색 이름 27px, KM/H 값 49px 흰색, MPH 값 41px 얇은 회색 */
 .ls.onb .ls-body { background: rgba(24, 22, 30, .93); clip-path: none; }
 /* 숫자·단위는 각진 Chakra Petch(Number) 실선, LED 점 마스크 없음 */
-.ls.onb .ls-row .led, .ls.onb .ls-row .u { font-family: 'Number', 'Display', sans-serif; -webkit-mask-image: none; mask-image: none; }
-.ls.onb .ls-row.small .led, .ls.onb .ls-row.small .u { font-weight: 500; }
+.ls.onb .ls-row .led, .ls.onb .ls-row .u { font-family: 'Position', 'Display', sans-serif; }
+.ls.onb .ls-row.small .led, .ls.onb .ls-row.small .u { font-weight: 400; }
 .ls.onb .ls-head { height: 50px; line-height: 54px; font-size: 27px; padding-left: 0; text-align: center; border-bottom-color: rgba(255,255,255,.22); }
 .ls.onb .ls-head span { left: 0; right: 0; text-align: center; transition: none; }
 .ls.onb .ls-row { padding-left: 30px; gap: 14px; }
-.ls.onb .ls-row.big { height: 66px; } .ls.onb .ls-row.big .led { font-size: 49px; min-width: 0; }
-.ls.onb .ls-row.small { height: 58px; } .ls.onb .ls-row.small .led { font-size: 41px; font-weight: 400; color: #b9b9c0; min-width: 0; }
-.ls.onb .ls-row .u { font-size: 21px; } .ls.onb .ls-row.small .u { color: #d0d0d6; }
+.ls.onb .ls-row.big { height: 66px; } .ls.onb .ls-row.big .led { font-size: 56px; min-width: 0; }
+.ls.onb .ls-row.small { height: 58px; } .ls.onb .ls-row.small .led { font-size: 51px; font-weight: 400; color: #b9b9c0; min-width: 0; }
+.ls.onb .ls-row .u { font-size: 21px; } .ls.onb .ls-row.small .u { font-size: 20px; color: #d0d0d6; }
 .ls.onb.fast .ls-row.big .led { color: #fff; } .ls.onb.fast .ls-row.small .led { color: #b9b9c0; }
 
 /* ───────── 헤일로 HUD (중계 2장, 2026 온보드 실측) ─────────
@@ -588,13 +592,13 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 @keyframes pen-in { 0% { transform: scaleX(.08); } 70% { transform: scaleX(1.12); } 100% { transform: none; } }
 /* BATTLE FOR 1ST (08_battle_tower): 흰 풀네임 행 32px, 흰 바탕은 사선 와이프로 왼→오 12f.
    해제 때는 같은 사선이 오른쪽으로 걷히며 일반 행으로 돌아간다 */
-.row.battle { height: 32px; color: #15151f; font-size: 18px; grid-template-columns: 35px 41px 1fr 0 0; }
+.row.battle { height: 29px; color: #15151f; font-size: 19.5px; grid-template-columns: 35px 41px 1fr 0 0; } /* 실측 흰 줄 28px, RUSSELL 약 104×15 */
 .row.battle::before, .row.unwipe::before { content: ''; position: absolute; z-index: -1; inset: 0; background: #f0eef2; }
 .row.battle::before { animation: bt-wipe 200ms linear both; }
 .row.unwipe::before { animation: bt-unwipe 250ms linear both; }
 @keyframes bt-wipe { from { clip-path: polygon(0 0, 0 0, -20% 100%, -20% 100%); } to { clip-path: polygon(0 0, 120% 0, 100% 100%, -20% 100%); } }
 @keyframes bt-unwipe { from { clip-path: polygon(0 0, 120% 0, 100% 100%, -20% 100%); } to { clip-path: polygon(120% 0, 120% 0, 100% 100%, 100% 100%); } }
-.row.battle .pos { font-size: 18px; background: #c9c8cf; color: #15151f; }
+.row.battle .pos { font-size: 18px; background: #f0eef2; color: #15151f; } /* 실측: 순위 칸도 흰색 */
 .row.battle.p1 .pos { color: #15151f; }
 .row.battle .code { font-weight: 700; }
 .row.battle .tyre, .row.battle .val { display: none; }
@@ -602,13 +606,13 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
   display: grid; place-items: center; transform-origin: 50% 0; transition: transform var(--swap) var(--ease), height 200ms var(--out); will-change: transform; }
 .battle-gap.closed { height: 0; }
 .battle-gap[hidden] { display: none; }
-.battle-gap .v { position: relative; z-index: 2; font-weight: 700; font-size: 40px; font-variant-numeric: tabular-nums; }
+.battle-gap .v { position: relative; z-index: 2; font-weight: 700; font-size: 40px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; transform: scaleX(.87); } /* 실측 +0.998 = 139×31 */
 .battle-gap .sweep { position: absolute; inset: 0; z-index: 1; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; opacity: 0; }
 /* 갭 칸: 열린 뒤(12f) 앞차 팀 색 하프톤이 왼→오로 채워지며 숫자 스크램블 18f → 확정되고 검정으로 식음 6f */
 .battle-gap.enter .sweep { animation: bg-sweep 500ms linear both; animation-delay: 200ms; }
 .battle-gap.enter .v { animation: bg-roll 300ms steps(6) both; animation-delay: 250ms; }
 @keyframes bg-sweep { 0% { opacity: 1; clip-path: inset(0 100% 0 0); } 60% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
-@keyframes bg-roll { 0% { transform: translateY(40%); opacity: 0; filter: blur(3px); } 50% { opacity: .7; } 100% { transform: none; opacity: 1; filter: none; } }
+@keyframes bg-roll { 0% { transform: translateY(40%) scaleX(.87); opacity: 0; filter: blur(3px); } 50% { opacity: .7; } 100% { transform: scaleX(.87); opacity: 1; filter: none; } }
 
 /* ───────── 상단 배너 (중계 4-2, 4-5) ─────────
    07_new_leader: 플립인 18f(가로로 넓어지며) + 팀 색 하프톤 6f, 얼굴 컷아웃은 +9f 오른쪽에서. 퇴장 9f 페이드.
@@ -648,7 +652,7 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .tb-who { display: flex; align-items: center; gap: 8px; padding: 0 18px; background: #1e2a50; font-size: 23px; }
 .tb-who b { font-weight: 700; font-size: 25px; }
 .tb-who img { height: 24px; max-width: 36px; object-fit: contain; }
-.tb-bang { width: 52px; overflow: hidden; display: grid; place-items: center; background: #d00014; font-weight: 700; font-size: 30px; }
+.tb-bang { width: 52px; overflow: hidden; display: grid; place-items: center; background: #d00014; font-weight: 900; font-size: 50px; line-height: 1; } /* 실측 '!' 높이 37px */
 .tb-bang { animation: tb-bang-in 130ms var(--out) both, tb-blink 267ms ease-in-out 3 both; animation-delay: 600ms, 730ms; }
 @keyframes tb-bang-in { from { width: 2px; } to { width: 52px; } }
 .tb-long { display: none; }
@@ -666,7 +670,7 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .tb-raceControl .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 30px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
 .tb-raceControl .tb-long .l1, .tb-penalty.expanded .tb-long .l1 { font-size: 21px; letter-spacing: -.005em; }
 .tb-raceControl .tb-long .l1 b { font-weight: 700; } .tb-raceControl .tb-long .l1 span { font-weight: 400; }
-.tb-raceControl .tb-long .l2, .tb-penalty.expanded .tb-long .l2 { font-size: 19px; color: rgba(255,255,255,.9); }
+.tb-raceControl .tb-long .l2, .tb-penalty.expanded .tb-long .l2 { font-size: 20px; color: rgba(255,255,255,.9); }
 .tb-raceControl.one-line .tb-long .l1 b { margin-right: 6px; } .tb-raceControl.one-line .tb-long .l1 span { font-size: 20px; }
 .tb-raceControl .tb-fia img, .tb-penalty.expanded .tb-fia img { height: 46px; }
 .tb-raceControl .tb-bang, .tb-penalty.expanded .tb-bang { margin-left: 6px; }
@@ -715,7 +719,8 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .ltg .tx b { font-size: 46px; font-weight: 900; line-height: 1; }
 @keyframes ltg-text { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
 .ltg.leaving { animation: fade-out 200ms linear both; }
-.row.battle .team { background: #1c1c28; }
+.row.battle .team { background: var(--team, #1c1c28); } /* 실측: 로고 칸은 팀 색 */
+.row.battle .logo { filter: drop-shadow(0 0 1px rgba(0,0,0,.7)) drop-shadow(0 0 1px rgba(0,0,0,.5)); } /* 팀 색과 로고 색이 같아도 보이게 (맥라렌) */
 
 /* ───────── FASTEST LAP (13_fastest_lap) ─────────
    플립인 21f(가운데부터 리빌) → 보라 단색 → 큰 화살촉 보라 띠가 왼→오로 훑음 15f. 퇴장 12f 페이드 */
@@ -725,15 +730,15 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .tb-fastestLap { background: #1d1a24; background-image: repeating-linear-gradient(120deg, transparent 0 46px, rgba(255,255,255,.025) 46px 60px); }
 .fl-tag { position: relative; z-index: 1; display: grid; place-items: center; padding: 0 44px 0 24px; margin-right: -4px;
   background: linear-gradient(90deg, #a22dbf 0%, #8c2aa6 45%, #5d2472 100%);
-  clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); font-family: 'Position', 'DisplayWide', 'Display', sans-serif; font-weight: 700; font-size: 23px; letter-spacing: .08em; color: #fff; }
-.fl-who { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 30px 0 50px; font-size: 24px; color: #f4f2f8; }
+  clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); font-family: 'Position', 'DisplayWide', 'Display', sans-serif; font-weight: 700; font-size: 27px; letter-spacing: -.015em; color: #fff; } /* 실측 대문자 높이 19px, 폭 173px */
+.fl-who { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 30px 0 50px; font-size: 21px; color: #f4f2f8; } /* 실측 Lando 73×16, NORRIS 108×18 */
 .fl-who::before, .fl-who::after { content: ''; position: absolute; top: 0; bottom: 0; width: 64px; clip-path: polygon(0 0, 50% 0, 100% 50%, 50% 100%, 0 100%, 50% 50%); }
 .fl-who::before { left: -10px; background: linear-gradient(90deg, rgba(120,36,140,.75), rgba(90,30,110,.45)); }
 .fl-who::after { left: 34px; background: linear-gradient(90deg, rgba(110,34,130,.4), rgba(80,28,100,.15)); }
 .fl-who > * { position: relative; z-index: 1; }
-.fl-who b { font-weight: 700; font-size: 27px; }
-.fl-who img { height: 22px; max-width: 34px; object-fit: contain; margin-left: 4px; }
-.fl-time { display: grid; place-items: center; padding: 0 22px 0 26px; color: #a536c2; font-weight: 700; font-size: 31px; font-variant-numeric: tabular-nums; }
+.fl-who b { font-weight: 700; font-size: 24px; }
+.fl-who img { height: 16px; max-width: 30px; object-fit: contain; margin-left: 4px; }
+.fl-time { display: grid; place-items: center; padding: 0 22px 0 26px; color: #a536c2; font-weight: 700; font-size: 27px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; transform: scaleX(.9); transform-origin: 0 50%; margin-right: -14px; } /* 실측 1:37.096 = 132×20: 중계 숫자는 좁다 */
 .fl-sweep { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 120px; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(176,64,230,.85) 60%, rgba(176,64,230,.85)); clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%);
   transform: translateX(-130px); animation: fl-sweep 250ms linear both; animation-delay: 400ms; mix-blend-mode: screen; }
@@ -774,18 +779,20 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .tr-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px;
   mix-blend-mode: screen; animation: led-cool 150ms linear both; animation-delay: 250ms; }
 .tr-head { position: relative; height: 122px; }
-.tr-name { position: absolute; right: 12px; top: 6px; font-weight: 700; font-size: 27px; letter-spacing: .02em; line-height: 1; }
-.tr-radio { position: absolute; right: 12px; top: 34px; font-weight: 700; font-size: 27px; line-height: 1; }
-.tr-num { font-family: 'Number', 'Display', sans-serif; position: absolute; left: 8px; bottom: 10px; font-weight: 700; font-size: 50px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 45%, transparent); -webkit-text-stroke: 1.5px var(--accent); }
+.tr-name { position: absolute; right: 12px; top: 6px; font-weight: 700; font-size: 29px; letter-spacing: .02em; line-height: 1; } /* 라스베이거스 실측 HAMILTON 190px, RADIO 116px */
+.tr-radio { position: absolute; right: 12px; top: 36px; font-weight: 700; font-size: 30px; line-height: 1; }
+/* 실측: 번호는 기울지 않은 굵은 글씨, 팀 색을 어둡게 채움 (외곽선 없음) */
+.tr-num { position: absolute; left: 6px; bottom: 14px; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 52px; line-height: 1; letter-spacing: -.02em; color: color-mix(in srgb, var(--accent) 70%, #2a2632); }
 .tr-wave { position: absolute; left: 70px; right: 46px; bottom: 6px; height: 40px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 2px solid var(--accent); }
 .tr-wave i { flex: 1; height: 100%; background: color-mix(in srgb, var(--accent) 75%, #000); transform-origin: 50% 100%; transform: scaleY(.1);
   animation: tr-wave var(--d) ease-in-out infinite alternate; animation-delay: calc(300ms + var(--o)); }
 @keyframes tr-wave { from { transform: scaleY(.08); } to { transform: scaleY(var(--h)); } }
-.tr-logo { position: absolute; right: 12px; bottom: 10px; width: 26px; height: 26px; display: grid; place-items: center; }
-.tr-logo img { max-width: 26px; max-height: 26px; object-fit: contain; }
+.tr-logo { position: absolute; right: 14px; bottom: 12px; width: 30px; height: 36px; display: grid; place-items: center; }
+.tr-logo img { max-width: 30px; max-height: 36px; object-fit: contain; }
 .tr-quote { height: 0; overflow: hidden; transition: height 270ms var(--out); }
 .tr.expanded .tr-quote { height: 204px; }
-.tr-quote p { margin: 0; padding: 14px 14px 0; text-align: center; color: var(--accent); filter: brightness(1.35); font-weight: 700; font-size: 18px; line-height: 1.12; letter-spacing: .01em; }
+/* 실측: 인용문은 네모난 글자(Chakra Petch 계열, 드라이버 번호 서체) SemiBold, 오른쪽 정렬, 'CAN YOU TELL HIM' = 195×15, 줄 간격 25px, 팀 색을 밝게 섞은 분홍빛 */
+.tr-quote p { margin: 0; padding: 14px 12px 0 14px; text-align: right; color: color-mix(in srgb, var(--accent) 62%, #fff); font-family: 'Number', 'Display', sans-serif; font-weight: 600; font-size: 21.5px; line-height: 25px; letter-spacing: 0; }
 .tr.leaving { animation: fade-out 200ms linear both; }
 
 /* ───────── PIT WINDOW (AE 렌더 pit window.gif, 25fps 실측)

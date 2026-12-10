@@ -234,7 +234,11 @@ function render(vm) {
   }
   const dense = !!t.status || !!t.modeTitle;
   tower.classList.toggle('dense', dense);
-  const rowH = dense ? 35 : 39; // 참고 템플릿: 39px, 상태 띠가 있으면 촘촘하게
+  tower.classList.toggle('battling', !!t.battle);
+  tower.classList.toggle('elim-on', !!t.eliminationFrom && !t.battle && !dense);
+  // 라스베이거스·멕시코 실측: 보통 39px, SC·제목 줄이 있으면 34px, 선두 배틀 중 아래 행은 31px
+  // 퀄리 탈락 구역이 있으면 37px (카타르 Q1 실측: 22대 + 라벨이 한 화면에)
+  const rowH = t.battle ? 31 : dense ? 34 : t.eliminationFrom ? 37 : 39;
 
   const lap = $('lap');
   lap.hidden = !t.lap && !t.clock;
@@ -255,14 +259,17 @@ function render(vm) {
   if (title !== lastTitle) {
     lastTitle = title;
     $('modeTitle').hidden = !title;
-    $('modeTitle').textContent = title;
+    // 서수 접미사(1ST·2ND…)는 중계처럼 작게 올린다
+    const m = /^(.*\d)(ST|ND|RD|TH)$/.exec(title);
+    if (m) { $('modeTitle').textContent = m[1]; const sup = document.createElement('sup'); sup.textContent = m[2]; $('modeTitle').append(sup); }
+    else $('modeTitle').textContent = title;
     $('modeTitle').classList.toggle('battle', !!t.battle);
   }
 
   const rows = $('rows');
   // 퀄리 탈락 구역: 경계 위에 라벨 줄을 끼우고 그 아래 행을 내린다
   const elimAt = t.eliminationFrom; // 이 순위부터 탈락
-  const ELIM_H = 26;
+  const ELIM_H = 37; // 실측: 탈락 구역 라벨은 한 행 높이
   const elim = $('elimLabel');
   if (elimAt && elim.hidden) { // 처음 생길 때 틈은 4f 스냅
     rows.classList.add('snap');
@@ -272,7 +279,7 @@ function render(vm) {
   if (elimAt) elim.style.transform = `translate3d(0, ${(elimAt - 1) * rowH}px, 0)`;
   // 선두 배틀: 맨 위 count대는 흰 풀네임 행, 그 사이에 큰 간격 칸 (열린 뒤에만 높이를 차지)
   const bt = bp.bt;
-  const BATTLE_ROW = 32, GAP_H = 64;
+  const BATTLE_ROW = 29, GAP_H = 67; // 실측: 흰 이름 줄 28px + 간격 칸 68px (주기 96px)
   const gapH = bp.open ? GAP_H : 0;
   // 중간 배틀 (중국 GP 'BATTLE FOR 9TH'): 앞 행들은 그대로, 배틀 첫 행 위에 제목 줄을 끼운다
   const bFrom = bt ? bt.from ?? 0 : 0;
