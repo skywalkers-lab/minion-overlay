@@ -20,6 +20,7 @@ const brandImg = $('brandLogo');
 brandImg.onload = () => document.body.classList.add('has-brand-logo');
 brandImg.src = '/assets/brand/logo.png';
 // FIA 로고 png는 흰 배경에 남색 로고(불투명)라서, 밝기를 알파로 바꿔 흰 로고만 남긴다
+let fiaWhite = null; // SC 띠에서 검게 칠해 다시 쓴다
 const fiaSrc = new Image();
 fiaSrc.onload = () => {
   const c = document.createElement('canvas');
@@ -34,7 +35,8 @@ fiaSrc.onload = () => {
     d[i] = d[i + 1] = d[i + 2] = 255;
   }
   g.putImageData(px, 0, 0);
-  $('fiaLogo').src = c.toDataURL();
+  $('fiaLogo').src = fiaWhite = c.toDataURL();
+  lastStatusKey = null; // 이미 그린 SC 띠가 있으면 로고로 다시 그린다
   document.body.classList.add('has-fia-logo');
 };
 fiaSrc.src = '/assets/brand/fia.png';
@@ -83,6 +85,7 @@ function renderValue(node, v, hide) {
   build();
 }
 
+const NAME_MAX_W = 143; // offsetWidth 143 → 잉크 폭 141
 class Row {
   constructor(carIndex) {
     this.carIndex = carIndex;
@@ -132,7 +135,25 @@ class Row {
     const mswap = this.mswapUntil > now ? ' mswap' : '';
     setClass(this.li, `row${mswap} mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
     setText(this.pos, String(r.position));
-    setText(this.name, t.mode === 'names' || r.highlighted || battle === true ? r.displayName.toUpperCase() : r.code);
+    const full = t.mode === 'names' || r.highlighted || battle === true;
+    const nm = full ? r.displayName.toUpperCase() : r.code;
+    setText(this.name, nm);
+    // 실측: 풀네임은 폭 141px을 넘지 않게 가로로 눌러 맞춘다 (VERSTAPPEN·HULKENBERG·BORTOLETO = 141)
+    const fitKey = full ? `${nm}|${battle === true}` : '';
+    if (this.fitKey !== fitKey) {
+      this.fitKey = fitKey;
+      this.name.style.transform = '';
+      if (full) {
+        const fit = () => {
+          if (this.fitKey !== fitKey) return;
+          this.name.style.transform = '';
+          const w = this.name.offsetWidth;
+          this.name.style.transform = w > NAME_MAX_W ? `scaleX(${(NAME_MAX_W / w).toFixed(4)})` : '';
+        };
+        requestAnimationFrame(fit);
+        setTimeout(fit, 450); // 모드 전환 애니메이션(0.4초)이 끝난 뒤 다시 잰다
+      }
+    }
     this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag || r.value?.kind === 'pit';
     const badges = r.badges ?? [];
     const bkey = badges.map((b) => b.kind + (b.text ?? '')).join('|');
@@ -172,10 +193,17 @@ function renderStatus(s) {
   box.innerHTML = '';
   const main = el('div', 'main');
   if (s.kind === 'safetyCar' || s.kind === 'safetyCarEnding' || s.kind === 'vsc' || s.kind === 'vscEnding') {
+    // 실측: 'SAFETY / CAR' 두 줄, ENDING이면 'SAFETY / CAR / ENDING' 세 줄이 모두 노란 띠 안에 (아래 줄 없음)
     const words = s.label.split(' ');
     const stack = el('div', 'stack');
     stack.append(el('div', null, words.slice(0, -1).join(' ')), el('div', null, words.at(-1)));
-    main.append(el('div', 'badge', s.kind.startsWith('vsc') ? 'VSC' : 'SC'), stack);
+    if (s.sublabel) stack.append(el('div', null, s.sublabel));
+    let badge;
+    if (fiaWhite) { badge = el('div', 'badge fia'); badge.style.backgroundImage = `url(${fiaWhite})`; }
+    else badge = el('div', 'badge', s.kind.startsWith('vsc') ? 'VSC' : 'SC');
+    main.append(badge, stack);
+    box.append(main);
+    return;
   } else {
     main.textContent = s.label;
   }
@@ -236,9 +264,11 @@ function render(vm) {
   tower.classList.toggle('dense', dense);
   tower.classList.toggle('battling', !!t.battle);
   tower.classList.toggle('elim-on', !!t.eliminationFrom && !t.battle && !dense);
-  // 라스베이거스·멕시코 실측: 보통 39px, SC·제목 줄이 있으면 34px, 선두 배틀 중 아래 행은 31px
-  // 퀄리 탈락 구역이 있으면 37px (카타르 Q1 실측: 22대 + 라벨이 한 화면에)
-  const rowH = t.battle ? 31 : dense ? 34 : t.eliminationFrom ? 37 : 39;
+  // 행 간격은 고정값이 아니라 '목록 전체 높이 858px(22행 × 39)'를 지키도록 줄어든다 (라스베이거스 스틸 실측):
+  // 보통 39, SC 띠(77px) 35.4, SC ENDING 띠(97px) 34.5, 온보드 카드(190px) 30.3, 노란 깃발 띠+카드 26.6,
+  // 퀄리 탈락 구역 라벨(한 행) 37, 선두 배틀 아래 행 31. 띠·제목·카드·라벨 높이를 빼고 남은 높이를 행 수로 나눈다.
+  const rowH = towerRowH(t);
+  tower.style.setProperty('--row-h', `${rowH}px`);
 
   const lap = $('lap');
   lap.hidden = !t.lap && !t.clock;
@@ -269,7 +299,7 @@ function render(vm) {
   const rows = $('rows');
   // 퀄리 탈락 구역: 경계 위에 라벨 줄을 끼우고 그 아래 행을 내린다
   const elimAt = t.eliminationFrom; // 이 순위부터 탈락
-  const ELIM_H = 37; // 실측: 탈락 구역 라벨은 한 행 높이
+  const ELIM_H = ELIM_LABEL_H;
   const elim = $('elimLabel');
   if (elimAt && elim.hidden) { // 처음 생길 때 틈은 4f 스냅
     rows.classList.add('snap');
@@ -286,6 +316,7 @@ function render(vm) {
   const midTitle = battleTitleRow(rows, bt && bFrom > 0 ? bt.title : null, bp.open);
   let battleY = 0;
   const feat = towerFeature(t.feature, rows, now);
+  if (feat) feat.el.style.height = `${featH(t)}px`;
   let y = 0;
   const keep = new Set();
   t.rows.forEach((r, i) => {
@@ -295,11 +326,11 @@ function render(vm) {
       if (midTitle) { midTitle.style.transform = `translate3d(0, ${y}px, 0)`; if (bp.open) y += BATTLE_TITLE_H; }
       battleY = y;
     }
-    const rowY = y;
-    y += inBattle ? BATTLE_ROW + (i < bFrom + bt.count - 1 ? gapH : 0) : rowH;
+    const rowY = Math.round(y);
+    y += inBattle ? BATTLE_ROW + (i < bFrom + bt.count - 1 ? gapH : bp.open ? BATTLE_END_GAP : 0) : rowH;
     if (feat && feat.carIndex === r.carIndex) {
       feat.place(y);
-      if (feat.open) y += FEAT_H;
+      if (feat.open) y += featH(t);
     }
     let row = rowEls.get(r.carIndex);
     if (!row) {
@@ -318,10 +349,32 @@ function render(vm) {
   renderOthers(vm);
 }
 
+const ELIM_LABEL_H = 39; // 카타르 Q1 실측: 라벨 줄 39px, 나머지 22행이 37.2px로 줄어든다
+const BATTLE_END_GAP = 3; // 실측: 마지막 흰 이름 줄과 다음 행 사이 3px
+const TOWER_LIST_H = 857; // 22행 × 38.95px (실측): 띠나 카드가 끼어도 타워 아래 끝은 그대로
+function towerRowH(t) {
+  const st = $('status');
+  let extra = 0;
+  if (t.status && !st.hidden) for (const c of st.children) extra += c.scrollHeight; // 여는 중이어도 최종 높이
+  const bt = t.battle;
+  if (t.modeTitle && !$('modeTitle').hidden) extra += $('modeTitle').offsetHeight;
+  if (featCur && featCur.open && t.feature) extra += featH(t);
+  let n = t.rows.length;
+  if (t.eliminationFrom && !bt) extra += ELIM_LABEL_H;
+  if (bt) { // 배틀 행·간격 칸은 실측 고정, 나머지 행만 줄인다
+    n -= bt.count;
+    extra += bt.count * 29 + (bt.count - 1) * 67 + BATTLE_END_GAP + ((bt.from ?? 0) > 0 ? BATTLE_TITLE_H : 0);
+  }
+  if (n <= 0) return 39;
+  return Math.min(39, (TOWER_LIST_H - extra) / Math.max(n, 22 - (bt ? bt.count : 0)));
+}
+// 레이스 온보드 카드는 화면 속 화면(PIP) 190px (라스베이거스), 퀄리 사진 카드는 114px
+function featH(t) { return t.clock ? FEAT_H : FEAT_H_RACE; }
+
 // ───────── 타워 행 확장 카드 (사진 + 차량 번호) ─────────
 // 중계 실측 (5fps 개요): 행이 흰 줄+풀네임으로 바뀌고 약 0.6초 뒤 카드가 한 번에 열리며 아래 행이 밀려남.
 // 카드: 왼쪽 흉상 사진, 오른쪽 팀 색 외곽선 큰 번호(뒤에 같은 번호 워터마크), 팀 색이 섞인 어두운 바탕
-const FEAT_H = 114, FEAT_DELAY = 600;
+const FEAT_H = 114, FEAT_H_RACE = 190, FEAT_DELAY = 600;
 let featCur = null;
 function towerFeature(f, rowsEl, now) {
   if (featCur && (!f || f.carIndex !== featCur.carIndex)) {
