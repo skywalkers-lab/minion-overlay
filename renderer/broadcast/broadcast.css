@@ -1103,3 +1103,41 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .lt-slot .lt-pos { padding-top: 4px; box-sizing: border-box; }
 .lt-slot:not(.has-ref) .lt-main { padding-left: 9px; } .lt-slot:not(.has-ref) .lt-time { font-size: 37.7px; } /* 카타르: 44.8 중심이 칸 가운데보다 4–5px 오른쪽, 높이 29 */
 .lt-tyre { transform: translateX(2px); }
+
+/* ───────── BATTERY POWER 바 (사용자 참고 디자인 2026-12-10, 1920×169 원본 ×0.524) ─────────
+   바 1006×88 #113745, 위 TAG 탭 203×44 (2px 위). 왼쪽 순위 큰 숫자·이름 세 줄, 가운데 배터리 두 개(30×70) 사이 BATTERY POWER·두 %.
+   등장·퇴장은 라스베이거스 배틀 카드와 같은 플립인·하프톤 식음 */
+.bb-layer { position: absolute; left: 457px; top: 945px; }
+.bb { position: absolute; left: 0; top: 0; width: 1006px; height: 88px; color: #fff; }
+.bb.leaving { animation: fade-out 200ms linear both; }
+.bb-tag { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; width: 203px; height: 44px; box-sizing: border-box; padding: 11px 0 0 9px; background: #000; display: none; }
+.bb-tag img { height: 22px; }
+body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
+.bb-body { position: relative; height: 100%; background: #113745; overflow: hidden; transform-origin: 50% 100%; animation: flip-in 250ms var(--out) both; }
+.bb-body .bb-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: #1b6d8a; background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px;
+  mix-blend-mode: screen; animation: led-cool 150ms linear both; animation-delay: 250ms; }
+.bb-side { position: absolute; top: 0; height: 100%; }
+.bb-side.a { left: 0; } .bb-side.b { right: 0; }
+.bb-pos { position: absolute; top: 0; height: 100%; display: grid; place-items: center; width: 50px; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 46px; padding-top: 3px; box-sizing: border-box; }
+.bb-side.a .bb-pos { left: 13px; } .bb-side.b .bb-pos { right: 0; left: auto; width: 76px; }
+.bb-who { position: absolute; top: 0; white-space: nowrap; line-height: 1; }
+.bb-side.a .bb-who { left: 90px; } .bb-side.b .bb-who { right: 96px; text-align: right; }
+.bb-who .f { font-size: 27px; font-weight: 400; margin-top: 6px; letter-spacing: .01em; }
+.bb-who .l { font-size: 32px; font-weight: 700; margin-top: 2px; letter-spacing: -.005em; }
+.bb-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 19px; font-weight: 400; letter-spacing: .005em; }
+.bb-side.b .bb-who .tm { justify-content: flex-end; }
+.bb-who .tm img { height: 15px; max-width: 26px; object-fit: contain; }
+.bb-centre { position: absolute; left: 358px; top: 0; width: 290px; height: 100%; }
+.bb-bat { position: absolute; top: 9px; width: 30px; height: 70px; box-sizing: border-box; border: 2px solid #549bae; border-radius: 4px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(87,141,154,.95) 0 70%, rgba(43,70,77,.95) 100%); }
+.bb-bat::before { content: ''; position: absolute; left: 50%; top: -2px; width: 12px; height: 4px; margin-left: -6px; background: #549bae; border-radius: 2px 2px 0 0; z-index: 2; }
+.bb-centre > .bb-bat:first-child { left: 0; } .bb-centre > .bb-bat:last-child { right: 0; }
+.bb-bat .e { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: #7e7e7e; transition: height .4s linear; }
+.bb-bat .bolt { position: absolute; left: 50%; top: 50%; width: 14px; height: 22px; margin: -14px 0 0 -7px; color: #5fc4e2; z-index: 1; }
+.bb-bat .bolt svg, .bb-mid .bolt svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+.bb-mid { position: absolute; left: 30px; right: 30px; top: 0; height: 100%; text-align: center; }
+.bb-mid .lbl { margin-top: 15px; font-size: 15.6px; font-weight: 400; letter-spacing: .01em; line-height: 1; }
+.bb-mid .nums { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 13px; padding-left: 11px; }
+.bb-mid .v { font-weight: 700; font-size: 37px; line-height: 1; letter-spacing: -.01em; }
+.bb-mid .v small { font-size: .5em; margin-left: 1px; }
+.bb-mid .bolt { width: 20px; height: 30px; color: #5fc4e2; transform: skewX(-12deg); }

@@ -513,9 +513,12 @@ function duelDriver(car: CarState): BatteryDuelDriverVM {
   const t2 = car.telemetry2;
   const overtake = t2 && t2.regulations2026 ? (t2.overtakeActive ? 'active' : t2.overtakeAvailable ? 'available' : 'none') : null;
   const throttle = car.telemetry?.throttle ?? 0;
+  const last = displaySurname(p.name);
   return {
     position: car.lap!.carPosition,
-    lastName: displaySurname(p.name),
+    firstName: firstName(p.name, last),
+    lastName: last,
+    teamName: (team.cardName ?? team.name).toUpperCase(),
     teamKey: team.key,
     teamColor: team.color,
     battery: ers !== null ? Math.round(ers * 100) : null,

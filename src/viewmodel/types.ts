@@ -315,7 +315,10 @@ export interface BattleCardVM {
 /** 배터리 배틀 카드 (중국 GP 2026 하단 가운데): 두 드라이버 이름, BOOST/OVERTAKE, 배터리 % */
 export interface BatteryDuelDriverVM {
   position: number;
+  firstName: string;
   lastName: string;
+  /** 카드 팀 줄 (MCLAREN, RED BULL RACING) */
+  teamName: string;
   teamKey: string;
   teamColor: string;
   /** ERS 저장량 % (estimated: 4MJ 기준). 모르면 null */

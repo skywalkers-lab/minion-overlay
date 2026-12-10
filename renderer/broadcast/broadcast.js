@@ -409,7 +409,10 @@ function renderOthers(vm) {
   renderLapsToGo(vm.lapsToGo ?? null);
   // 배터리 배틀 카드(중국 GP)가 있으면 그것을, 없으면 Las Vegas식 두 장 카드. ?duel=classic이면 예전 카드만
   const classicDuel = params.get('duel') === 'classic';
-  renderBatteryDuel(classicDuel ? null : vm.batteryDuel ?? null);
+  // 배터리 배틀: 기본은 사용자 참고 디자인의 BATTERY POWER 바, ?duel=china면 중국 GP 실측 카드
+  const chinaDuel = params.get('duel') === 'china';
+  renderBatteryDuel(classicDuel || !chinaDuel ? null : vm.batteryDuel ?? null);
+  renderBatteryBar(classicDuel || chinaDuel ? null : vm.batteryDuel ?? null);
   renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null);
   renderBattleForecast(vm.battleForecast ?? null);
   renderSpeedTrap(vm.speedTrap ?? null);
@@ -977,6 +980,52 @@ function duelSide(d, side) {
   const bat = el('div', `du-bat ${side}`); const fill = el('i'); bat.append(fill, boltEl('bb'));
   return { head, pills, bat, fill, pos, boost, ot };
 }
+// ───────── BATTERY POWER 바 (사용자 참고 디자인, 2026-12-10) ─────────
+// 참고 이미지 1920×169 바를 ×0.524로 줄임 (TAG 탭 203×44 = 라스베이거스 배틀 카드 TAG 205×41과 같은 비율).
+// 왼쪽: 순위·이름·성(팀 색)·팀 줄, 가운데: 배터리 아이콘 두 개 사이 BATTERY POWER와 두 %, 오른쪽은 거울 배치
+let bbCur = null;
+function bbBattery() {
+  const b = el('div', 'bb-bat'); const empty = el('i', 'e'); b.append(empty, boltEl('bolt')); return { b, empty };
+}
+function bbSide(d, side) {
+  const s = el('div', `bb-side ${side}`);
+  const who = el('div', 'bb-who');
+  const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
+  const tm = el('div', 'tm');
+  const nm = el('span', null, d.teamName);
+  if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; if (side === 'a') tm.append(im, nm); else tm.append(nm, im); }
+  else tm.append(nm);
+  who.append(el('div', 'f', d.firstName.toUpperCase()), last, tm);
+  const pos = el('b', 'bb-pos', String(d.position));
+  if (side === 'a') s.append(pos, who); else s.append(who, pos);
+  return { s, pos };
+}
+function renderBatteryBar(c) {
+  const layer = $('batteryBar');
+  if (bbCur && (!c || c.id !== bbCur.id)) { const old = bbCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 260); bbCur = null; }
+  if (!c) return;
+  if (!bbCur) {
+    const root = el('div', 'bb');
+    const tag = el('div', 'bb-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+    const a = bbSide(c.cars[0], 'a'), b = bbSide(c.cars[1], 'b');
+    const ba = bbBattery(), bb = bbBattery();
+    const mid = el('div', 'bb-mid'); const va = el('span', 'v'), vb = el('span', 'v');
+    const nums = el('div', 'nums'); nums.append(va, boltEl('bolt'), vb);
+    mid.append(el('div', 'lbl', 'BATTERY POWER'), nums);
+    const centre = el('div', 'bb-centre'); centre.append(ba.b, mid, bb.b);
+    const body = el('div', 'bb-body'); body.append(a.s, centre, b.s, el('i', 'bb-led'));
+    root.append(tag, body);
+    layer.append(root);
+    bbCur = { id: c.id, el: root, pos: [a.pos, b.pos], vals: [va, vb], empty: [ba.empty, bb.empty] };
+  }
+  c.cars.forEach((d, i) => {
+    setText(bbCur.pos[i], String(d.position));
+    const pct = d.battery;
+    bbCur.vals[i].innerHTML = pct == null ? '–' : `${pct}<small>%</small>`;
+    bbCur.empty[i].style.height = `${pct == null ? 100 : 100 - Math.max(0, Math.min(100, pct))}%`;
+  });
+}
+
 function renderBatteryDuel(c) {
   const layer = $('batteryDuel');
   if (duelCur && (!c || c.id !== duelCur.id)) {
