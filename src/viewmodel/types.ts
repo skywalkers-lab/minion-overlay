@@ -29,7 +29,8 @@ export interface StatusBandVM {
 export type TyreLetter = 'S' | 'M' | 'H' | 'I' | 'W' | '?';
 
 export type RowValue =
-  | { kind: 'text'; text: string }
+  /** tone: 퀄리·연습에서 방금 마친 랩이 개인 최고(pb, 초록)·전체 최고(ob, 보라)면 잠깐 그 랩타임을 색으로 (브라질 FP3 1390s PER 1:14.569) */
+  | { kind: 'text'; text: string; tone?: 'pb' | 'ob' }
   | { kind: 'gap'; text: string; seconds: number }
   | { kind: 'lapped'; text: string; laps: number }
   | { kind: 'tyre'; letter: TyreLetter; label: string; ageLaps: number | null; estimated: boolean }

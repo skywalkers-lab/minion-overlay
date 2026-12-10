@@ -282,7 +282,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 
 /* 글자 크기·위치는 브라질 FP2 1080p 실측 (공식 서체 기준 대문자 높이: 이름 20, 순위 19, 시간 29, 섹터 13, 기준 17/14px) */
 .lt-head { height: 39px; /* 카타르 실측 897–935 */ display: grid; grid-template-columns: 46px 46px 1fr 38px; align-items: center; background: rgba(30, 30, 36, .92); }
-.lt-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 28px; background: rgba(255,255,255,.06); }
+.lt-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 28px; background: rgba(0,0,0,.28); } /* 실측: 순위 숫자 굵게, 칸은 머리보다 어두움 */
 .lt-pos.p1 { background: #e10600; animation: lt-badge 100ms linear both; }
 @keyframes lt-badge { from { background-color: rgba(225,6,0,.3); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 4px 4px; } to { background-color: #e10600; } }
 .lt-team { display: grid; place-items: center; }
@@ -291,7 +291,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-name { font-weight: 700; font-size: 26px; letter-spacing: .01em; padding: 2px 0 0 4px; white-space: nowrap; overflow: hidden;
   animation: lt-reveal 150ms linear both; animation-delay: calc(var(--enter-delay, 0ms) + 100ms); }
 @keyframes lt-reveal { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
-.lt-tyre { text-align: center; font-weight: 400; font-size: 23px; padding-top: 2px; animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
+.lt-tyre { text-align: center; font-weight: 700; font-size: 24px; padding-top: 2px; animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
 .lt-team { animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
 .lt-head > .lt-pos { animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 400ms); }
 .lt-line { height: 4px; background: var(--accent); transform-origin: 50% 50%; animation: lt-grow 150ms ease-out both; animation-delay: calc(var(--enter-delay, 0ms) + 250ms); } /* FP2: 15f부터 가운데서 9f */
@@ -318,10 +318,10 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-delta.faster { color: #2fd36b; }
 .lt-delta.slower { color: #ffd600; }
 .lt-delta:empty { display: none; }
-.lt-ref { margin-left: auto; padding-right: 31px; text-align: right; line-height: 1.1; animation: lt-fade 200ms both; }
+.lt-ref { margin-left: auto; padding-right: 21px; text-align: center; line-height: 1.1; animation: lt-fade 200ms both; }
 .lt-ref:empty { display: none; }
-.lt-ref .t { display: inline-block; font-size: 22px; font-weight: 700; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 100% 50%; }
-.lt-ref .n { font-size: 18px; color: rgba(255,255,255,.72); font-weight: 700; letter-spacing: .01em; }
+.lt-ref .t { display: inline-block; font-size: 20.6px; font-weight: 700; letter-spacing: 0; } /* FP3 실측: 56.255 = 80×14, VERSTAPPEN 위 가운데 */
+.lt-ref .n { font-size: 17.6px; color: rgba(255,255,255,.72); font-weight: 700; letter-spacing: .01em; }
 /* 연습: 섹터 통과 때 큰 숫자 자리에 차이 (FP2 실측: 앞서면 초록 #3fd34a, 뒤지면 노랑 #f5c400) */
 .lt-slot.big-delta.faster .lt-time span:last-child { color: #3fd34a !important; }
 .lt-slot.big-delta.slower .lt-time span:last-child { color: #f5c400 !important; }
@@ -337,7 +337,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 @keyframes lt-sec-l { from { opacity: 0; transform: translateX(60%); } to { opacity: 1; transform: none; } }
 @keyframes lt-sec-r { from { opacity: 0; transform: translateX(-60%); } to { opacity: 1; transform: none; } }
 .lt-sec::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.42); transition: background-color .15s; }
-.lt-sec.active { color: #fff; }
+.lt-sec.active { color: rgba(255,255,255,.55); } /* 실측(카타르·FP3): 달리는 섹터 글자도 회색 그대로 */
 .lt-sec.overall { color: #b23cff; } .lt-sec.overall::after { background: #a020f0; }
 .lt-sec.pb { color: #2fd36b; } .lt-sec.pb::after { background: #1fbf55; }
 .lt-sec.slower { color: #ffd600; } .lt-sec.slower::after { background: #e8c200; }
@@ -1092,3 +1092,12 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .pst.final .pst-time { font-size: 34px; letter-spacing: -.04em; } .pst.final .pst-body { padding: 0 14px 0 28px; gap: 8px; } /* 실측 PER 28.905: 셋째 자리까지는 작게 */
 /* 레이스 간격·리더 차이 값: 라스베이거스 1080p 실측 "+0.4" 폭 46px — 퀄리 랩타임처럼 좁히지 않는다 */
 .row.mode-interval .val, .row.mode-leader .val { transform: none; letter-spacing: 0; margin-left: 0; padding-right: 1px; }
+/* 방금 마친 개인 최고 랩(초록)·전체 최고(보라): 브라질 FP3 1390s 실측 글자 색 #b1deba */
+.row .val .tone-pb { color: #b1deba; } .row .val .tone-ob { color: #c77dff; }
+.row.mode-qualifying .val { padding-right: 0; margin-right: -2px; } /* 실측: 랩타임·갭 오른쪽 끝 305–306 (카타르·FP3) */
+/* 연습 랩 타이머 (브라질 FP3 1392s 실측): 큰 숫자는 칸 왼쪽에서 90px을 중심으로, 높이 28px, 좁히지 않음.
+   이름 171px(ANTONELLI)·순위 숫자는 2px 아래 */
+.lt-slot.practice.has-ref .lt-main { padding-left: 0; gap: 0; }
+.lt-slot.practice .lt-time { width: 180px; font-size: 36.5px; letter-spacing: -.03em; transform: none; justify-items: center; }
+.lt-slot.practice .lt-name { font-size: 24.8px; padding: 4px 0 0 6px; }
+.lt-slot.practice .lt-pos { padding-top: 4px; box-sizing: border-box; }

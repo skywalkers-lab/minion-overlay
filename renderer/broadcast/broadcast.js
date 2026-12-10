@@ -66,7 +66,7 @@ function renderValue(node, v, hide) {
   if (hide || !v) { key = ''; build = () => {}; }
   else switch (v.kind) {
     case 'text': case 'gap': case 'lapped': case 'count':
-      key = `t:${v.text}`; build = () => node.append(v.text); break;
+      key = `t:${v.text}:${v.tone ?? ''}`; build = () => { if (v.tone) node.append(el('span', `tone-${v.tone}`, v.text)); else node.append(v.text); }; break;
     case 'pit': // 레이스 피트 레인: 팀 색 IN PIT (VymaxCore)
       key = `p:${v.text}`; build = () => node.append(el('span', 'inpit', v.text)); break;
     case 'tyre':
@@ -134,7 +134,8 @@ class Row {
     }
     const mswap = this.mswapUntil > now ? ' mswap' : '';
     setClass(this.li, `row${mswap} mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
-    setText(this.pos, String(r.position));
+    // 퀄리·연습에서 기록이 없는 차는 순위 대신 '–' (카타르 Q1 BEA No Time)
+    setText(this.pos, t.mode === 'qualifying' && r.value?.kind === 'text' && r.value.text === 'No Time' ? '–' : String(r.position));
     const full = t.mode === 'names' || r.highlighted || battle === true;
     const nm = full ? r.displayName.toUpperCase() : r.code;
     setText(this.name, nm);
@@ -456,7 +457,7 @@ function renderBattleGaps(bt, open, rowB, gapH, baseY = 0) {
 
 // ───────── 하단 랩 타이머 ─────────
 // 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
-const LT_COLUMNS = { 1: [515], 2: [515, 1163], 3: [390, 776, 1160] }; // 카타르 실측: 세 칸 390·776·1160, 폭 371, 틈 15
+const LT_COLUMNS = { 1: [515], 2: [515, 1160], 3: [390, 776, 1160] }; // 두 칸: 브라질 FP3 실측 515·1160 // 카타르 실측: 세 칸 390·776·1160, 폭 371, 틈 15
 // 연습: 브라질 FP3 실측은 퀄리와 같은 자리(1장 515, 2장 515·1160). FP2 중계는 오른쪽부터 쌓았다(피치 385px, 1장 1160) → ?lt=right
 const LT_COLUMNS_PRACTICE = params.get('lt') === 'right' ? { 1: [1160], 2: [775, 1160], 3: [388, 775, 1160] } : LT_COLUMNS;
 const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)

@@ -223,6 +223,9 @@ function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarS
   }
 }
 
+/** 방금 마친 최고 랩을 값 칸에 색으로 보여 주는 시간 (FP3 1390s에 보이고 1392s엔 사라짐, ▲▼과 같은 약 3초) */
+const FRESH_LAP_S = 3;
+
 /** 퀄리 값: 아웃 랩이면 'Out Lap', 기록이 없으면 'No Time' (브라질 FP3), 1위는 최고 랩, 나머지는 1위 최고 랩 대비 (중계 표기) */
 function qualifyingValue(state: RaceState, car: CarState): RowValue {
   if (car.lap?.driverStatus === DriverStatus.OutLap) return { kind: 'text', text: 'Out Lap' };
@@ -230,6 +233,10 @@ function qualifyingValue(state: RaceState, car: CarState): RowValue {
   const mine = ranking.find((r) => r.carIndex === car.index);
   if (!mine) return car.participant ? { kind: 'text', text: 'No Time' } : { kind: 'none' };
   const top = ranking[0]!;
+  const fin = car.timing?.lastFinished;
+  if (fin && fin.valid && fin.lapMs === mine.lap.lapMs && state.sessionTime - fin.sessionTime >= 0 && state.sessionTime - fin.sessionTime < FRESH_LAP_S) {
+    return { kind: 'text', text: formatLapTime(fin.lapMs, 3), tone: top.carIndex === car.index ? 'ob' : 'pb' };
+  }
   if (top.carIndex === car.index) return { kind: 'text', text: formatLapTime(mine.lap.lapMs, 3) };
   const gap = mine.lap.lapMs - top.lap.lapMs;
   return { kind: 'gap', text: formatDelta(gap), seconds: gap / 1000 };
