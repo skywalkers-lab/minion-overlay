@@ -301,7 +301,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 
 .lt-main { position: relative; height: 58px; padding-top: 4px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 14px; transition: padding .2s; }
 .lt-slot.has-ref .lt-main { justify-content: flex-start; padding-left: 46px; }
-.lt-time { position: relative; height: 42px; display: inline-grid; overflow: hidden; font-weight: 700; font-size: 39px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 0 50%; text-align: center; white-space: nowrap; }
+.lt-time { position: relative; height: 42px; display: inline-grid; overflow: hidden; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 39px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 0 50%; text-align: center; white-space: nowrap; }
 .lt-slot:not(.has-ref) .lt-time { transform-origin: 50% 50%; }
 .lt-time span { grid-area: 1 / 1; line-height: 44px; }
 /* 세로 롤: 새 값이 위에서 내려오고 이전 값은 아래로 빠진다 (9f), 9f 늦게 시작. 끝에 3–5px 내려앉으며 밝아짐 (6f) */
@@ -1098,6 +1098,8 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 /* 연습 랩 타이머 (브라질 FP3 1392s 실측): 큰 숫자는 칸 왼쪽에서 90px을 중심으로, 높이 28px, 좁히지 않음.
    이름 171px(ANTONELLI)·순위 숫자는 2px 아래 */
 .lt-slot.practice.has-ref .lt-main { padding-left: 0; gap: 0; }
-.lt-slot.practice .lt-time { width: 180px; font-size: 36.5px; letter-spacing: -.03em; transform: none; justify-items: center; }
-.lt-slot.practice .lt-name { font-size: 24.8px; padding: 4px 0 0 6px; }
-.lt-slot.practice .lt-pos { padding-top: 4px; box-sizing: border-box; }
+.lt-slot.practice .lt-time { width: 180px; font-size: 36.5px; letter-spacing: -.03em; transform: none; justify-items: center; font-variant-numeric: normal; } /* FP3: 50.1 = 82px (비례 숫자), 카타르 퀄리 12.3은 고정폭 */
+.lt-slot .lt-name { font-size: 24.8px; padding: 4px 0 0 6px; } /* 카타르 ALONSO 124px·FP3 ANTONELLI 171px, 글자 위 908 */
+.lt-slot .lt-pos { padding-top: 4px; box-sizing: border-box; }
+.lt-slot:not(.has-ref) .lt-main { padding-left: 9px; } .lt-slot:not(.has-ref) .lt-time { font-size: 37.7px; } /* 카타르: 44.8 중심이 칸 가운데보다 4–5px 오른쪽, 높이 29 */
+.lt-tyre { transform: translateX(2px); }
