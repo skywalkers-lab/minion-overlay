@@ -16,7 +16,7 @@
 @font-face { font-family: 'Number'; font-weight: 700; font-style: italic; src: url(/assets/fonts/number-bold-italic.ttf) format('truetype'), url(/assets/fonts/number-bold-italic.otf) format('opentype'); }
 
 :root {
-  --panel: rgba(21, 21, 31, 0.88);
+  --panel: rgba(6, 7, 15, 0.74); /* 실측: 순위표 몸통은 반투명. 배경 밝기 80→27, 130→43, 159→48 (라스베이거스·카타르) */
   --panel-head: rgba(46, 46, 60, 0.92); /* 중계 영상 헤더 실측 톤 */
   --line: rgba(255, 255, 255, 0.06);
   --text: #ffffff;
@@ -81,7 +81,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .brand-mark .slash { display: inline-block; width: 10px; height: 28px; margin-right: 10px; background: var(--accent); transform: skewX(-20deg); vertical-align: -3px; }
 .brand-sub { font-size: 12px; font-weight: 700; letter-spacing: .3em; color: var(--muted); margin-top: 6px; }
 
-.lap { position: relative; overflow: hidden; height: 44px; line-height: 41px; text-align: center; background: linear-gradient(180deg, #2e2c35, #28262f); border-top: 2px solid #4b4a52; font-size: 19.5px; } /* 실측: 랩 줄 44px(경계선 포함), LAP 대문자 15px */
+.lap { position: relative; overflow: hidden; height: 44px; line-height: 41px; text-align: center; background: linear-gradient(180deg, #282530, #22202b); border-top: 2px solid #4b4a52; font-size: 19.5px; } /* 실측: 랩 줄 44px(경계선 포함), LAP 대문자 15px */
 .lap > :not(.mbg) { position: relative; }
 .lap b { font-weight: 700; font-size: 25px; }
 .lap .total { color: rgba(255,255,255,.82); font-weight: 700; font-size: 20.5px; }
@@ -126,12 +126,12 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row {
   position: absolute; left: 0; top: 0; height: var(--row-h); width: var(--tower-w);
   display: grid; grid-template-columns: 35px 41px minmax(50px, 1fr) auto 32px; /* 실측: 값 오른쪽 끝 302, 타이어 글자 318–324 */ align-items: center; /* 약자 칸은 최소 50px: 랩타임이 길어도 약자를 가리지 않게 */
-  background: var(--panel); border-top: 1px solid var(--line); font-size: 21px; line-height: 1;
+  background: transparent; border-top: 1px solid var(--line); font-size: 21px; line-height: 1;
   will-change: transform; backface-visibility: hidden;
   transition: transform var(--swap) var(--ease), width .3s var(--ease), background-color .3s, color .3s;
 }
 .tower.dense .row { font-size: 20px; }
-.row .pos { position: relative; height: 100%; display: grid; transition: color 130ms; place-items: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 20px; padding-top: 2px; background: rgba(0,0,0,.32); }
+.row .pos { position: relative; height: 100%; display: grid; transition: color 130ms; place-items: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 20px; padding-top: 2px; background: rgba(0,0,0,.22); } /* 실측: 순위 칸은 몸통보다 약간 어두움 (21 대 26) */
 .row.p1 .pos { background: var(--accent); }
 .row .team { position: relative; height: 100%; display: grid; place-items: center; }
 .row .chip { width: 20px; height: 16px; transform: skewX(-18deg); border-radius: 2px; }
@@ -148,7 +148,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row .inpit { color: color-mix(in srgb, var(--team, #fff) 70%, #fff); font-weight: 700; font-size: .86em; letter-spacing: .02em; }
 .row.mswap .val, .row.mswap .tyre, .row.mswap .code { animation: mswap-in 400ms linear both; }
 @keyframes mswap-in { from { opacity: 0; } to { opacity: 1; } }
-.row .tyre { text-align: center; font-weight: 400; font-size: 13px; padding-top: 2px; } /* 실측: 대문자 10px (값보다 작게) */
+.row .tyre { text-align: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 17px; padding-top: 6px; transform: scaleX(1.15); } /* 실측(카타르·라스베이거스 1080p): 타이어 글자 KH, S 10×12px, 아래 끝은 값 숫자와 같은 줄 */
 .row .est { color: var(--muted); font-size: .65em; vertical-align: top; }
 
 .row.mode-names { grid-template-columns: 35px 41px 1fr 0 8px; }
@@ -160,7 +160,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .arrow.down { border-top: 11px solid var(--accent); }
 .arrow.same { width: 16px; height: 2px; background: var(--muted); border: 0; }
 
-.t-S { color: #ff2b47; } .t-M { color: #ffd600; } .t-H { color: #f4f4f4; }
+.t-S { color: #dc1e32; } .t-M { color: #e8d832; } /* 실측 글자 색 */ .t-H { color: #f4f4f4; }
 .t-I { color: #2fd36b; } .t-W { color: #2b8cff; } .t-\? { color: var(--muted); }
 
 /* 강조 행: 흰 바탕, 오른쪽으로 넓게, 성 전체 */
@@ -371,7 +371,7 @@ body.has-timing-sponsor .lt-tag { display: block; }
 .elim-label {
   /* 카타르 퀄리 실측: 한 행 높이(37px), 글자 대문자 16px·폭 232px로 가운데 */
   position: absolute; left: 0; top: 0; width: var(--tower-w); height: 39px; line-height: 41px; text-align: center;
-  background: var(--panel); border-top: 1px solid var(--line);
+  background: transparent; border-top: 1px solid var(--line);
   color: #e10600; font-weight: 700; font-size: 21px; letter-spacing: -.03em;
   transition: transform var(--swap) var(--ease); will-change: transform;
 }
@@ -1090,3 +1090,5 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .pst-time { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 42px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .pst.stop .pst-time { color: var(--team, #fff); font-size: 46px; letter-spacing: .1em; } /* 실측 PIA 5.2: 숫자가 IN PIT보다 크고 자간 넓음 */
 .pst.final .pst-time { font-size: 34px; letter-spacing: -.04em; } .pst.final .pst-body { padding: 0 14px 0 28px; gap: 8px; } /* 실측 PER 28.905: 셋째 자리까지는 작게 */
+/* 레이스 간격·리더 차이 값: 라스베이거스 1080p 실측 "+0.4" 폭 46px — 퀄리 랩타임처럼 좁히지 않는다 */
+.row.mode-interval .val, .row.mode-leader .val { transform: none; letter-spacing: 0; margin-left: 0; padding-right: 1px; }
