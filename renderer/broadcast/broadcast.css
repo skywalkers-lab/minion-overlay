@@ -522,8 +522,8 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .h-core > * { animation: h-rise 200ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 670ms; }
 @keyframes h-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .h-core .u, .h-core .u2 { font-weight: 700; font-size: 13px; letter-spacing: .04em; line-height: 1; }
-.h-core .spd { font-weight: 700; font-size: 42px; line-height: 44px; font-variant-numeric: tabular-nums; }
-.h-core .mph { font-weight: 700; font-size: 30px; line-height: 32px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.h-core .spd { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 39px; line-height: 42px; font-variant-numeric: tabular-nums; }
+.h-core .mph { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 32px; line-height: 34px; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .h-core .pill { width: 128px; height: 16px; line-height: 17px; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: rgba(255,255,255,.35); background: rgba(255,255,255,.08); }
 .h-core .pill.boost { margin-top: 3px; clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); }
 .h-core .pill.boost.on { color: #fff; background: rgba(60,140,255,.55); }
@@ -562,7 +562,7 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
   animation: lt-fade 270ms both; animation-delay: 930ms; color: #fff; }
 .h-turn .arw { position: absolute; top: 10px; left: 50%; width: 16px; height: 24px; margin-left: -8px; background: rgba(255,255,255,.85); clip-path: polygon(50% 0, 100% 45%, 70% 45%, 70% 100%, 30% 100%, 30% 45%, 0 45%); }
 .h-turn span { font-size: 13px; font-weight: 700; letter-spacing: .03em; }
-.h-turn b { font-size: 25px; line-height: 26px; min-height: 26px; font-variant-numeric: tabular-nums; }
+.h-turn b { font-family: 'Position', 'Display', sans-serif; font-size: 25px; line-height: 26px; min-height: 26px; font-variant-numeric: tabular-nums; }
 .h-gears { position: absolute; left: 0; top: 0; animation: lt-fade 270ms both; animation-delay: 1000ms; }
 .h-gears .g { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 22px; color: rgba(255,255,255,.6); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .h-gears .g.on { color: #fff; transform: translate(-50%, -50%) scale(1.15); }
