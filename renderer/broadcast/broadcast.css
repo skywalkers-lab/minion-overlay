@@ -1057,7 +1057,7 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 
 /* ───────── PIT STOP TIMER (멕시코 레이스 2026 실측, 1080p 환산: 박스 x1583–1830 × y903–1033)
    윗줄 44px: 순위 · 팀 로고 · 성(굵게), 팀 색 3px 선 / 아랫줄 86px: IN PIT(흰 숫자, 레인 경과) ↔ STOP / TIME 두 줄(팀 색 숫자).
-   숫자는 Formula1 Display Bold(대문자 약 30px), STOP TIME 숫자는 자간을 넓게. 레인을 나가면 총 시간 0.001초. 등장 펴짐 13f, 퇴장 페이드 10f */
+   숫자는 KH Interference 굵게(사용자 확인 2026-12-10, 대문자 약 30px), STOP TIME 숫자는 자간을 넓게. 레인을 나가면 총 시간 0.001초. 등장 펴짐 13f, 퇴장 페이드 10f */
 .pst-layer { position: absolute; left: 1583px; top: 903px; }
 .pst { width: 247px; background: rgba(22, 21, 29, .94); color: #f2f2f6; overflow: hidden; transform-origin: 50% 100%;
   animation: pst-in 217ms var(--out) both; }
@@ -1071,6 +1071,6 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .pst-name { padding-left: 2px; font-weight: 700; font-size: 22px; letter-spacing: .01em; }
 .pst-body { height: 86px; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 0 18px 0 30px; }
 .pst-label { font-weight: 400; font-size: 21px; line-height: 24px; color: #e9e9ee; white-space: nowrap; }
-.pst-time { font-weight: 700; font-size: 40px; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
-.pst.stop .pst-time { color: var(--team, #fff); letter-spacing: .12em; }
-.pst.final .pst-time { font-size: 31px; letter-spacing: -.01em; } .pst.final .pst-body { padding: 0 14px 0 28px; gap: 8px; } /* 실측 PER 28.905: 셋째 자리까지는 작게 */
+.pst-time { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 42px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pst.stop .pst-time { color: var(--team, #fff); font-size: 46px; letter-spacing: .1em; } /* 실측 PIA 5.2: 숫자가 IN PIT보다 크고 자간 넓음 */
+.pst.final .pst-time { font-size: 34px; letter-spacing: -.04em; } .pst.final .pst-body { padding: 0 14px 0 28px; gap: 8px; } /* 실측 PER 28.905: 셋째 자리까지는 작게 */
