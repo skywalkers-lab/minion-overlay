@@ -413,11 +413,11 @@ body.has-timing-sponsor .lt-tag { display: block; }
 .sf.leaving { animation: fade-out 150ms linear both; } /* 9f */
 
 /* ───────── 랩 결과 카드 (중계 3-4) ───────── */
-.result-card-layer { position: absolute; left: 570px; top: 942px; }
-.rc { position: absolute; left: 0; top: 0; width: 780px; }
+.result-card-layer { position: absolute; left: 569px; top: 945px; } /* 카타르 실측: 569–1351 × 945–1033 */
+.rc { position: absolute; left: 0; top: 0; width: 782px; }
 .rc-body {
-  position: relative; height: 93px; overflow: hidden;
-  display: grid; grid-template-columns: 75px minmax(190px, auto) 1fr 110px; align-items: center;
+  position: relative; height: 88px; overflow: hidden;
+  display: grid; grid-template-columns: 79px minmax(190px, auto) 1fr 110px; align-items: center;
   background-color: rgba(28, 30, 44, .93);
   background-image: linear-gradient(105deg, transparent 62%, rgba(255,255,255,.035) 62% 74%, transparent 74%);
   transform-origin: 50% 100%;
@@ -425,15 +425,15 @@ body.has-timing-sponsor .lt-tag { display: block; }
 }
 /* 05_result_card: 기하 18f, 팀 색 하프톤은 f81–102(21f)에 걸쳐 식고, 순위 칸은 줄무늬 하프톤 → 단색으로 채워지며 숫자가 커짐 */
 .rc-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 350ms linear both; animation-delay: 300ms; }
-.rc-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 44px; background-color: rgba(255,255,255,.06);
+.rc-pos { height: 100%; box-sizing: border-box; padding-top: 8px; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 50px; background-color: rgba(255,255,255,.06);
   animation: rc-wipe 160ms var(--out) both; animation-delay: 120ms; }
 .rc-pos.p1, .rc-pos.elim { animation: rc-wipe 160ms var(--out) both, rc-fill 650ms linear both; animation-delay: 120ms, 0ms; }
-@keyframes rc-fill { 0%, 45% { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.25) 0 2px, transparent 2px 5px); background-color: color-mix(in srgb, var(--accent) 50%, transparent); font-size: 32px; } 100% { font-size: 44px; } }
+@keyframes rc-fill { 0%, 45% { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.25) 0 2px, transparent 2px 5px); background-color: color-mix(in srgb, var(--accent) 50%, transparent); font-size: 36px; } 100% { font-size: 50px; } }
 .rc-pos.elim { background: #6d0f1f repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 7px); }
 .rc-pos.p1 { background: #e10600; }
 @keyframes rc-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-.rc-who { padding: 0 18px 0 14px; line-height: 1; animation: rc-wipe 200ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 160ms; white-space: nowrap; }
-.rc-who .f { font-size: 22px; font-weight: 400; color: rgba(255,255,255,.88); }
+.rc-who { padding: 3px 18px 0 9px; line-height: 1; animation: rc-wipe 200ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 160ms; white-space: nowrap; }
+.rc-who .f { font-size: 24.5px; font-weight: 400; color: rgba(255,255,255,.88); }
 .rc-who .l { font-size: 31px; font-weight: 700; letter-spacing: .01em; margin-top: 1px; }
 .rc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 17px; font-weight: 400; letter-spacing: .01em; color: rgba(255,255,255,.92); } /* 실측 WILLIAMS 97×13, 보통 굵기 */
 .rc-who .tm img { height: 15px; max-width: 26px; object-fit: contain; }
