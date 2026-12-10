@@ -1132,8 +1132,9 @@ function bbSide(d, side) {
   const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
   const tm = el('div', 'tm');
   const nm = el('span', null, d.teamName);
-  if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; if (side === 'a') tm.append(im, nm); else tm.append(nm, im); }
-  else tm.append(nm);
+  // 팀 로고 (참고 디자인: 왼쪽은 이름 앞, 오른쪽은 뒤). 파일이 없으면 지운다
+  const im = el('img'); im.onerror = () => im.remove(); im.src = `/assets/teams/${d.teamKey}.png`;
+  if (side === 'a') tm.append(im, nm); else tm.append(nm, im);
   who.append(el('div', 'f', d.firstName.toUpperCase()), last, tm);
   const pos = el('b', 'bb-pos', String(d.position));
   if (side === 'a') s.append(pos, who); else s.append(who, pos);
