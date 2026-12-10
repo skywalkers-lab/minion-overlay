@@ -460,8 +460,8 @@ body.result-card-on .lap-timers { opacity: 0; }
 .ls { position: absolute; left: 0; top: 0; width: 244px; }
 /* 02_speedbox: 거의 선 하나 같은 45° 띠가 평행사변형으로 펼쳐짐 18f + 빨간 하프톤 식음 12f, 스폰서 탭은 +3f부터 36f 와이프 */
 .ls-body {
-  position: relative; height: 180px; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 92%, 96% 100%, 0 100%);
-  background: linear-gradient(160deg, rgba(58, 18, 30, .94), rgba(26, 24, 34, .94) 70%);
+  position: relative; height: 180px; overflow: hidden; /* 실측: 네 모서리 모두 직각 */
+  background: linear-gradient(180deg, rgba(42, 40, 42, .95) 0, rgba(37, 36, 41, .95) 52px, rgba(31, 30, 40, .95) 120px, rgba(22, 21, 31, .95) 100%); /* 카타르 실측: 무채색, 아래로 어두워짐 */
   transform-origin: 0 100%;
   animation: ls-flip 300ms var(--out) both;
 }
@@ -471,23 +471,23 @@ body.result-card-on .lap-timers { opacity: 0; }
   100% { transform: none; opacity: 1; }
 }
 .ls-led { position: absolute; inset: 0; pointer-events: none; background-color: #c4122b; background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 200ms linear both; animation-delay: 200ms; }
-.ls-head { position: relative; height: 40px; line-height: 42px; padding-left: 16px; border-bottom: 1px solid rgba(255,255,255,.14); font-weight: 700; font-size: 21px; overflow: hidden; }
+.ls-head { position: relative; height: 52px; line-height: 56px; border-bottom: 1px solid rgba(255,255,255,.14); font-weight: 700; font-size: 32px; overflow: hidden; } /* 실측: 머리 52px, 이름 가운데 대문자 23px */
 /* 헤더 LIVE SPEED → 이름: 글자 단위로 왼쪽부터 교체 18f */
-.ls-head span { position: absolute; left: 16px; top: 0; transition: clip-path 300ms steps(9, end); white-space: nowrap; }
+.ls-head span { position: absolute; left: 0; right: 0; text-align: center; top: 0; transition: clip-path 300ms steps(9, end); white-space: nowrap; }
 .ls-head .live { clip-path: inset(0 0 0 0); }
 .ls-head .name { clip-path: inset(0 100% 0 0); letter-spacing: .02em; }
 .ls.named .ls-head .live { clip-path: inset(0 0 0 100%); }
 .ls.named .ls-head .name { clip-path: inset(0 0 0 0); }
-.ls-row { display: flex; align-items: baseline; gap: 10px; padding-left: 16px; }
+.ls-row { position: absolute; left: 0; display: flex; align-items: baseline; gap: 20px; } /* 실측: 숫자 오른쪽 끝 x+124, 단위 x+146 */
 /* 카타르 퀄리·브라질 FP3 실측: 속도 숫자와 단위는 각진 KH Interference(순위 숫자 서체). km/h는 굵게(대문자 37px), mph는 보통(35px) */
-.ls-row .led { font-family: 'Position', 'Display', sans-serif; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 1.9em; }
+.ls-row .led { font-family: 'Position', 'Display', sans-serif; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; width: 127px; text-align: right; }
 .ls-row .u { font-family: 'Position', 'Display', sans-serif; }
 /* 200 km/h 이상이면 빨강, 미만이면 흰색 (즉시 전환) */
-.ls-row.big { height: 66px; align-items: center; } .ls-row.big .led { font-size: 56px; line-height: 60px; }
-.ls-row.small { height: 58px; align-items: center; } .ls-row.small .led { font-size: 51px; line-height: 52px; font-weight: 400; color: #d8d8dc; }
-.ls.fast .ls-row.big .led { color: #e02020; } .ls.fast .ls-row.small .led { color: #c51d2e; }
-.ls-row .u { font-weight: 700; font-size: 21px; }
-.ls-row.small .u { font-weight: 400; font-size: 20px; color: rgba(255,255,255,.85); }
+.ls-row.big { top: 65px; } .ls-row.big .led { font-size: 54.5px; line-height: 50px; } /* 대문자 36px, 기준선 y+103 */
+.ls-row.small { top: 123px; } .ls-row.small .led { font-size: 44.5px; line-height: 50px; font-weight: 400; color: #d8d8dc; } /* 대문자 31px, 기준선 y+158 */
+.ls.fast .ls-row.big .led { color: #d42a11; } .ls.fast .ls-row.small .led { color: #a32718; } /* 실측 색 */
+.ls-row .u { font-weight: 700; font-size: 28px; } /* KM/H 대문자 20px */
+.ls-row.small .u { font-weight: 400; font-size: 26px; color: rgba(255,255,255,.85); } /* MPH 대문자 18px */
 .ls-tag { position: absolute; left: 64px; width: 179px; bottom: 100%; margin-bottom: 7px; height: 27px; padding: 3px 12px; background: #1b8ee0; display: none; }
 .ls-tag img { height: 21px; }
 body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms linear both, fade-out 150ms linear forwards; animation-delay: 350ms, 8000ms; }

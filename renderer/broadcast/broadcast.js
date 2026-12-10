@@ -659,6 +659,8 @@ let lsCur = null;
 const speedSponsor = new Image();
 speedSponsor.onload = () => document.body.classList.add('has-speed-sponsor');
 speedSponsor.src = '/assets/brand/speed-sponsor.png';
+const measureCtx = document.createElement('canvas').getContext('2d');
+function textWidth(t, font) { measureCtx.font = font; return measureCtx.measureText(t).width; }
 function renderLiveSpeed(v) {
   const layer = $('liveSpeed');
   if (lsCur && (!v || v.id !== lsCur.id)) {
@@ -682,7 +684,13 @@ function renderLiveSpeed(v) {
   lsCur.el.classList.toggle('named', v.header === 'name');
   lsCur.el.classList.toggle('onb', v.variant === 'onboard');
   lsCur.el.classList.toggle('fast', v.gauge.speedKmh >= 200);
-  setText(lsCur.hn, v.gauge.name);
+  if (lsCur.hn.textContent !== v.gauge.name) {
+    setText(lsCur.hn, v.gauge.name);
+    // 실측: 이름은 가운데 32px(대문자 23px). 긴 이름은 판 안(214px)에 들어오게 줄인다
+    const hn = lsCur.hn; hn.style.fontSize = '';
+    const w = textWidth(v.gauge.name, `700 32px Display`) * 1.02; // letter-spacing .02em
+    if (w > 214) hn.style.fontSize = `${(32 * 214 / w).toFixed(1)}px`;
+  }
   lsCur.hn.style.color = v.gauge.teamColor;
   setText(lsCur.kv, String(v.gauge.speedKmh));
   setText(lsCur.mv, String(v.gauge.speedMph));
