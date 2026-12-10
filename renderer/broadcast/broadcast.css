@@ -381,10 +381,10 @@ body.has-timing-sponsor .lt-tag { display: block; }
 .rows.snap .row, .rows.snap .elim-label { transition-duration: 70ms !important; }
 
 /* ───────── 최고 섹터 플래그 (중계 3-3) ───────── */
-.sector-flag-layer { position: absolute; left: 384px; top: 42px; }
-.sf { position: absolute; left: 0; top: 0; width: 390px; height: 50px; --purple: #a51fd8; }
+.sector-flag-layer { position: absolute; left: 380px; top: 42px; } /* 카타르 실측(1294s): 380–773 × 42–109, 보라 칸 142px */
+.sf { position: absolute; left: 0; top: 0; width: 394px; height: 68px; --purple: #a51fd8; }
 .sf-sec {
-  position: absolute; left: 0; top: 10px; width: 390px; height: 30px; overflow: hidden;
+  position: absolute; left: 0; top: 19px; width: 394px; height: 30px; overflow: hidden;
   background-color: var(--purple);
   background-image: repeating-linear-gradient(-60deg, rgba(255,255,255,.07) 0 6px, transparent 6px 22px);
   transform-origin: 50% 50%; /* 가운데에서 좌우로 넓어짐 (04b_sector_flag) */
@@ -397,19 +397,19 @@ body.has-timing-sponsor .lt-tag { display: block; }
   100% { transform: none; opacity: 1; }
 }
 .sf-led { position: absolute; inset: 0; background-color: var(--purple); background-image: radial-gradient(circle, rgba(255,255,255,.35) 36%, transparent 42%); background-size: 5px 5px; animation: led-cool 120ms linear both; animation-delay: 330ms; }
-.sf-sec .lbl { position: absolute; left: 0; right: 0; top: 0; line-height: 31px; text-align: center; font-weight: 700; font-size: 19px; letter-spacing: .05em; transition: top 260ms, line-height 260ms, font-size 260ms, text-align 0s 130ms, padding 260ms; }
-.sf-sec .t { position: absolute; left: 10px; top: 20px; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(10px); transition: opacity 180ms 120ms, transform 220ms 120ms cubic-bezier(.2,.8,.2,1); }
-.sf.expanded .sf-sec { width: 135px; height: 50px; top: 0; }
-.sf.expanded .sf-sec .lbl { top: 3px; line-height: 20px; font-size: 16px; text-align: left; padding-left: 10px; }
+.sf-sec .lbl { position: absolute; left: 0; right: 0; top: 0; line-height: 31px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-size: 24px; letter-spacing: -.025em; transition: top 260ms, line-height 260ms, font-size 260ms, text-align 0s 130ms, padding 260ms; }
+.sf-sec .t { position: absolute; left: 0; right: 0; top: 32px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-size: 36px; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(10px); transition: opacity 180ms 120ms, transform 220ms 120ms cubic-bezier(.2,.8,.2,1); }
+.sf.expanded .sf-sec { width: 142px; height: 68px; top: 0; }
+.sf.expanded .sf-sec .lbl { top: 10px; line-height: 24px; } /* 실측: SECTOR 1 글자 높이 17px(KH), 기록 25px, 둘 다 가운데 */
 .sf.expanded .sf-sec .t { opacity: 1; transform: none; }
 .sf-name {
-  position: absolute; left: 135px; top: 0; width: 255px; height: 50px; overflow: hidden;
+  position: absolute; left: 142px; top: 0; width: 252px; height: 68px; overflow: hidden; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-right: 6px; box-sizing: border-box;
   background: rgba(30, 30, 36, .92) linear-gradient(100deg, transparent 55%, rgba(255,255,255,.04) 55% 70%, transparent 70%);
   clip-path: inset(0 100% 0 0); transition: clip-path 260ms cubic-bezier(.2,.8,.2,1) 80ms;
 }
 .sf.expanded .sf-name { clip-path: inset(0 0 0 0); }
-.sf-name .n { position: absolute; left: 22px; top: 0; line-height: 54px; font-weight: 700; font-size: 26px; letter-spacing: .02em; }
-.sf-name .num { font-family: 'Number', 'Display', sans-serif; position: absolute; right: 10px; top: -10px; font-style: normal; font-weight: 900; font-size: 66px; line-height: 1; color: transparent; -webkit-text-stroke: 1.5px; opacity: .45; }
+.sf-name .n { order: 1; font-weight: 700; font-size: 30.5px; line-height: 1; letter-spacing: .01em; padding-top: 2px; margin-right: 5px; } /* 실측: NORRIS 136×23, 오른쪽 끝 715 */
+.sf-name .num { order: 2; font-family: 'Number', 'Display', sans-serif; font-style: normal; font-weight: 700; font-size: 82px; line-height: .8; color: rgba(0,0,0,.12); -webkit-text-stroke: 1.5px; opacity: .5; } /* 실측: 번호 높이 약 59px, 오른쪽 끝 765 */
 .sf.leaving { animation: fade-out 150ms linear both; } /* 9f */
 
 /* ───────── 랩 결과 카드 (중계 3-4) ───────── */
