@@ -699,8 +699,9 @@ function renderLiveSpeed(v) {
 // ───────── 헤일로 HUD (중계 2장, 2026 온보드) ─────────
 // 가운데 원(속도·BOOST·OVERTAKE·mph·배터리), 왼쪽 RECHARGE·BRAKE, 오른쪽 DEPLOY·THROTTLE·ACTIVE AERO, 위로 헤일로 가이드 선.
 // 부팅: 팀 색 링 깜빡임 → 원판 확장 → 흰 링 → 숫자 → 양옆 패널·가이드 선 (약 1초). 퇴장은 컷.
-const haloPos = (params.get('halo') ?? '960,560,1').split(',').map(Number);
-$('halo').style.transform = `translate(${haloPos[0] || 960}px, ${haloPos[1] || 560}px) scale(${haloPos[2] || 1})`;
+// 기본 위치 = 실측 원 중심 (카타르 퀄리 PIASTRI ≈1092,520 · 브라질 FP3 ANTONELLI ≈1087,520)
+const haloPos = (params.get('halo') ?? '1090,520,1').split(',').map(Number);
+$('halo').style.transform = `translate(${haloPos[0] || 1090}px, ${haloPos[1] || 520}px) scale(${haloPos[2] || 1})`;
 let haloCur = null;
 function slats(cls) {
   const box = el('div', `h-slats ${cls}`);
@@ -748,7 +749,11 @@ function renderHalo(h) {
     const rpmPath = Array.from({ length: 11 }, (_, k) => { const i = -0.6 + k * 0.92; return `${k ? 'L' : 'M'}${gx(i) - 6} ${gy(i) + 30}`; }).join(' ');
     gears.insertAdjacentHTML('beforeend', `<svg class="rpm" width="700" height="300" viewBox="0 0 700 300"><path class="bg" pathLength="1" d="${rpmPath}"/><path class="fg" pathLength="1" d="${rpmPath}"/></svg>`);
     gears.append(el('span', 'cap0', '0'), el('span', 'cap15', '15'), el('span', 'lblG', 'GEARS'), el('span', 'lblR', 'RPM X1000'));
-    root.append(boot, disc, left, right, aero, turn, plate, gears, core);
+    // 가운데 원과 양옆 게이지는 헤일로 원근 때문에 세로로 약 0.8 눌려 보인다 (실측 원 200×160)
+    const mid = el('div', 'h-mid'); mid.append(boot, disc, left, right, core);
+    // 헤일로 오른쪽 곡면의 aramco 탭 (FP3 1392s 실측: 중심 (+491,+75), 길이 175, 28° 기울기)
+    const spons = el('div', 'h-spons'); const si = el('img'); si.src = speedSponsor.src; spons.append(si);
+    root.append(aero, turn, plate, spons, gears, mid);
     layer.append(root);
     haloCur = { id: h.id, el: root, spd, mph, boost, ot, batFill, rec, dep, br: br.list, th: th.list, aero, lit: { br: -1, th: -1 },
       ahead, me, gList, rpm: gears.querySelector('.rpm .fg'), gear: null };
