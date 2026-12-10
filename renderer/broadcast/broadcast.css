@@ -430,7 +430,7 @@ body.has-timing-sponsor .lt-tag { display: block; }
 .rc-who { padding: 0 18px 0 14px; line-height: 1; animation: rc-wipe 200ms cubic-bezier(.2,.8,.2,1) both; animation-delay: 160ms; white-space: nowrap; }
 .rc-who .f { font-size: 22px; font-weight: 400; color: rgba(255,255,255,.88); }
 .rc-who .l { font-size: 31px; font-weight: 700; letter-spacing: .01em; margin-top: 1px; }
-.rc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 15px; font-weight: 700; color: rgba(255,255,255,.85); }
+.rc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 17px; font-weight: 400; letter-spacing: .01em; color: rgba(255,255,255,.92); } /* 실측 WILLIAMS 97×13, 보통 굵기 */
 .rc-who .tm img { height: 15px; max-width: 26px; object-fit: contain; }
 .rc-mid { text-align: center; animation: lt-fade 200ms both; animation-delay: 200ms; }
 .rc-mid .g { font-weight: 700; font-size: 40px; color: #ffd600; font-variant-numeric: tabular-nums; line-height: 1.05; }
@@ -762,9 +762,9 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .bc-who { padding-left: 14px; line-height: 1; white-space: nowrap; overflow: hidden; }
 .bc-who .f { font-size: 20px; color: rgba(255,255,255,.9); }
 .bc-who .l { font-size: 32px; font-weight: 700; letter-spacing: .01em; margin-top: 1px; }
-.bc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); }
-.bc-who .tm img { height: 14px; max-width: 24px; object-fit: contain; }
-.bc-num { font-family: 'Number', 'Display', sans-serif; justify-self: end; padding-right: 26px; font-weight: 700; font-size: 72px; font-style: italic; line-height: 1; color: color-mix(in srgb, var(--accent) 35%, transparent); -webkit-text-stroke: 2px var(--accent); }
+.bc-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 17px; font-weight: 400; letter-spacing: .01em; color: rgba(255,255,255,.92); } /* 실측: 팀 이름은 보통 굵기 (RED BULL RACING ≈ 175px) */
+.bc-who .tm img { height: 16px; max-width: 24px; object-fit: contain; }
+.bc-num { font-family: 'Number', 'Display', sans-serif; justify-self: end; padding-right: 26px; font-weight: 700; font-size: 98px; font-style: normal; line-height: .8; color: color-mix(in srgb, var(--accent) 35%, transparent); -webkit-text-stroke: 2px var(--accent); } /* 실측: 번호는 기울지 않음, 높이 약 64px */
 .bc-tag { position: absolute; left: 4px; bottom: 100%; margin-bottom: 2px; height: 22px; padding: 3px 10px; background: rgba(18,18,22,.95); display: none; }
 .bc-tag img { height: 16px; }
 body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
@@ -1037,9 +1037,9 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
    1000×1000 칸, 트랙 800×800: 흰 테두리 20 + 안쪽 비움 31 (두 줄 윤곽), 빨간 출발선 10×70, 차 점은 흰 테두리.
    화면 오른쪽 위 340px, 반투명 남색 바탕. 등장·퇴장은 VymaxCore 공통 0.5초 */
 .tm-layer { position: absolute; right: 40px; top: 300px; width: 340px; height: 340px; }
-.tm { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(16, 18, 29, .78), rgba(16, 18, 29, .55) 70%, transparent 72%); animation: bf-in 500ms linear both; }
-.tm.leaving { animation: bf-out 500ms linear both; }
-.tm svg { width: 100%; height: 100%; overflow: visible; }
+.tm-layer > .tm { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(16, 18, 29, .78), rgba(16, 18, 29, .55) 70%, transparent 72%); animation: bf-in 500ms linear both; }
+.tm-layer > .tm.leaving { animation: bf-out 500ms linear both; }
+.tm-layer > .tm svg { width: 100%; height: 100%; overflow: visible; }
 .tm-border { fill: none; stroke: #fff; stroke-width: 34; stroke-linejoin: round; }
 .tm-inner { fill: none; stroke: #10121d; stroke-width: 16; stroke-linejoin: round; }
 .tm-start { stroke: #ff0000; stroke-width: 10; }
