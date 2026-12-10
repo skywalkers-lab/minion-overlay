@@ -714,9 +714,9 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
   72%  { transform: translateX(0); }
   100% { transform: translateX(0); }
 }
-.ltg .tx { position: relative; z-index: 3; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 30px; letter-spacing: .01em;
+.ltg .tx { position: relative; top: 1px; z-index: 3; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 29px; letter-spacing: .015em;
   animation: ltg-text 60ms steps(2) both; animation-delay: 300ms; }
-.ltg .tx b { font-size: 46px; font-weight: 900; line-height: 1; }
+.ltg .tx b { font-size: 46px; font-weight: 700; line-height: 1; transform: scaleX(.86); margin: 0 -2px; } /* 실측: 굵게(Black 아님), 폭 ~86% */
 @keyframes ltg-text { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
 .ltg.leaving { animation: fade-out 200ms linear both; }
 .row.battle .team { background: var(--team, #1c1c28); } /* 실측: 로고 칸은 팀 색 */
