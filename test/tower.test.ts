@@ -247,3 +247,24 @@ test('레이스 자동 순환: INTERVAL → 이름 → GAINED/LOST → 이름 �
   assert.deepEqual(seq, ['interval', 'names', 'gainedLost', 'names', 'leader', 'names', 'currentTyre', 'names']);
   assert.equal(rotationMode(t + 1), 'interval'); // 한 바퀴 뒤 다시 처음
 });
+
+test('pit phase: a green-flag pit entry shows CURRENT TYRE then PIT STOPS, then back to rotation, with cooldown', async () => {
+  const { PitPhaseTracker, PIT_PHASE_COOLDOWN_S } = await import('../src/logic/tower.ts');
+  const mk = (time: number, pit: number) => ({
+    sessionTime: time,
+    session: { sessionType: 15, safetyCarStatus: 0 },
+    cars: [
+      { index: 0, lap: { carPosition: 1, currentLapNum: 27, pitStatus: 0, resultStatus: 2 } },
+      { index: 1, lap: { carPosition: 2, currentLapNum: 27, pitStatus: pit, resultStatus: 2 } },
+    ],
+  }) as any;
+  const t = new PitPhaseTracker();
+  assert.equal(t.update(mk(1000, 0)), null);
+  assert.equal(t.update(mk(1001, 1)), 'names');
+  assert.equal(t.update(mk(1015, 1)), 'currentTyre');
+  assert.equal(t.update(mk(1065, 0)), 'pitStops');
+  assert.equal(t.update(mk(1200, 0)), null);
+  assert.equal(t.update(mk(1210, 1)), null); // cooldown
+  t.update(mk(1220, 0));
+  assert.equal(t.update(mk(1001 + PIT_PHASE_COOLDOWN_S, 1)), 'names');
+});

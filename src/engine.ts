@@ -1,13 +1,14 @@
 import { EventEmitter } from 'node:events';
 import { parsePacket, PacketParseError } from './parser/packets.ts';
 import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
-import { buildTower, defaultTowerControls, WarningTracker, type TowerControls } from './logic/tower.ts';
+import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
 import type { OnboardStyle } from './viewmodel/types.ts';
 import { TeamRadioDirector } from './logic/teamRadio.ts';
 import { PitWindowDirector } from './logic/pitWindow.ts';
+import { PitStopTimerDirector } from './logic/pitStopTimer.ts';
 import { FastestSectorsDirector } from './logic/fastestSectors.ts';
 import { SpeedTrapDirector } from './logic/speedTrap.ts';
 import { SessionInfoDirector } from './logic/sessionInfo.ts';
@@ -40,7 +41,9 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private onboardStyle: OnboardStyle = 'halo';
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
+  private readonly pitStopTimer = new PitStopTimerDirector();
   private readonly warnings = new WarningTracker();
+  private readonly pitPhase = new PitPhaseTracker();
   private readonly speedTrap = new SpeedTrapDirector();
   private readonly sessionInfo = new SessionInfoDirector();
   private readonly trackMap = new TrackMapDirector();
@@ -94,7 +97,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
 
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
-    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state));
+    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state));
     const { battle, ...race } = this.race.build(this.state, focusCarIndex(this.state, hl));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
@@ -111,6 +114,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
+      pitStopTimer: this.pitStopTimer.build(this.state),
       fastestSectors: this.sectors.build(this.state),
       speedTrap: this.speedTrap.build(this.state),
       sessionInfo: this.sessionInfo.build(this.state),

@@ -356,6 +356,7 @@ function renderOthers(vm) {
   renderTrackMap(vm.trackMap ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
+  renderPitStopTimer(vm.pitStopTimer ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
 }
 
@@ -1147,6 +1148,30 @@ function renderPitWindow(w) {
   if (pwCur.lap.textContent !== range) pwCur.lap.textContent = range;
   const t = w.tyre ?? '—';
   if (pwCur.tyre.textContent !== t) { pwCur.tyre.textContent = t; pwCur.tyre.className = `pw-tyre t-${(w.tyre ?? 'none').toLowerCase()}`; }
+}
+
+// ───────── PIT STOP TIMER (멕시코 레이스 실측: 오른쪽 아래, 순위·로고·성 / IN PIT·STOP 시간) ─────────
+let pstCur = null;
+function renderPitStopTimer(p) {
+  const layer = $('pitStopTimer');
+  if (pstCur && (!p || p.id !== pstCur.id)) { const old = pstCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); pstCur = null; }
+  if (!p) return;
+  if (!pstCur) {
+    const root = el('div', 'pst');
+    root.style.setProperty('--team', p.teamColor);
+    const head = el('div', 'pst-head');
+    const logo = el('span', 'pst-logo');
+    if (teamLogoOk.get(p.teamKey)) { const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); } else logo.append(el('i', 'chip'));
+    head.append(el('b', 'pst-pos', String(p.position)), logo, el('span', 'pst-name', p.lastName));
+    const body = el('div', 'pst-body');
+    body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));
+    root.append(head, body);
+    layer.append(root);
+    pstCur = { id: p.id, el: root, label: body.querySelector('.pst-label'), time: body.querySelector('.pst-time'), pos: head.querySelector('.pst-pos') };
+  }
+  if (pstCur.label.textContent !== p.label) { pstCur.label.textContent = p.label; pstCur.el.classList.toggle('stop', p.label === 'STOP'); }
+  if (pstCur.time.textContent !== p.time) pstCur.time.textContent = p.time;
+  const pos = String(p.position); if (pstCur.pos.textContent !== pos) pstCur.pos.textContent = pos;
 }
 
 // ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────

@@ -21,10 +21,10 @@
     '.rc-body', '.ls-body',                               // 랩 결과·드라이버 정보 카드
     '.bc-body', '.du-head', '.du-body', '.bf-bg',         // 드라이버 비교·배틀
     '.tb-fia', '.tb-who', '.tb-red', '.tb-long', '.tb-alert', // 레이스 컨트롤·페널티·경고
-    '.ltg', '.pw', '.st', '.si',                          // 남은 랩·피트 창·스피드 트랩·세션 정보
+    '.ltg', '.pw', '.st', '.si', '.pst-head', '.pst-body',                          // 남은 랩·피트 창·스피드 트랩·세션 정보
   ];
   // 여러 칸으로 된 그래픽은 무늬가 칸을 넘어 이어지게 바깥 상자를 기준으로 삼는다
-  const GROUPS = '[data-mbg-group], .tb, .duel, .lt-slot, .rc, .ls, .bc';
+  const GROUPS = '[data-mbg-group], .tb, .duel, .lt-slot, .rc, .ls, .bc, .pst';
   const FPS = 50, LOOP = 250, V = 0.8; // 실측: 50fps 영상, 250f 주기, 0.8px/f
   const CENTER = 1880;                   // 무늬 묶음 중심의 c(=x+y) 값. 패널 가운데로 이 부분이 지나가게 맞춘다
   const GROW = 40, SHRINK = 40;          // 두꺼워짐·얇아짐 길이 (f)

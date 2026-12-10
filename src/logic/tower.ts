@@ -67,7 +67,40 @@ function isListed(car: CarState): car is CarState & { lap: NonNullable<CarState[
 /** 세이프티카 중 자동 모드 순환 (초). 실측: 풀네임 약 2랩 → 피트 스톱 1랩 → 순위 변동 1랩 */
 export const SC_CYCLE = { namesS: 120, pitStopsS: 40, periodS: 200 } as const;
 
-export function resolveMode(state: RaceState, setting: TowerModeSetting): TowerMode {
+/**
+ * 피트 스톱 국면 (멕시코 레이스 실측, 10초 스틸): 그린 중 첫 정규 피트 스톱이 시작되자 타워가 CURRENT TYRE로 바뀌고
+ * (랩 27, 맥라렌 정비 장면과 같은 시각), 몇 대가 더 들어간 뒤 PIT STOPS(숫자만)가 약 1분 나온 뒤 간격으로 돌아갔다 (랩 29).
+ * 순서: 풀네임 10초 → CURRENT TYRE 40초 → 풀네임 10초 → PIT STOPS 60초 → 풀네임 10초 → 다시 순환. 한 번 나오면 5분 동안은 다시 안 나온다.
+ */
+export const PIT_PHASE: ReadonlyArray<readonly [TowerMode, number]> = [
+  ['names', 10], ['currentTyre', 40], ['names', 10], ['pitStops', 60], ['names', 10],
+];
+export const PIT_PHASE_COOLDOWN_S = 300;
+const PIT_PHASE_LEN = PIT_PHASE.reduce((a, [, s]) => a + s, 0);
+
+export class PitPhaseTracker {
+  private since: number | null = null;
+  private inLane = new Set<number>();
+
+  /** 그린 레이스에서 차가 새로 피트 레인에 들어가면 국면을 시작한다. 지금 국면이면 그 모드를 돌려준다 */
+  update(state: RaceState): TowerMode | null {
+    const now = state.sessionTime;
+    const green = isRaceType(state.session?.sessionType) && (state.session?.safetyCarStatus ?? 0) === SafetyCarStatus.None;
+    const lead = state.cars.find((c) => c.lap?.carPosition === 1);
+    const lane = new Set(state.cars.filter((c) => c.lap && c.lap.pitStatus !== PitStatus.None && c.lap.resultStatus === ResultStatus.Active).map((c) => c.index));
+    const entered = [...lane].some((i) => !this.inLane.has(i));
+    this.inLane = lane;
+    if (this.since !== null && now < this.since) this.since = null; // 되감기
+    if (green && entered && (lead?.lap?.currentLapNum ?? 0) > 1 && (this.since === null || now - this.since >= PIT_PHASE_COOLDOWN_S)) this.since = now;
+    if (this.since === null || !green) return null;
+    let t = now - this.since;
+    if (t >= PIT_PHASE_LEN) return null;
+    for (const [mode, s] of PIT_PHASE) { if (t < s) return mode; t -= s; }
+    return null;
+  }
+}
+
+export function resolveMode(state: RaceState, setting: TowerModeSetting, pitPhase: TowerMode | null = null): TowerMode {
   if (setting !== 'auto') return setting;
   if (isTimedSession(state.session?.sessionType)) return 'qualifying';
   if (state.session?.safetyCarStatus === SafetyCarStatus.FormationLap) return 'startingTyres';
@@ -80,6 +113,7 @@ export function resolveMode(state: RaceState, setting: TowerModeSetting): TowerM
     // 1랩은 풀네임 (Las Vegas 675s, VymaxCore LastNamesOnLap1)
     const lead = state.cars.find((c) => c.lap?.carPosition === 1);
     if (lead?.lap && lead.lap.currentLapNum <= 1) return 'names';
+    if (pitPhase) return pitPhase;
     return rotationMode(state.sessionTime);
   }
   return 'interval';
@@ -274,8 +308,8 @@ function badgesOf(state: RaceState, car: CarState, side: 'pit' | 'flag' | null, 
   return b;
 }
 
-export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set()): TowerVM {
-  const mode = resolveMode(state, controls.mode);
+export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set(), pitPhase: TowerMode | null = null): TowerVM {
+  const mode = resolveMode(state, controls.mode, pitPhase);
   const listed = state.cars.filter(isListed);
   const running = listed.filter((c) => !OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
   const out = listed.filter((c) => OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);

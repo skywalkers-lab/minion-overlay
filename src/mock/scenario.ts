@@ -25,6 +25,10 @@ import {
   type ParticipantInput,
 } from './encode.ts';
 
+/** 목업 피트 정차 구간 (레인 진입 후 초) */
+const PIT_BOX_FROM = 9.5;
+const PIT_BOX_TO = 12.0;
+
 export const MOCK_GRID: ParticipantInput[] = [
   { name: 'VERSTAPPEN', teamId: 478, raceNumber: 3 },
   { name: 'RUSSELL', teamId: 476, raceNumber: 63 },
@@ -220,7 +224,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         if (ahead && ahead.dist - c.dist > 40) speed = baseSpeed * 0.75;
       }
       if (c.pitRemaining > 0) {
-        speed = 22; // 피트 레인 제한 속도 (m/s)
+        // 피트 레인 제한 속도 (m/s), 9.5–12.0초 구간은 박스에 정차
+        speed = c.pitElapsed >= PIT_BOX_FROM && c.pitElapsed < PIT_BOX_TO ? 0 : 22;
         c.pitRemaining -= dt;
         c.pitElapsed += dt;
         if (c.pitRemaining <= 0) {
@@ -315,7 +320,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         lastLapTimeInMS: c.lastLapMs,
         currentLapTimeInMS: raceStarted ? t - c.lapStartT : 0,
         numPitStops: c.pitStops,
-        pitStatus: c.pitRemaining > 0 ? 1 : 0,
+        pitStatus: c.pitRemaining <= 0 ? 0 : c.pitElapsed >= PIT_BOX_FROM && c.pitElapsed < PIT_BOX_TO ? 2 : 1,
+        pitStopTimerInMS: c.pitRemaining > 0 && c.pitElapsed >= PIT_BOX_FROM ? Math.round((Math.min(c.pitElapsed, PIT_BOX_TO) - PIT_BOX_FROM) * 1000) : 0,
         pitLaneTimerActive: c.pitRemaining > 0 ? 1 : 0,
         pitLaneTimeInLaneInMS: c.pitRemaining > 0 ? Math.round(c.pitElapsed * 1000) : 0,
         resultStatus: c.retired ? ResultStatus.Retired : ResultStatus.Active,

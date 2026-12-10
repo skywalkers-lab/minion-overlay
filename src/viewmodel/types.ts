@@ -383,6 +383,19 @@ export interface PitWindowVM {
   tyre: TyreLabel | null;
 }
 
+/** 피트 스톱 타이머 (오른쪽 아래, 멕시코 실측) */
+export interface PitStopTimerVM {
+  id: string;
+  position: number;
+  lastName: string;
+  teamKey: string;
+  teamColor: string;
+  /** 'IN PIT' = 피트 레인 경과, 'STOP' = 정차 시간 */
+  label: 'IN PIT' | 'STOP';
+  /** 초, 소수 첫째 자리 */
+  time: string;
+}
+
 /** FASTEST SECTORS 패널 (연습·퀄리, 운영자 표시) */
 export interface FastestSectorsVM {
   id: string;
@@ -429,5 +442,6 @@ export interface OverlayVM {
   trackMap: TrackMapVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
+  pitStopTimer: PitStopTimerVM | null;
   fastestSectors: FastestSectorsVM | null;
 }
