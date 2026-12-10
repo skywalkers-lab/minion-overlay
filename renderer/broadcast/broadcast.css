@@ -810,7 +810,7 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 /* ───────── PIT WINDOW (AE 렌더 pit window.gif, 25fps 실측)
    등장: 기울어진 평면이 펴지며(f4→f12, 320ms) 빨간 하프톤 → 차콜로 식음(f12→f16, 160ms). 퇴장: 페이드 10f(400ms) */
 .pit-window-layer { position: absolute; left: 1690px; top: 112px; }
-.pw { position: relative; width: 200px; padding-bottom: 8px; background: #16161d; overflow: hidden; color: #f2f2f6; text-align: center;
+.pw { position: relative; width: 200px; height: 160px; box-sizing: border-box; background: #16161d; overflow: hidden; color: #f2f2f6; text-align: center;
   background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 9px 9px;
   transform-origin: 50% 50%; animation: pw-in 320ms var(--out) both; animation-delay: 120ms; }
 @keyframes pw-in {
@@ -818,18 +818,18 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
   10%  { opacity: .6; }
   100% { transform: none; opacity: 1; }
 }
-.pw-head { margin: 0 10px; padding: 8px 0 6px; border-bottom: 1px solid rgba(255,255,255,.25); font-size: 17px; letter-spacing: .02em; }
-.pw-lap { display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 6px 0 4px; }
-.pw-lap .l { font-family: 'Position', 'DisplayWide', 'Display', sans-serif; font-weight: 700; font-size: 18px; }
-.pw-lap b { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 34px; line-height: 1; letter-spacing: .02em; }
-.pw-tyre { margin: 2px 26px 6px; height: 31px; border-radius: 16px; display: grid; place-items: center; font-weight: 700; font-size: 18px; letter-spacing: .03em; }
-.pw-tyre.t-soft { background: #b8250f; color: #f0705a; }
+.pw-head { margin: 0 4px; height: 37px; box-sizing: border-box; padding-top: 11px; line-height: 16px; border-bottom: 1px solid rgba(255,255,255,.3); font-size: 16px; letter-spacing: .02em; } /* AE 템플릿(pit window.gif) ×0.8 실측: 폭 200, 높이 160, 줄 y36 */
+.pw-lap { display: flex; justify-content: center; align-items: baseline; gap: 8px; height: 50px; padding-top: 11px; box-sizing: border-box; }
+.pw-lap .l { font-family: 'Position', 'DisplayWide', 'Display', sans-serif; font-weight: 700; font-size: 21.5px; }
+.pw-lap b { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 37.5px; line-height: 1; letter-spacing: .02em; }
+.pw-tyre { margin: 6px 26px 0; height: 35px; border-radius: 18px; display: grid; place-items: center; font-weight: 700; font-size: 18px; letter-spacing: .03em; }
+.pw-tyre.t-soft { background: #97230a; color: #0a0000; }
 .pw-tyre.t-medium { background: #f3c400; color: #2a2400; }
 .pw-tyre.t-hard { background: #f4f4f6; color: #15151c; }
 .pw-tyre.t-inter { background: #2aa84a; color: #e8ffe8; }
-.pw-tyre.t-wet { background: #1167b1; color: #e8f2ff; }
+.pw-tyre.t-wet { background: #055d93; color: #fff; }
 .pw-tyre.t-none { background: #3a3a44; color: #bbb; }
-.pw-cur { font-size: 14px; letter-spacing: .04em; color: #d8d8e0; }
+.pw-cur { margin-top: 10px; font-size: 12.5px; letter-spacing: .04em; color: #e4e4ea; }
 .pw-led { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background-color: #7a1712;
   background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 160ms linear both; animation-delay: 440ms; }
 .pw.leaving { animation: fade-out 400ms linear both; }
