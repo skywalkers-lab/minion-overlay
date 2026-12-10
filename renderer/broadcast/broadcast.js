@@ -1203,6 +1203,31 @@ function renderTeamRadio(r) {
 
 connect();
 
+// 사용자가 준 아이콘·로고를 캔버스로 다시 칠한다: 흰 부분만 남기고(map으로 색 지정) 나머지는 투명
+function recolorImage(src, rgb, done) {
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height); const px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const lo = Math.min(px[i], px[i + 1], px[i + 2]);
+      const a = rgb ? px[i + 3] : Math.round(px[i + 3] * Math.max(0, Math.min(1, (lo - 140) / 100)));
+      const [r, gg, b] = rgb ?? [255, 255, 255];
+      px[i] = r; px[i + 1] = gg; px[i + 2] = b; px[i + 3] = a;
+    }
+    g.putImageData(d, 0, 0); done(c.toDataURL());
+  };
+  im.src = src;
+}
+// 타워 패스티스트 랩 배지: 사용자 스톱워치 아이콘(흰 부분만)을 실측 보라 칸 위에
+recolorImage('/assets/brand/fastest-icon.png', null, (url) => {
+  document.body.style.setProperty('--fl-icon', `url(${url})`); document.body.classList.add('has-fl-icon');
+});
+// 피트 윈도우 아래 'powered by aws' 띠 (AE 템플릿): 로고 전체를 짙은 색으로
+let awsUrl = null;
+recolorImage('/assets/brand/sponsors/aws.png', [22, 22, 24], (url) => { awsUrl = url; document.body.classList.add('has-aws'); });
+
 // ───────── PIT WINDOW (AE 렌더 pit window.gif) ─────────
 let pwCur = null;
 function renderPitWindow(w) {
@@ -1215,7 +1240,9 @@ function renderPitWindow(w) {
     const head = el('div', 'pw-head', 'PIT WINDOW');
     const lap = el('div', 'pw-lap'); lap.append(el('span', 'l', 'LAP'), el('b', null, range));
     const tyre = el('div', `pw-tyre t-${(w.tyre ?? 'none').toLowerCase()}`, w.tyre ?? '—');
-    root.append(head, lap, tyre, el('div', 'pw-cur', 'CURRENT TYRE'), el('i', 'pw-led'));
+    const foot = el('div', 'pw-foot'); foot.append(el('span', null, 'powered by'));
+    if (awsUrl) { const ai = el('img'); ai.src = awsUrl; foot.append(ai); }
+    root.append(head, lap, tyre, el('div', 'pw-cur', 'CURRENT TYRE'), foot, el('i', 'pw-led'));
     layer.append(root);
     pwCur = { id: w.id, el: root, lap: lap.querySelector('b'), tyre };
   }

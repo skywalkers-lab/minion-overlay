@@ -194,6 +194,8 @@ test('에셋 분류: Team Logos 폴더 정리본 우선, F2 제외', async () =>
   assert.equal(classifyAsset('/h/Photos/Tag Heuer Logo.png')?.target, 'brand/timing-sponsor.png');
   assert.equal(classifyAsset('/h/Team Logos/FIA Logo.png')?.target, 'brand/fia.png');
   assert.equal(classifyAsset('/h/sponser/Aramco_wei.png')?.target, 'brand/speed-sponsor.png');
+  assert.equal(classifyAsset('/h/Photos/Fastest Lap Icon.png')?.target, 'brand/fastest-icon.png');
+  assert.equal(classifyAsset('/h/sponser/aws.png')?.target, 'brand/sponsors/aws.png');
   assert.equal(classifyAsset('/h/sponser/dhl_logo.png')?.target, 'brand/sponsors/dhl.png');
   assert.equal(classifyAsset('/h/sponser/Crypto.com_logo.svg.png')?.target, 'brand/sponsors/crypto.png');
   assert.ok(classifyAsset('/h/Team Logos/Audi.png')!.score > classifyAsset('/x/2026audilogowhite.png')!.score);
