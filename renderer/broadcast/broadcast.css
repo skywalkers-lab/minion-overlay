@@ -488,8 +488,8 @@ body.result-card-on .lap-timers { opacity: 0; }
 .ls.fast .ls-row.big .led { color: #d42a11; } .ls.fast .ls-row.small .led { color: #a32718; } /* 실측 색 */
 .ls-row .u { font-weight: 700; font-size: 28px; } /* KM/H 대문자 20px */
 .ls-row.small .u { font-weight: 400; font-size: 26px; color: rgba(255,255,255,.85); } /* MPH 대문자 18px */
-.ls-tag { position: absolute; left: 64px; width: 179px; bottom: 100%; margin-bottom: 7px; height: 27px; padding: 3px 12px; background: #1b8ee0; display: none; }
-.ls-tag img { height: 21px; }
+.ls-tag { position: absolute; left: 62px; width: 182px; bottom: 100%; margin-bottom: 6px; height: 28px; padding: 2px 0 0 29px; background: #1b8ee0; display: none; }
+.ls-tag img { height: 24px; display: block; } /* 실측(라스베이거스 R_sb): 탭 1648–1829 × 752–779, aramco 글자 1681–1797 × 758–774 */
 body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms linear both, fade-out 150ms linear forwards; animation-delay: 350ms, 8000ms; }
 @keyframes ls-tag-in { from { opacity: .35; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
 .ls.leaving { animation: fade-out 150ms linear both; } /* 9f */

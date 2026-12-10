@@ -8,6 +8,8 @@
  *   fonts/number-medium|semibold|bold(-italic).ttf (Chakra Petch, 드라이버 번호)
  *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
  *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
+ *   brand/speed-sponsor.png  (Aramco 로고, 스피드 박스 위 파란 탭)
+ *   brand/sponsors/<이름>.png (sponsor(s)/sponser 폴더의 다른 스폰서 로고, 예: dhl, pirelli, rolex)
  *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
  *   flags/<국가 코드>.png    (Flags 폴더의 국기, 예: Flags/España.png → flags/es.png. 세션 정보 띠)
  *   bg/background.mp4        (Renders/Background_Animation.mp4, 그래픽 공용 움직이는 배경. 없으면 렌더러가 실측값으로 직접 그린다)
@@ -64,6 +66,14 @@ export function classifyAsset(file: string): AssetMatch | null {
   if (/^f1[ _-]?logo\.png$/i.test(base)) return { target: 'brand/logo.png', score: 0 };
   if (/^fia[ _-]?logo\.png$/i.test(base)) return { target: 'brand/fia.png', score: 0 };
   if (/^tag[ _-]?heuer[ _-]?logo\.png$/i.test(base)) return { target: 'brand/timing-sponsor.png', score: 0 };
+  if (/^aramco/i.test(base)) return { target: 'brand/speed-sponsor.png', score: 0 };
+  {
+    const folder = path.dirname(file).split(/[\\/]/).at(-1) ?? '';
+    if (/^spons[oe]rs?$/i.test(folder)) {
+      const slug = base.replace(/\.png$/i, '').split(/[ _.-]/)[0]!.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return slug ? { target: `brand/sponsors/${slug}.png`, score: 0 } : null;
+    }
+  }
   // 드라이버 헤드샷: Photos 폴더의 "<성>.png" (예: Photos/George Russell.png) → drivers/RUSSELL.png
   const parent = path.dirname(file).split(/[\\/]/).at(-1) ?? '';
   if (/^(photos?|drivers?|headshots?)$/i.test(parent)) {
