@@ -754,9 +754,52 @@ function buildHaloKit(h, kit) {
   const gap = el('div', 'hk-gap');
   hk.append(plate, ...slatL, ...slatR, capL, capR, batt, rpm, boost, ot, ...gears, spd, mph, pair, gap);
   root.append(hk);
-  return { id: h.id, el: root, kit: true, spd, mph, boost, ot, battEmpty, slatL, slatR, capL, capR, rpm, gears, ahead, me, gapEl: gap, lit: { br: -1, th: -1 }, gear: null };
+  const c = { id: h.id, el: root, kit: true, spd, mph, boost, ot, battEmpty, slatL, slatR, capL, capR, rpm, gears, ahead, me, gapEl: gap, lit: { br: -1, th: -1 }, gear: null, low: null };
+  if (kit.lower) c.low = buildHaloLower(kit.lower, hk, plate);
+  return c;
+}
+// 아래쪽 호 (그림 2 좌표, 그림 1 좌표로는 (-6, +166)): AERO 막대·%, 트랙 윤곽, 선두와 간격, 점선 위 구간 위치, 구간 이름 색, 구간 시간
+function buildHaloLower(L, hk, upperPlate) {
+  const K2 = L.K;
+  const low = el('div', 'hk-low');
+  const aero = hkMasked(L.aero, 'hk-aero');
+  aero.style.setProperty('--cx', `${K2.arcC[0] - L.aero.x}px`); aero.style.setProperty('--cy', `${K2.arcC[1] - L.aero.y}px`);
+  aero.style.setProperty('--a0', `${K2.aeroA[0]}deg`);
+  const pct = el('div', 'hk-pct');
+  const map = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  map.setAttribute('class', 'hk-map'); map.setAttribute('viewBox', '0 0 1000 1000'); map.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  map.innerHTML = '<polygon class="o"/><polygon class="i"/>';
+  const gap = el('div', 'hk-lgap');
+  const labs = L.lab.map((m) => hkMasked(m, 'hk-lab'));
+  const time = el('div', 'hk-time');
+  const mark = el('i', 'hk-mark');
+  // 점선 눈금 x → 각도 (점선 호 중심 K2.dashC, 반지름 K2.dashR)
+  const angOf = (x) => Math.asin((x - K2.dashC[0]) / K2.dashR);
+  low.append(hkImg(L.plate, 'hk-plate'), aero, pct, map, gap, ...labs, time, mark);
+  upperPlate.after(low); // 위쪽 배경판 바로 위, 위쪽 움직이는 부분(RPM 막대 등) 아래
+  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, time, mark, ang: K2.dashX.map(angOf), K2, path: null, sector: -1 };
+}
+function updateHaloLower(c, v) {
+  c.el.classList.toggle('on', !!v); if (!v) return;
+  const a = Math.max(0, Math.min(1, v.aero ?? 0));
+  c.aero.style.setProperty('--a', `${(a * (c.K2.aeroA[1] - c.K2.aeroA[0])).toFixed(2)}deg`);
+  setText(c.pct, `${Math.round(a * 100)}%`);
+  if (c.path !== v.trackPath) { c.path = v.trackPath; c.poly.forEach((p) => p.setAttribute('points', v.trackPath ?? '')); c.map.style.visibility = v.trackPath ? '' : 'hidden'; }
+  setText(c.gap, v.gapToLeader ?? '');
+  if (c.timeText !== v.sectorTime) { // KH의 '.' 양옆 여백이 그림보다 넓어서 좁힌다
+    c.timeText = v.sectorTime; c.time.textContent = '';
+    const [a, b] = (v.sectorTime ?? '').split('.');
+    c.time.append(a ?? ''); if (b !== undefined) { c.time.append(el('s', null, '.'), b); }
+  }
+  if (c.sector !== v.sector) { c.sector = v.sector; c.labs.forEach((l, i) => l.classList.toggle('cur', i === v.sector)); }
+  // 노란 표시: 구간 안 진행만큼 두 눈금 사이 (눈금에서 반 칸씩 띄움)
+  const k = v.sector; const pad = 16 / c.K2.dashR;
+  const th = c.ang[k] + pad + (c.ang[k + 1] - c.ang[k] - 2 * pad) * Math.max(0, Math.min(1, v.sectorFrac));
+  const [cx, cy] = c.K2.dashC; const r = c.K2.dashR - 1;
+  c.mark.style.transform = `translate(${(cx + r * Math.sin(th)).toFixed(1)}px, ${(cy - r * Math.cos(th)).toFixed(1)}px) rotate(${(th * 180 / Math.PI).toFixed(2)}deg)`;
 }
 function updateHaloKit(h, c) {
+  if (c.low) { updateHaloLower(c.low, h.lower ?? null); c.el.classList.toggle('low', !!h.lower); }
   const g = h.gauge;
   setText(c.spd, String(g.speedKmh));
   setText(c.mph, String(g.speedMph));

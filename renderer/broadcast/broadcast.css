@@ -1156,7 +1156,8 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 
 /* ───────── 헤일로 (사용자 디자인 그림 키트, halo-kit.js) ─────────
    .hk 안은 참고 그림 1 좌표(1920×1080, 원 중심 960,404)를 그대로 쓴다. 화면에는 ×0.74 (원 지름 267 → 198) */
-.hk-root { position: absolute; left: 0; top: 0; }
+.hk-root { position: absolute; left: 0; top: 0; transition: transform .3s ease; }
+.hk-root.low { transform: translateY(-90px); } /* 아래 호까지 화면 안에 들어오게 (기본 원 중심 520 → 430) */
 .hk { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(.74) translate(-960px, -404px); transform-origin: 0 0; pointer-events: none; }
 .hk > *, .hk-g > * { position: absolute; }
 .hk-plate { animation: hk-in 380ms cubic-bezier(.2,.8,.2,1) both; }
@@ -1193,3 +1194,20 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk-pair .r.me { left: 3px; }
 .hk-pair .r.me .p { top: 27.5px; } .hk-pair .r.me .cd { top: 23px; } .hk-pair .r.me .lg { top: 25px; }
 .hk-gap { left: 441.5px; top: 499px; transform: translate(-50%, -50%) rotate(-26deg); font-size: 29px; font-weight: 400; color: #f2cf1d; white-space: nowrap; line-height: 1; }
+/* 아래쪽 호: 그림 2 좌표. 그림 1 좌표로 (-6, +166) 옮긴다. 'halo2' 스타일일 때만 */
+.hk-low { left: 0; top: 0; width: 1920px; height: 1080px; transform: translate(-6px, 166px); display: none; }
+.hk-low.on { display: block; }
+.hk-low > * { position: absolute; }
+.hk-aero { --a: 0deg; background: conic-gradient(from var(--a0) at var(--cx) var(--cy), #ff4800 0 var(--a), transparent var(--a)); }
+.hk-pct { left: 451.8px; top: 774.3px; transform: translate(-50%, -50%) rotate(-24deg) translate(1px, 2px) skewX(-12deg); font-size: 37px; font-weight: 700; color: #ff4800; line-height: 1; white-space: nowrap; }
+.hk-map { left: 716px; top: 597px; width: 175px; height: 120px; overflow: visible; }
+.hk-map polygon { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.hk-map .o { stroke: #e9e9e0; stroke-width: 11px; }
+.hk-map .i { stroke: #16191b; stroke-width: 4px; }
+.hk-lgap { left: 1127.4px; top: 655.4px; transform: translate(-50%, -50%) rotate(6.5deg) translate(0, 3px); font-size: 47px; font-weight: 700; color: #fbd400; line-height: 1; white-space: nowrap; }
+.hk-lab { background: #f5f6f6; }
+.hk-lab.cur { background: #f6d002; }
+.hk-time { left: 1599px; top: 773.6px; transform: translate(-50%, -50%) rotate(22deg) translate(0, 3px); font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 43.5px; color: #fad301; line-height: 1; white-space: nowrap; }
+.hk-time s { text-decoration: none; margin: 0 -3.5px; }
+.hk-time { letter-spacing: 1.5px; }
+.hk-mark { left: 0; top: 0; width: 28px; height: 17px; margin: -8.5px 0 0 -14px; background: #fdd601; transform-origin: 14px 8.5px; }

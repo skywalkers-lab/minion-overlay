@@ -4,7 +4,8 @@ import { generateMockQualifying } from '../src/mock/quali.ts';
 import { OverlayEngine } from '../src/engine.ts';
 import { parsePacket } from '../src/parser/packets.ts';
 import { encodeCarTelemetry } from '../src/mock/encode.ts';
-import type { OverlayVM } from '../src/viewmodel/types.ts';
+import type { CarGaugeVM, OverlayVM } from '../src/viewmodel/types.ts';
+import { haloLowerOf } from '../src/logic/onboard.ts';
 
 test('Car Telemetry 파서: 명세 크기 1448, 값 왕복', () => {
   const buf = encodeCarTelemetry([{ speed: 321, throttle: 1, brake: 0, gear: 8, engineRPM: 11800, drs: 1 }]);
@@ -115,4 +116,22 @@ test('연습 섹터 통과: 큰 차이는 보라 섹터 대비, 색은 섹터 �
     if (p.t > 400_000) break;
   }
   assert.ok(seen.has('pb') || seen.has('slower'), [...seen].join());
+});
+
+test('헤일로 아래쪽 호: 구간 진행·구간 시간·선두와 간격', () => {
+  const state = { session: { trackLength: 3000, sector2LapDistanceStart: 1000, sector3LapDistanceStart: 2200 } } as never;
+  const car = { lap: { sector: 1, lapDistance: 1600, currentLapTimeInMS: 50_000, sector1TimeInMS: 30_000, sector2TimeInMS: 0, carPosition: 3, deltaToRaceLeaderInMS: 2953 } } as never;
+  const gauge = { ers: 0.26 } as CarGaugeVM;
+  const v = haloLowerOf(state, car, gauge, '1,2 3,4');
+  assert.equal(v.sector, 1);
+  assert.equal(v.sectorFrac, 0.5);
+  assert.equal(v.sectorTime, '20.000');
+  assert.equal(v.gapToLeader, '+2.953s');
+  assert.equal(v.aero, 0.26);
+  assert.equal(v.trackPath, '1,2 3,4');
+  // 선두는 간격 없음, 1분 넘는 구간 시간은 m:ss.mmm
+  const lead = { lap: { sector: 0, lapDistance: 0, currentLapTimeInMS: 75_500, sector1TimeInMS: 0, sector2TimeInMS: 0, carPosition: 1, deltaToRaceLeaderInMS: 0 } } as never;
+  const w = haloLowerOf(state, lead, gauge, null);
+  assert.equal(w.gapToLeader, null);
+  assert.equal(w.sectorTime, '1:15.500');
 });

@@ -241,11 +241,26 @@ export interface HaloVM {
   aheadName: string | null;
   /** 왼쪽 두 줄 (사용자 참고 디자인): 앞차와 내 차 '순위 로고 약자' + 앞차와 간격(-0.750, 노랑) */
   pair: { ahead: HaloPairDriverVM | null; me: HaloPairDriverVM; gap: string | null };
+  /** 아래쪽 호 (사용자 디자인 그림 2, 온보드 스타일 'halo2'일 때만) */
+  lower?: HaloLowerVM;
+}
+export interface HaloLowerVM {
+  /** AERO 막대 0..1 (게임이 날개 각도를 주지 않아 ERS 저장량을 쓴다, estimated). 모르면 null */
+  aero: number | null;
+  /** 선두와 간격 '+2.953s'. 선두거나 모르면 null */
+  gapToLeader: string | null;
+  /** 지금 구간 0..2 와 구간 안 진행 0..1 (점선 위 노란 표시) */
+  sector: number;
+  sectorFrac: number;
+  /** 지금 구간의 달리는 시간 '17.862' */
+  sectorTime: string | null;
+  /** 트랙 윤곽 (1000×1000 상자 좌표 'x,y x,y …'), 아직 못 배웠으면 null */
+  trackPath: string | null;
 }
 export interface HaloPairDriverVM { position: number; code: string; teamKey: string; teamColor: string }
 
 /** 온보드 계기 스타일: 헤일로 HUD(브라질 FP3, 레이스) / 오른쪽 아래 속도 박스(브라질 FP2·FP3 T캠) */
-export type OnboardStyle = 'halo' | 'box';
+export type OnboardStyle = 'halo' | 'halo2' | 'box';
 
 /** 상단 중앙 배너: 새 선두, FIA 페널티 */
 export type TopBannerVM =

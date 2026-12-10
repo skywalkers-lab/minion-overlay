@@ -110,7 +110,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       tower,
       lapTimers: this.lapTimers.build(this.state, hl),
       ...this.quali.build(this.state, hl),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, this.onboardStyle),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, this.onboardStyle, () => this.trackMap.outlinePath(this.state)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),

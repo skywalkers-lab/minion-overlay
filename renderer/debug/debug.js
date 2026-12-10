@@ -89,9 +89,10 @@ for (const [mode, label] of MODES) {
   $('modes').append(b);
 }
 $('towerVisible').onchange = (e) => send({ type: 'towerVisible', on: e.target.checked });
-const sendOnboard = () => send({ type: 'onboard', on: $('onboard').checked, style: $('onboardBox').checked ? 'box' : 'halo' });
+const sendOnboard = () => send({ type: 'onboard', on: $('onboard').checked, style: $('onboardBox').checked ? 'box' : $('onboardLower').checked ? 'halo2' : 'halo' });
 $('onboard').onchange = sendOnboard;
 $('onboardBox').onchange = sendOnboard;
+$('onboardLower').onchange = sendOnboard;
 $('radioOn').onclick = () => send({ type: 'teamRadio', carIndex: Number($('radioCar').value), quote: $('radioQuote').value || null });
 $('fsOn').onclick = () => send({ type: 'fastestSectors', on: true });
 $('fsOff').onclick = () => send({ type: 'fastestSectors', on: false });

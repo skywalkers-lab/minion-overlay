@@ -59,8 +59,13 @@ export class TrackMapDirector {
     return o;
   }
 
-  build(state: RaceState, highlight: number | null): TrackMapVM | null {
-    if (!this.on) return null;
+  /** 배운 윤곽만 (1000 상자 좌표 문자열). 지도를 켜지 않아도 헤일로 아래쪽 호가 쓴다 */
+  outlinePath(state: RaceState): string | null {
+    const g = this.geometry(state);
+    return g ? g.path.map((p) => `${p.x},${p.y}`).join(' ') : null;
+  }
+
+  private geometry(state: RaceState): { path: { x: number; y: number }[]; map: (x: number, z: number) => { x: number; y: number } } | null {
     const s = state.session;
     const o = this.outline(state);
     if (!s || !o) return null;
@@ -86,7 +91,15 @@ export class TrackMapDirector {
     const k = inner / Math.max(maxX - minX, maxY - minY, 1);
     const ox = TRACK_MAP.pad + (inner - (maxX - minX) * k) / 2, oy = TRACK_MAP.pad + (inner - (maxY - minY) * k) / 2;
     const map = (x: number, z: number) => ({ x: Math.round((ox + (x - minX) * k) * 10) / 10, y: Math.round((oy + (-z - minY) * k) * 10) / 10 });
-    const path = pts.map((p) => map(p.x, p.z));
+    return { path: pts.map((p) => map(p.x, p.z)), map };
+  }
+
+  build(state: RaceState, highlight: number | null): TrackMapVM | null {
+    if (!this.on) return null;
+    const s = state.session;
+    const g = this.geometry(state);
+    if (!s || !g) return null;
+    const { path, map } = g;
     // 출발선: 첫 칸에서 진행 방향에 수직
     const p0 = path[0]!, p1 = path[2]!;
     const dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1;

@@ -112,7 +112,7 @@ app.whenReady().then(async () => {
   globalShortcut.register('Control+Alt+T', () => { towerOn = !towerOn; control({ type: 'towerVisible', on: towerOn }); });
   globalShortcut.register('Control+Alt+H', () => { onboard = !onboard; control({ type: 'onboard', on: onboard, style: onboardStyle }); });
   // 온보드 계기 바꾸기: 헤일로 HUD ↔ 오른쪽 아래 속도 박스 (T캠). 바꾸면 온보드도 켠다
-  globalShortcut.register('Control+Alt+B', () => { onboardStyle = onboardStyle === 'halo' ? 'box' : 'halo'; onboard = true; control({ type: 'onboard', on: true, style: onboardStyle }); });
+  globalShortcut.register('Control+Alt+B', () => { onboardStyle = onboardStyle === 'halo' ? 'halo2' : onboardStyle === 'halo2' ? 'box' : 'halo'; onboard = true; control({ type: 'onboard', on: true, style: onboardStyle }); });
   globalShortcut.register('Control+Alt+P', () => control({ type: 'pitWindow', on: true }));
   // 트랙 지도 켜고 끄기 (오른쪽 위)
   let trackMapOn = false;
@@ -121,7 +121,7 @@ app.whenReady().then(async () => {
   globalShortcut.register('Control+Alt+V', () => control({ type: 'speedTrap', on: true }));
   globalShortcut.register('Control+Alt+I', () => control({ type: 'sessionInfo', on: true }));
   globalShortcut.register('Control+Alt+Q', () => app.quit());
-  console.log('[ingame] 오버레이 표시 중. Ctrl+Alt+O 숨기기, Ctrl+Alt+T 타워, Ctrl+Alt+H 온보드, Ctrl+Alt+B 헤일로↔속도 박스, Ctrl+Alt+P 피트 창, Ctrl+Alt+S 섹터 최고, Ctrl+Alt+Q 종료');
+  console.log('[ingame] 오버레이 표시 중. Ctrl+Alt+O 숨기기, Ctrl+Alt+T 타워, Ctrl+Alt+H 온보드, Ctrl+Alt+B 헤일로→헤일로+아래 호→속도 박스, Ctrl+Alt+P 피트 창, Ctrl+Alt+S 섹터 최고, Ctrl+Alt+Q 종료');
 });
 
 app.on('will-quit', () => {

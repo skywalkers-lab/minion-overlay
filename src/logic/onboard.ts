@@ -10,7 +10,7 @@
  */
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
-import type { CarGaugeVM, HaloPairDriverVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
+import type { CarGaugeVM, HaloLowerVM, HaloPairDriverVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
 import { displaySurname, driverCode } from './format.ts';
 
 export const LIVE_SPEED = {
@@ -77,6 +77,34 @@ export function haloOf(state: RaceState, car: CarState, gauge: CarGaugeVM): Halo
   };
 }
 
+/** 헤일로 아래쪽 호 (사용자 디자인 그림 2): AERO 막대, 트랙 윤곽, 선두와 간격, 구간 진행, 지금 구간 시간 */
+export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, trackPath: string | null): HaloLowerVM {
+  const lap = car.lap; const s = state.session;
+  const sector = Math.max(0, Math.min(2, lap?.sector ?? 0));
+  let frac = 0;
+  if (lap && s && s.trackLength > 0) {
+    const b = [0, s.sector2LapDistanceStart > 0 ? s.sector2LapDistanceStart : s.trackLength / 3, s.sector3LapDistanceStart > 0 ? s.sector3LapDistanceStart : (s.trackLength * 2) / 3, s.trackLength];
+    const d = Math.max(0, Math.min(s.trackLength, lap.lapDistance));
+    frac = clamp01((d - b[sector]!) / Math.max(1, b[sector + 1]! - b[sector]!));
+  }
+  let sectorTime: string | null = null;
+  if (lap) {
+    const done = (sector >= 1 ? lap.sector1TimeInMS : 0) + (sector >= 2 ? lap.sector2TimeInMS : 0);
+    const ms = Math.max(0, lap.currentLapTimeInMS - done);
+    const sec = ms / 1000;
+    sectorTime = sec >= 60 ? `${Math.floor(sec / 60)}:${(sec % 60).toFixed(3).padStart(6, '0')}` : sec.toFixed(3);
+  }
+  const lead = lap?.deltaToRaceLeaderInMS ?? 0;
+  return {
+    aero: gauge.ers,
+    gapToLeader: lap && lap.carPosition > 1 && lead > 0 ? `+${(lead / 1000).toFixed(3)}s` : null,
+    sector,
+    sectorFrac: frac,
+    sectorTime,
+    trackPath,
+  };
+}
+
 function pairDriver(car: CarState): HaloPairDriverVM {
   const team = teamInfo(car.participant?.teamId);
   return { position: car.lap?.carPosition ?? 0, code: car.participant ? driverCode(car.participant.name) : '???', teamKey: team.key, teamColor: team.color };
@@ -94,7 +122,7 @@ export class OnboardDirector {
   private count = 0;
   private sessionUID: bigint | null = null;
 
-  build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
+  build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle, trackPath?: () => string | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.armedSince = this.shownSince = this.shownCar = null;
@@ -114,7 +142,9 @@ export class OnboardDirector {
     }
     if (!gauge || onboard) {
       this.hide(now);
-      return { liveSpeed: null, halo: gauge && onboard && car ? haloOf(state, car, gauge) : null };
+      const halo = gauge && onboard && car ? haloOf(state, car, gauge) : null;
+      if (halo && car && gauge && style === 'halo2') halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null);
+      return { liveSpeed: null, halo };
     }
     if (this.shownCar !== null && this.shownCar !== gauge.carIndex) this.hide(now);
 

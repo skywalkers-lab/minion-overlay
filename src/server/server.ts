@@ -38,7 +38,7 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'setTowerMode' && typeof m.mode === 'string' && MODES.has(m.mode)) {
     return { type: 'setTowerMode', mode: m.mode as TowerModeSetting };
   }
-  if (m.type === 'onboard' && typeof m.on === 'boolean') return { type: 'onboard', on: m.on, ...(m.style === 'halo' || m.style === 'box' ? { style: m.style } : {}) };
+  if (m.type === 'onboard' && typeof m.on === 'boolean') return { type: 'onboard', on: m.on, ...(m.style === 'halo' || m.style === 'halo2' || m.style === 'box' ? { style: m.style } : {}) };
   if (m.type === 'towerVisible' && typeof m.on === 'boolean') return { type: 'towerVisible', on: m.on };
   if (m.type === 'pitWindow' && typeof m.on === 'boolean') return { type: 'pitWindow', on: m.on };
   if (m.type === 'fastestSectors' && typeof m.on === 'boolean') return { type: 'fastestSectors', on: m.on };

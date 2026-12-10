@@ -70,12 +70,12 @@
     return m;
   }
   // 띠 접선 방향(호 중심에 수직)으로 마스크 바깥 두 점을 찾아 선형 보간
-  function inpaint(d, W, H, m, horizontal) {
+  function inpaint(d, W, H, m, horizontal, arc = ARC_C) {
     const src = d.slice();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (!m[y * W + x]) continue;
       let tx = 1, ty = 0;
-      if (!horizontal) { const rx = x - ARC_C[0], ry = y - ARC_C[1]; const l = Math.hypot(rx, ry); tx = -ry / l; ty = rx / l; }
+      if (!horizontal) { const rx = x - arc[0], ry = y - arc[1]; const l = Math.hypot(rx, ry); tx = -ry / l; ty = rx / l; }
       const find = (s) => {
         for (let k = 1; k < 500; k++) {
           const xx = Math.round(x + s * tx * k), yy = Math.round(y + s * ty * k);
@@ -164,6 +164,41 @@
   }
   const rectOf = (b, pad = 3) => [b[0] - pad, b[1] - pad, b[0] + b[2] + pad, b[1] + b[3] + pad];
 
+  // 배경판: 띠 알파(남색 위 투영, 장식을 지운 판에서) + 위 장식 분리. opaque(x,y)인 곳의 장식은 불투명으로 본다
+  function makePlate(E, W, H, crop, arc, opaque) {
+    const [x0, y0, x1, y1] = crop; const pw = x1 - x0, ph = y1 - y0;
+    const E2 = E.slice(); const mAll = new Uint8Array(W * H);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (offBand(px(E, W, x, y))) mAll[y * W + x] = 1;
+    dilate(mAll, W, H, 1); inpaint(E2, W, H, mAll, false, arc);
+    const pc = canvasOf(pw, ph); const pg = pc.getContext('2d'); const out = pg.createImageData(pw, ph);
+    const nb = sub(NAVY, BG); const nn = dot(nb, nb);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const B2 = px(E2, W, x, y);
+      const A = clamp01(dot(sub(B2, BG), nb) / nn);
+      const P = px(E, W, x, y);
+      let col, al;
+      if (A > 0.985) { col = P; al = 1; }
+      else if (!mAll[y * W + x]) { col = NAVY; al = A; }
+      else {
+        // 불투명 장식(원 테두리 등)은 주변 색 기준, 나머지(가이드 선, 띠 가장자리 흐린 선, 글자)는 최소 알파
+        let [F, a2] = opaque(x, y) ? decomp(E, E2, W, x, y) : minUnmix(P, B2);
+        // 최소 알파가 파란 기 도는 선에서 주황 테두리를 만들면, 흰 선이 반투명하게 얹힌 것으로 본다
+        const chroma = (c) => Math.max(...c) - Math.min(...c);
+        if (!opaque(x, y) && chroma(F) > chroma(P) + 60 && F[0] > F[2] && P[2] > P[0]) {
+          let num = 0, den = 0; for (let j = 0; j < 3; j++) { const w = 255 - B2[j]; num += (P[j] - B2[j]) * w; den += w * w; }
+          a2 = clamp01(den > 0 ? num / den : 0); F = [255, 255, 255];
+        }
+        al = a2 + A * (1 - a2);
+        col = al > 0 ? [0, 1, 2].map((j) => (F[j] * a2 + NAVY[j] * A * (1 - a2)) / al) : NAVY;
+      }
+      const i = ((y - y0) * pw + (x - x0)) * 4;
+      out.data[i] = col[0]; out.data[i + 1] = col[1]; out.data[i + 2] = col[2]; out.data[i + 3] = Math.round(al * 255);
+    }
+    return { out, canvas: pc, x: x0, y: y0, w: pw, h: ph };
+  }
+  function finish(pl) { pl.canvas.getContext('2d').putImageData(pl.out, 0, 0); return { url: pl.canvas.toDataURL(), x: pl.x, y: pl.y, w: pl.w, h: pl.h, out: pl.out }; }
+
+  const finishPlate = (...a) => finish(makePlate(...a));
   function build(img1, img2) {
     const id1 = imageData(img1); const W = id1.width, H = id1.height;
     const R = id1.data; const E = R.slice();
@@ -197,35 +232,11 @@
     recolor(E, W, K.capL, CAP, CAP_DARK, CAP, 14);
     recolor(E, W, K.batt.inner, CAP, CAP_DARK, CAP, 14);
 
-    // ── 3) 배경판: 띠 알파(남색 위 투영) + 위 장식 분리 ──
-    const [x0, y0, x1, y1] = CROP; const pw = x1 - x0, ph = y1 - y0;
-    // 띠 알파는 장식을 모두 지운 판(E2)에서 구한다
-    const E2 = E.slice(); const mAll = new Uint8Array(W * H);
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (offBand(px(E, W, x, y))) mAll[y * W + x] = 1;
-    dilate(mAll, W, H, 1); inpaint(E2, W, H, mAll, false);
-    const pc = canvasOf(pw, ph); const pg = pc.getContext('2d'); const out = pg.createImageData(pw, ph);
-    const nb = sub(NAVY, BG); const nn = dot(nb, nb);
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const B2 = px(E2, W, x, y);
-      const A = clamp01(dot(sub(B2, BG), nb) / nn);
-      const P = px(E, W, x, y);
-      let col, al;
-      if (A > 0.985) { col = P; al = 1; }
-      else if (!mAll[y * W + x]) { col = NAVY; al = A; }
-      else {
-        // 원 테두리 윗부분은 불투명 장식, 나머지(가이드 선, 띠 가장자리 흐린 선, 글자)는 최소 알파
-        const ringTop = (x > 812 && x < 1108 && y < 335) || (x > 830 && x < 1090 && y > 468 && y < 536);
-        const [F, a2] = ringTop ? decomp(E, E2, W, x, y) : minUnmix(P, B2);
-        al = a2 + A * (1 - a2);
-        col = al > 0 ? [0, 1, 2].map((j) => (F[j] * a2 + NAVY[j] * A * (1 - a2)) / al) : NAVY;
-      }
-      const i = ((y - y0) * pw + (x - x0)) * 4;
-      out.data[i] = col[0]; out.data[i + 1] = col[1]; out.data[i + 2] = col[2]; out.data[i + 3] = Math.round(al * 255);
-    }
-    pg.putImageData(out, 0, 0);
+    // ── 3) 배경판 ──
+    const plate = finishPlate(E, W, H, CROP, ARC_C, (x, y) => (x > 812 && x < 1108 && y < 335) || (x > 830 && x < 1090 && y > 468 && y < 536));
 
     // ── 4) 조각과 마스크 ──
-    const kit = { K, plate: { url: pc.toDataURL(), x: x0, y: y0, w: pw, h: ph } };
+    const kit = { K, plate };
     kit.boost = sprite(R, E, W, K.boost);
     kit.ot = sprite(R, E, W, K.ot);
     kit.gears = K.gears.map((b, i) => (i === 6 ? null : sprite(R, E, W, rectOf(b))));
@@ -253,12 +264,80 @@
     kit.capR = alphaMask(W, K.capR, capA);
     // RPM 막대 모양: 지운 배경 E 대비 원본 R의 장식 알파
     // 막대 안쪽은 호(중심 RPM_C, 반지름 1210, 폭 9)로 채우고, 가장자리는 그림에서 뽑은 알파
+    if (img2) kit.lower = buildLower(img2, plate);
+    delete plate.out;
     kit.rpm = alphaMask(W, K.rpm, (x, y) => {
       const a = mBar[y * W + x] ? decomp(R, E, W, x, y)[1] : 0;
       const d = Math.hypot(x - RPM_C[0], y - RPM_C[1]) - 1210; const ang = Math.atan2(x - RPM_C[0], RPM_C[1] - y) * 180 / Math.PI;
       return Math.abs(d) <= 3 && ang > 19.3 && ang < 38.5 ? 1 : a;
     });
     return kit;
+  }
+
+  // ── 아래쪽 호 (그림 2의 아래 절반): 그림 2 좌표 그대로. 그림 1 좌표로는 (-6, +166) ──
+  const K2 = {
+    crop: [60, 488, 1905, 1078], arcC: [983, 1930], dashC: [980, 2059], dashR: 1302,
+    // AERO 위 막대: 왼쪽 끝 -33.43°, 오른쪽 끝 -16.96° (띠 호 중심 기준, 위 0° 시계 방향)
+    aeroBar: [255, 690, 625, 925], aeroA: [-33.43, -16.96],
+    pct: [405, 738, 500, 810], map: [712, 594, 896, 720], gap: [1018, 622, 1236, 690], time: [1514, 722, 1690, 824],
+    marker: [846, 750, 879, 776],
+    // 진행 막대 눈금: 왼쪽 끝, S1|S2, S2|S3, 오른쪽 끝 (x)
+    dashX: [687, 881, 1078, 1272],
+    sectors: [[1345, 676, 1492, 746], [1328, 726, 1478, 798], [1314, 774, 1464, 848]],
+  };
+  const BAR = [38, 38, 38], RED = [255, 72, 0], BAR_LINE = [98, 115, 150];
+  function buildLower(img2, upper) {
+    const id = imageData(img2); const W = id.width, H = id.height; const R = id.data; const E = R.slice();
+    const reddish = (P) => P[0] - P[2] > 60 && P[1] < 150;
+    const yellowish = (P) => P[0] - P[2] > 40 && P[1] > 60;
+    const m = new Uint8Array(W * H);
+    const add = (mm) => { for (let i = 0; i < mm.length; i++) if (mm[i]) m[i] = 1; };
+    add(dilate(rectMask(W, H, K2.pct, (x, y) => reddish(px(R, W, x, y))), W, H, 2));
+    add(dilate(rectMask(W, H, K2.map, (x, y) => { const P = px(R, W, x, y); return offBand(P) || Math.max(...P) < 40; }), W, H, 2));
+    add(dilate(rectMask(W, H, K2.gap, (x, y) => yellowish(px(R, W, x, y))), W, H, 1));
+    add(dilate(rectMask(W, H, K2.time, (x, y) => yellowish(px(R, W, x, y))), W, H, 2));
+    // 구간 이름 (SECTOR 1·2·3): 글자 알파를 마스크로 남기고 판에서는 지운다 (색은 렌더러가: 지금 구간 노랑, 나머지 흰색)
+    const isLabel = (P) => Math.max(P[0], P[1]) > 110 && (P[0] - P[2] > 40 || Math.min(...P) > 110);
+    const mLab = new Uint8Array(W * H);
+    const guideY = (x) => 620 + (x - 1355) * 0.411; // 오른쪽 위 가이드 선은 남긴다
+    for (const r of K2.sectors) { const mm = rectMask(W, H, r, (x, y) => y > guideY(x) + 6 && isLabel(px(R, W, x, y))); for (let i = 0; i < mm.length; i++) if (mm[i]) mLab[i] = 1; }
+    dilate(mLab, W, H, 1); add(mLab);
+    // 위쪽 호에서 넘어온 글자·선(3 NOR, 8, 15, RPM 끝, 흐린 선)은 지운다
+    add(dilate(rectMask(W, H, [150, 488, 430, 640], (x, y) => offBand(px(R, W, x, y))), W, H, 2));
+    add(dilate(rectMask(W, H, [1480, 488, 1830, 610], (x, y) => offBand(px(R, W, x, y))), W, H, 2));
+    inpaint(E, W, H, m, false, K2.arcC);
+    // 노란 위치 표시 밑의 점선: 한 칸(33px) 왼쪽 점선을 호를 따라 돌려 복사
+    const ang = -33 / K2.dashR; const [cx, cy] = K2.dashC; const ca = Math.cos(ang), sa = Math.sin(ang);
+    const mk = dilate(rectMask(W, H, K2.marker, (x, y) => yellowish(px(R, W, x, y))), W, H, 1);
+    const src = E.slice();
+    for (let y = K2.marker[1] - 1; y < K2.marker[3] + 1; y++) for (let x = K2.marker[0] - 1; x < K2.marker[2] + 1; x++) {
+      if (!mk[y * W + x]) continue;
+      const dx = x - cx, dy = y - cy; const sx = Math.round(cx + dx * ca - dy * sa), sy = Math.round(cy + dx * sa + dy * ca);
+      put(E, W, x, y, px(src, W, sx, sy));
+    }
+    // AERO 막대: 빨간 채움 → 빈 막대
+    recolor(E, W, K2.aeroBar, BAR, RED, BAR, 30);
+    recolor(E, W, [255, 790, 380, 925], BAR_LINE, RED, BAR, 14); // 채움과 테두리 사이 안티앨리어싱 (AERO 글자는 건드리지 않게 채움 근처만)
+    const pl = makePlate(E, W, H, K2.crop, K2.arcC, () => false);
+    // 위쪽 호와 겹치는 곳: 그림 2에는 위쪽 띠의 흐린 끝도 들어 있으니, 위쪽 배경판 알파만큼 빼서 두 번 어두워지지 않게
+    // (그림 2 좌표 + (-6, +166) = 그림 1 좌표)
+    if (upper) {
+      const uo = upper.out.data, lo = pl.out.data;
+      for (let y = pl.y; y < pl.y + pl.h; y++) for (let x = pl.x; x < pl.x + pl.w; x++) {
+        const ux = x - 6 - upper.x, uy = y + 166 - upper.y;
+        if (ux < 0 || uy < 0 || ux >= upper.w || uy >= upper.h) continue;
+        const ui = (uy * upper.w + ux) * 4, li = ((y - pl.y) * pl.w + (x - pl.x)) * 4;
+        const a1 = uo[ui + 3] / 255; if (a1 <= 0) continue;
+        const isNavy = (d, i) => Math.abs(d[i] - NAVY[0]) < 6 && Math.abs(d[i + 1] - NAVY[1]) < 6 && Math.abs(d[i + 2] - NAVY[2]) < 6;
+        if (!isNavy(lo, li) || !isNavy(uo, ui)) continue;
+        const a2 = lo[li + 3] / 255; lo[li + 3] = Math.round(clamp01(a1 >= 0.999 ? 0 : (a2 - a1) / (1 - a1)) * 255);
+      }
+    }
+    const plate = finish(pl);
+    const lab = K2.sectors.map((r) => alphaMask(W, r, (x, y) => (mLab[y * W + x] ? decomp(R, E, W, x, y)[1] : 0)));
+    // 위 막대만 (띠 호 중심에서 반지름 1250~1301. 아래 AERO 막대는 1200~1236)
+    const aero = alphaMask(W, K2.aeroBar, (x, y) => { const rr = Math.hypot(x - K2.arcC[0], y - K2.arcC[1]); if (rr < 1250 || rr > 1301) return 0; const [t, r] = proj(px(E, W, x, y), BAR_LINE, BAR); return r < 10 ? t : 0; });
+    return { K: K2, plate, lab, aero };
   }
 
   const load = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
