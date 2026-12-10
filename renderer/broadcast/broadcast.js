@@ -456,7 +456,7 @@ function renderBattleGaps(bt, open, rowB, gapH, baseY = 0) {
 
 // ───────── 하단 랩 타이머 ─────────
 // 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
-const LT_COLUMNS = { 1: [515], 2: [515, 1163], 3: [402, 777, 1152] };
+const LT_COLUMNS = { 1: [515], 2: [515, 1163], 3: [390, 776, 1160] }; // 카타르 실측: 세 칸 390·776·1160, 폭 371, 틈 15
 // 연습: 브라질 FP3 실측은 퀄리와 같은 자리(1장 515, 2장 515·1160). FP2 중계는 오른쪽부터 쌓았다(피치 385px, 1장 1160) → ?lt=right
 const LT_COLUMNS_PRACTICE = params.get('lt') === 'right' ? { 1: [1160], 2: [775, 1160], 3: [388, 775, 1160] } : LT_COLUMNS;
 const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)

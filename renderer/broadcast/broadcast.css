@@ -248,7 +248,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lap-timers { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
 .lt-slot {
   --accent: #e10600;
-  position: absolute; left: 0; top: 897px; width: 370px;
+  position: absolute; left: 0; top: 897px; width: 371px;
   transition: transform 400ms cubic-bezier(.1, .75, .2, 1);
   will-change: transform;
 }
@@ -281,7 +281,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 }
 
 /* 글자 크기·위치는 브라질 FP2 1080p 실측 (공식 서체 기준 대문자 높이: 이름 20, 순위 19, 시간 29, 섹터 13, 기준 17/14px) */
-.lt-head { height: 42px; display: grid; grid-template-columns: 46px 46px 1fr 38px; align-items: center; background: rgba(30, 30, 36, .92); }
+.lt-head { height: 39px; /* 카타르 실측 897–935 */ display: grid; grid-template-columns: 46px 46px 1fr 38px; align-items: center; background: rgba(30, 30, 36, .92); }
 .lt-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 28px; background: rgba(255,255,255,.06); }
 .lt-pos.p1 { background: #e10600; animation: lt-badge 100ms linear both; }
 @keyframes lt-badge { from { background-color: rgba(225,6,0,.3); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 4px 4px; } to { background-color: #e10600; } }
@@ -294,12 +294,12 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-tyre { text-align: center; font-weight: 400; font-size: 23px; padding-top: 2px; animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
 .lt-team { animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 300ms); }
 .lt-head > .lt-pos { animation: lt-fade 80ms both; animation-delay: calc(var(--enter-delay, 0ms) + 400ms); }
-.lt-line { height: 3px; background: var(--accent); transform-origin: 50% 50%; animation: lt-grow 150ms ease-out both; animation-delay: calc(var(--enter-delay, 0ms) + 250ms); } /* FP2: 15f부터 가운데서 9f */
+.lt-line { height: 4px; background: var(--accent); transform-origin: 50% 50%; animation: lt-grow 150ms ease-out both; animation-delay: calc(var(--enter-delay, 0ms) + 250ms); } /* FP2: 15f부터 가운데서 9f */
 @keyframes lt-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes lt-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lt-pop { from { transform: scale(.6); } to { transform: scale(1); } }
 
-.lt-main { position: relative; height: 58px; display: flex; align-items: center; justify-content: center; gap: 14px; transition: padding .2s; }
+.lt-main { position: relative; height: 58px; padding-top: 4px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 14px; transition: padding .2s; }
 .lt-slot.has-ref .lt-main { justify-content: flex-start; padding-left: 46px; }
 .lt-time { position: relative; height: 42px; display: inline-grid; overflow: hidden; font-weight: 700; font-size: 39px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 0 50%; text-align: center; white-space: nowrap; }
 .lt-slot:not(.has-ref) .lt-time { transform-origin: 50% 50%; }
@@ -329,14 +329,14 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-slot.big-delta.overall .lt-time span:last-child { color: #b23cff !important; }
 .lt-slot.big-delta.pb .lt-time span:last-child { color: #3fd34a !important; }
 
-.lt-sectors { position: relative; height: 32px; display: grid; grid-template-columns: repeat(3, 1fr); }
-.lt-sec { position: relative; display: grid; place-items: center; font-size: 17px; padding-bottom: 9px; font-weight: 700; color: rgba(255,255,255,.55); letter-spacing: .04em;
+.lt-sectors { position: relative; height: 29px; /* 실측: S 글자 1005–1017, 회색 막대 1022–1026 */ display: grid; grid-template-columns: repeat(3, 1fr); }
+.lt-sec { position: relative; display: grid; place-items: center; font-size: 17px; padding-bottom: 0; font-weight: 700; color: rgba(255,255,255,.55); letter-spacing: -.02em;
   animation: lt-fade 100ms both; animation-delay: calc(var(--enter-delay, 0ms) + 400ms); }
 /* 처음엔 S2 하나만 보이다가 S1·S3가 양옆으로 펼쳐짐 */
 .lt-sec:nth-child(1) { animation-name: lt-sec-l; } .lt-sec:nth-child(3) { animation-name: lt-sec-r; }
 @keyframes lt-sec-l { from { opacity: 0; transform: translateX(60%); } to { opacity: 1; transform: none; } }
 @keyframes lt-sec-r { from { opacity: 0; transform: translateX(-60%); } to { opacity: 1; transform: none; } }
-.lt-sec::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.42); transition: background-color .15s; }
+.lt-sec::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.42); transition: background-color .15s; }
 .lt-sec.active { color: #fff; }
 .lt-sec.overall { color: #b23cff; } .lt-sec.overall::after { background: #a020f0; }
 .lt-sec.pb { color: #2fd36b; } .lt-sec.pb::after { background: #1fbf55; }
