@@ -25,7 +25,7 @@ function valueCell(v) {
   const el = document.createElement('span');
   el.className = 'val';
   switch (v.kind) {
-    case 'text': case 'gap': case 'lapped': case 'count': el.textContent = v.text; break;
+    case 'text': case 'gap': case 'lapped': case 'count': case 'pit': el.textContent = v.text; break;
     case 'delta': el.textContent = v.text; el.classList.add(v.places > 0 ? 'up' : v.places < 0 ? 'down' : 'same'); break;
     case 'tyre':
       el.textContent = v.ageLaps === null ? v.label : `${v.letter} ${v.ageLaps}L`;

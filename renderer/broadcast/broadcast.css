@@ -117,7 +117,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .rows { list-style: none; margin: 0; padding: 0; position: relative; background: var(--panel); transition: height var(--swap) var(--ease); }
 .row {
   position: absolute; left: 0; top: 0; height: var(--row-h); width: var(--tower-w);
-  display: grid; grid-template-columns: 35px 41px 1fr auto 24px; align-items: center;
+  display: grid; grid-template-columns: 35px 41px minmax(50px, 1fr) auto 24px; align-items: center; /* 약자 칸은 최소 50px: 랩타임이 길어도 약자를 가리지 않게 */
   background: var(--panel); border-top: 1px solid var(--line); font-size: 21px; line-height: 1;
   will-change: transform; backface-visibility: hidden;
   transition: transform var(--swap) var(--ease), width .3s var(--ease), background-color .3s, color .3s;
@@ -135,6 +135,9 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row .pit[hidden] { display: none; }
 /* 중계 숫자는 공식 서체보다 약 10% 좁고 자간이 촘촘함 (FP2 실측 "+0.176" 63px, "1:11.857" 80px) */
 .row .val { text-align: right; padding-left: 6px; white-space: nowrap; padding-top: 2px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 100% 50%; }
+.row .inpit { color: color-mix(in srgb, var(--team, #fff) 70%, #fff); font-weight: 700; font-size: .86em; letter-spacing: .02em; }
+.row.mswap .val, .row.mswap .tyre, .row.mswap .code { animation: mswap-in 400ms linear both; }
+@keyframes mswap-in { from { opacity: 0; } to { opacity: 1; } }
 .row .tyre { text-align: center; font-weight: 400; font-size: 16px; padding-top: 2px; }
 .row .est { color: var(--muted); font-size: .65em; vertical-align: top; }
 

@@ -35,6 +35,8 @@ export type RowValue =
   | { kind: 'tyre'; letter: TyreLetter; label: string; ageLaps: number | null; estimated: boolean }
   | { kind: 'delta'; text: string; places: number }
   | { kind: 'count'; text: string; count: number }
+  /** 레이스 중 피트 레인 ('IN PIT', 팀 색) */
+  | { kind: 'pit'; text: string }
   | { kind: 'none' };
 
 export type TowerBadge =

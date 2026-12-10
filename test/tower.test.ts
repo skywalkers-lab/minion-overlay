@@ -45,7 +45,9 @@ test('INTERVAL 모드: Leader, 간격, 랩다운, 피트 표시', () => {
   const t = buildTower(s, defaultTowerControls);
   assert.deepEqual(t.rows[0]?.value, { kind: 'text', text: 'Leader' });
   assert.deepEqual(t.rows[1]?.value, { kind: 'gap', text: '+0.7', seconds: 0.7 });
-  assert.deepEqual(t.rows[2]?.value, { kind: 'lapped', text: '+1 Lap', laps: 1 });
+  // 피트 레인 차는 간격 대신 IN PIT (VymaxCore), 타이어 글자 없음
+  assert.deepEqual(t.rows[2]?.value, { kind: 'pit', text: 'IN PIT' });
+  assert.equal(t.rows[2]?.tyre, null);
   assert.equal(t.rows[2]?.inPit, true);
 });
 
@@ -155,7 +157,8 @@ test('간격 모드 행에는 현재 타이어 글자, 다른 모드와 OUT에�
   const s = feed(newState(), session(), participants, lapData({ albOut: true }),
     encodeCarStatus([{ visualTyreCompound: 17 }, { visualTyreCompound: 16 }, { visualTyreCompound: 18 }, { visualTyreCompound: 16 }]));
   const t = buildTower(s, defaultTowerControls);
-  assert.deepEqual(t.rows.map((r) => r.tyre?.letter ?? null), ['S', 'M', 'H', null]);
+  // 3번째 차는 피트 레인이라 타이어 글자 없음 (VymaxCore RaceTyres는 피트 레인에서 숨김)
+  assert.deepEqual(t.rows.map((r) => r.tyre?.letter ?? null), ['S', 'M', null, null]);
   const p = buildTower(s, { mode: 'pitStops', highlightCarIndex: null });
   assert.equal(p.rows.every((r) => r.tyre === null), true);
 });
@@ -234,4 +237,13 @@ test('배지 줄 (VymaxCore 순위표): 최고 랩 보라, 페널티 ! + 초, �
   t = buildTower(s, defaultTowerControls, wt.update(s));
   assert.deepEqual(t.rows.find((r) => r.code === 'RUS')!.badges, [{ kind: 'warning' }]);
   assert.deepEqual(t.rows.find((r) => r.code === 'ALB')!.badges, [{ kind: 'penalty' }, { kind: 'penTime', text: '5s' }]);
+});
+
+test('레이스 자동 순환: INTERVAL → 이름 → GAINED/LOST → 이름 → LEADER → 이름 → CURRENT TYRE → 이름', async () => {
+  const { rotationMode, RACE_ROTATION } = await import('../src/logic/tower.ts');
+  const seq: string[] = [];
+  let t = 0;
+  for (const [, s] of RACE_ROTATION) { seq.push(rotationMode(t + 1)); t += s; }
+  assert.deepEqual(seq, ['interval', 'names', 'gainedLost', 'names', 'leader', 'names', 'currentTyre', 'names']);
+  assert.equal(rotationMode(t + 1), 'interval'); // 한 바퀴 뒤 다시 처음
 });

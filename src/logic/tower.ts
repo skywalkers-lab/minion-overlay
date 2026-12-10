@@ -76,6 +76,32 @@ export function resolveMode(state: RaceState, setting: TowerModeSetting): TowerM
     const t = (state.sessionTime - state.safetyCarSince) % SC_CYCLE.periodS;
     return t < SC_CYCLE.namesS ? 'names' : t < SC_CYCLE.namesS + SC_CYCLE.pitStopsS ? 'pitStops' : 'gainedLost';
   }
+  if (isRaceType(state.session?.sessionType)) {
+    // 1랩은 풀네임 (Las Vegas 675s, VymaxCore LastNamesOnLap1)
+    const lead = state.cars.find((c) => c.lap?.carPosition === 1);
+    if (lead?.lap && lead.lap.currentLapNum <= 1) return 'names';
+    return rotationMode(state.sessionTime);
+  }
+  return 'interval';
+}
+
+/**
+ * 레이스 그린 중 자동 순환 (Las Vegas 레이스 10초 스틸 612장 실측):
+ * INTERVAL과 LEADER가 각각 6–7분씩 번갈아 나오고, 그 사이에 GAINED / LOST 30–40초, CURRENT TYRE 20초가 끼며,
+ * 모드가 바뀔 때마다 풀네임(간격 없이 성 전체)이 약 10초 다리를 놓는다 (예: 1575 G/L → 1585 이름 → 1595 Interval).
+ */
+export const RACE_ROTATION: ReadonlyArray<readonly [TowerMode, number]> = [
+  ['interval', 390], ['names', 10], ['gainedLost', 35], ['names', 10],
+  ['leader', 390], ['names', 10], ['currentTyre', 25], ['names', 10],
+];
+const ROTATION_PERIOD = RACE_ROTATION.reduce((a, [, s]) => a + s, 0);
+
+export function rotationMode(sessionTime: number): TowerMode {
+  let t = ((sessionTime % ROTATION_PERIOD) + ROTATION_PERIOD) % ROTATION_PERIOD;
+  for (const [mode, s] of RACE_ROTATION) {
+    if (t < s) return mode;
+    t -= s;
+  }
   return 'interval';
 }
 
@@ -265,6 +291,8 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
     const team = teamInfo(car.participant.teamId);
     const pen = !isOut && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0);
     const side = timed && !isOut ? sideTag(state, car) : null;
+    // 레이스 피트 레인: 간격 대신 팀 색 'IN PIT', 타이어 글자 숨김 (VymaxCore 순위표 In pit / RaceTyres)
+    const pitRow = !timed && !isOut && (mode === 'interval' || mode === 'leader') && car.lap.pitStatus !== PitStatus.None;
     return {
       carIndex: car.index,
       position: i + 1,
@@ -273,8 +301,8 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
       teamName: team.name,
       teamKey: team.key,
       teamColor: team.color,
-      value: isOut ? { kind: 'text', text: outLabel(car.lap.resultStatus) ?? '' } : rowValue(state, mode, car, leader, ahead),
-      tyre: !isOut && (mode === 'interval' || mode === 'leader' || mode === 'qualifying') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
+      value: isOut ? { kind: 'text', text: outLabel(car.lap.resultStatus) ?? '' } : pitRow ? { kind: 'pit', text: 'IN PIT' } : rowValue(state, mode, car, leader, ahead),
+      tyre: !isOut && !pitRow && (mode === 'interval' || mode === 'leader' || mode === 'qualifying') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
       highlighted: controls.highlightCarIndex === car.index || featCar === car,
       eliminated: cutoff !== null && i + 1 > cutoff,
       penalty: pen,

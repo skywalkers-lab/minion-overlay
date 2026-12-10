@@ -65,6 +65,8 @@ function renderValue(node, v, hide) {
   else switch (v.kind) {
     case 'text': case 'gap': case 'lapped': case 'count':
       key = `t:${v.text}`; build = () => node.append(v.text); break;
+    case 'pit': // 레이스 피트 레인: 팀 색 IN PIT (VymaxCore)
+      key = `p:${v.text}`; build = () => node.append(el('span', 'inpit', v.text)); break;
     case 'tyre':
       key = `y:${v.letter}:${v.estimated}`;
       build = () => { node.append(el('span', `t-${v.letter}`, v.label.toUpperCase())); if (v.estimated) node.append(el('span', 'est', '*')); };
@@ -122,10 +124,16 @@ class Row {
     }
     this.prevPos = r.position;
     const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
-    setClass(this.li, `row mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
+    if (this.mode !== t.mode) {
+      // 모드 전환: 값·이름·타이어가 0.4초에 걸쳐 새로 떠오른다 (VymaxCore inertia 250/s, 처음 그릴 때는 생략)
+      if (this.mode !== undefined) { this.li.classList.remove('mswap'); void this.li.offsetWidth; this.mswapUntil = now + 400; }
+      this.mode = t.mode;
+    }
+    const mswap = this.mswapUntil > now ? ' mswap' : '';
+    setClass(this.li, `row${mswap} mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
     setText(this.pos, String(r.position));
     setText(this.name, t.mode === 'names' || r.highlighted || battle === true ? r.displayName.toUpperCase() : r.code);
-    this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag;
+    this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag || r.value?.kind === 'pit';
     const badges = r.badges ?? [];
     const bkey = badges.map((b) => b.kind + (b.text ?? '')).join('|');
     if (bkey !== this.bdgKey) {
