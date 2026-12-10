@@ -925,7 +925,8 @@ function bcCard(d, side) {
   const tm = el('div', 'tm'); tm.append(el('span', null, d.teamName));
   if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; tm.append(im); }
   who.append(el('div', 'f', d.firstName), last, tm);
-  body.append(pos, who, el('div', 'bc-num', String(d.raceNumber)), el('i', 'bc-led'));
+  const num = el('div', 'bc-num', String(d.raceNumber)); num.dataset.n = String(d.raceNumber);
+  body.append(pos, who, num, el('i', 'bc-led'));
   root.append(tag, body);
   return { root, pos };
 }

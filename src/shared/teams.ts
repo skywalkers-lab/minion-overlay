@@ -6,12 +6,14 @@ export interface TeamInfo {
   /** 로컬 에셋 파일 이름에 쓰는 키 (assets/local/teams/<key>.png) */
   key: string;
   name: string;
+  /** 중계 카드 팀 줄에 쓰는 긴 이름 (실제 라스베이거스 배틀 카드: MERCEDES-AMG). 없으면 name */
+  cardName?: string;
   color: string;
 }
 
 export const TEAMS: Record<string, TeamInfo> = {
   // 2026 팀 색: 사용자가 준 'F1 TEAM COLOURS 2020-2026' 표의 2026 열 (Sauber는 2025 이전 팀이라 그대로)
-  mercedes: { key: 'mercedes', name: 'Mercedes', color: '#75F1D3' },
+  mercedes: { key: 'mercedes', name: 'Mercedes', cardName: 'Mercedes-AMG', color: '#75F1D3' },
   ferrari: { key: 'ferrari', name: 'Ferrari', color: '#D52E37' },
   redbull: { key: 'redbull', name: 'Red Bull Racing', color: '#4570C0' },
   williams: { key: 'williams', name: 'Williams', color: '#3267D4' },

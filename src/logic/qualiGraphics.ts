@@ -191,7 +191,7 @@ export class QualiGraphicsDirector {
       eliminated,
       firstName: firstName(car.participant.name, last),
       lastName: last,
-      teamName: team.name.toUpperCase(),
+      teamName: (team.cardName ?? team.name).toUpperCase(),
       teamKey: team.key,
       teamColor: team.color,
       gap,

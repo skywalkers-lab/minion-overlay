@@ -537,6 +537,6 @@ function cardDriver(car: CarState): BattleCardDriverVM {
   const team = teamInfo(p.teamId);
   return {
     position: car.lap!.carPosition, firstName: firstName(p.name, last), lastName: last,
-    teamName: team.name.toUpperCase(), teamKey: team.key, teamColor: team.color, raceNumber: p.raceNumber,
+    teamName: (team.cardName ?? team.name).toUpperCase(), teamKey: team.key, teamColor: team.color, raceNumber: p.raceNumber,
   };
 }
