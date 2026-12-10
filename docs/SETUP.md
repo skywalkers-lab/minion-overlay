@@ -58,6 +58,7 @@ F1 25 (게임) ──UDP 20777──▶ minion-overlay (npm start) ──http://
    - 배경은 원래 투명이라 사용자 지정 CSS는 기본값 그대로 두면 됩니다.
 3. OBS 출력도 1920x1080 · 60fps로 맞추면 실제 중계처럼 부드럽습니다.
 4. 헤일로 HUD 위치를 바꾸려면 URL 뒤에 `?halo=1090,520,1`(x, y, 배율)을 붙이세요.
+   - 헤일로 디자인 그림: 보내 주신 헤일로 디자인 두 장을 `H:\F1_font_and_logos\Design\Halo Design 1.png`(위쪽 호만 있는 그림), `Halo Design 2.png`(위·아래 호 두 개)로 저장하고 `npm run assets -- "H:\F1_font_and_logos"`를 다시 실행하면, 헤일로가 그 그림 그대로 그려집니다 (그림이 없으면 예전 헤일로). `?halokit=0`이면 예전 헤일로를 씁니다.
 
 ## 5. 플레이어가 게임 화면에서 직접 보기 (인게임 오버레이)
 

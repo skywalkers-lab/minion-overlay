@@ -45,7 +45,7 @@ function probeTeamLogo(key) {
   if (teamLogoOk.has(key)) return;
   teamLogoOk.set(key, false);
   const img = new Image();
-  img.onload = () => { teamLogoOk.set(key, true); for (const r of rowEls.values()) if (r.teamKey === key) r.setLogo(true); };
+  img.onload = () => { teamLogoOk.set(key, true); for (const r of rowEls.values()) if (r.teamKey === key) r.setLogo(true); if (haloLast) renderHalo(haloLast); };
   img.src = `/assets/teams/${key}.png`;
 }
 
@@ -713,10 +713,90 @@ function slats(cls) {
   for (let i = 0; i < 10; i++) { const s = el('i'); box.append(s); list.push(s); }
   return { box, list };
 }
+// 사용자 디자인 그림이 있으면 그 그림에서 뽑은 배경판·조각으로 그린다 (halo-kit.js). 없으면 아래 CSS 헤일로
+let haloKit; // undefined = 만드는 중, null = 그림 없음
+let haloLast = null;
+if (window.HaloKit && params.get('halokit') !== '0') window.HaloKit.get().then((k) => { haloKit = k; if (haloLast) renderHalo(haloLast); });
+else haloKit = null;
+const HK_ORANGE = '#f5801f', HK_BAR_REST = '#262626', HK_DARK = 'rgb(30,81,122)';
+function hkImg(s, cls) { const i = el('img', cls); i.src = s.url; i.style.cssText = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`; return i; }
+function hkMasked(s, cls) {
+  const d = el('div', cls);
+  d.style.cssText = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;-webkit-mask-image:url(${s.url});mask-image:url(${s.url})`;
+  return d;
+}
+function buildHaloKit(h, kit) {
+  const K = kit.K;
+  const root = el('div', 'halo hk-root');
+  const hk = el('div', 'hk');
+  const plate = hkImg(kit.plate, 'hk-plate');
+  const slatL = kit.slatL.map((s) => hkMasked(s, 'hk-slat brake'));
+  const slatR = kit.slatR.map((s) => hkMasked(s, 'hk-slat throttle'));
+  const capL = hkMasked(kit.capL, 'hk-cap rec'), capR = hkMasked(kit.capR, 'hk-cap dep');
+  const [bx0, by0, bx1, by1] = K.batt.inner;
+  const batt = el('div', 'hk-batt'); batt.style.cssText = `left:${bx0}px;top:${by0}px;width:${bx1 - bx0}px;height:${by1 - by0}px`;
+  const battEmpty = el('i'); batt.append(battEmpty);
+  const rpm = hkMasked(kit.rpm, 'hk-rpm');
+  // 막대 호 중심 (K.rpmC) 기준 각도: 시작 19.0°, 끝 38.7° (위쪽 0°, 시계 방향)
+  rpm.style.setProperty('--cx', `${K.rpmC[0] - kit.rpm.x}px`); rpm.style.setProperty('--cy', `${K.rpmC[1] - kit.rpm.y}px`);
+  const boost = hkImg(kit.boost, 'hk-boost'), ot = hkImg(kit.ot, 'hk-ot');
+  const gears = kit.gears.map((g, i) => {
+    const w = el('div', 'hk-g'); w.append(hkImg(g, 'off'));
+    const on = kit.gearOn[i]; if (on) w.append(hkImg(on, 'on'));
+    else w.append(hkImg(g, 'on syn')); // 그림에 켜진 모양이 없는 기어: 회색 글자를 밝게, 1.35배 (그림 1·2의 켜진 6·4 비율)
+    return w;
+  });
+  const spd = el('div', 'hk-spd'); const mph = el('div', 'hk-mph');
+  // 왼쪽 두 줄: (300,600) 기준 -33° 회전한 줄 안에 가로로 배치 (참고 그림을 돌려서 잰 값)
+  const pair = el('div', 'hk-pair');
+  const pairRow = (cls) => { const r = el('div', `r ${cls}`); const p = el('b', 'p'); const lg = el('span', 'lg'); const cd = el('span', 'cd'); r.append(p, lg, cd); pair.append(r); return { r, p, lg, cd, key: '' }; };
+  const ahead = pairRow('ahead'), me = pairRow('me');
+  const gap = el('div', 'hk-gap');
+  hk.append(plate, ...slatL, ...slatR, capL, capR, batt, rpm, boost, ot, ...gears, spd, mph, pair, gap);
+  root.append(hk);
+  return { id: h.id, el: root, kit: true, spd, mph, boost, ot, battEmpty, slatL, slatR, capL, capR, rpm, gears, ahead, me, gapEl: gap, lit: { br: -1, th: -1 }, gear: null };
+}
+function updateHaloKit(h, c) {
+  const g = h.gauge;
+  setText(c.spd, String(g.speedKmh));
+  setText(c.mph, String(g.speedMph));
+  const fill = (list, v, key) => {
+    const n = Math.round(v * list.length);
+    if (c.lit[key] === n) return; c.lit[key] = n;
+    list.forEach((s, i) => s.classList.toggle('on', i < n));
+  };
+  fill(c.slatL, g.brake, 'br');
+  fill(c.slatR, g.throttle, 'th');
+  const lvl = (v) => `${Math.round((1 - Math.max(0, Math.min(1, v ?? 0))) * 100)}%`;
+  c.capL.style.setProperty('--e', lvl(g.recharge ?? (g.brake > 0.05 ? 1 : 0)));
+  c.capR.style.setProperty('--e', lvl(g.deploy ?? g.ers));
+  c.battEmpty.style.transform = `scaleX(${1 - Math.max(0, Math.min(1, g.ers ?? 0))})`;
+  c.rpm.style.setProperty('--a', `${(19 + 19.7 * Math.max(0, Math.min(1, (g.rpm ?? 0) / 15000))).toFixed(2)}deg`);
+  c.boost.classList.toggle('on', g.throttle > 0.9 && g.overtake !== 'active' && (g.ers ?? 0) > 0.05);
+  setClass(c.ot, `hk-ot ${g.overtake ?? 'none'}`);
+  if (c.gear !== g.gear) { c.gear = g.gear; c.gears.forEach((n, i) => n.classList.toggle('sel', i === Math.max(0, g.gear))); }
+  const fillPair = (row, d) => {
+    row.r.style.visibility = d ? '' : 'hidden'; if (!d) return;
+    probeTeamLogo(d.teamKey);
+    const key = `${d.position}|${d.code}|${d.teamKey}|${teamLogoOk.get(d.teamKey)}`; if (row.key === key) return; row.key = key;
+    setText(row.p, String(d.position)); setText(row.cd, d.code);
+    row.lg.textContent = '';
+    if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
+    else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
+  };
+  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); }
+}
 function renderHalo(h) {
   const layer = $('halo');
-  if (haloCur && (!h || h.id !== haloCur.id)) { haloCur.el.remove(); haloCur = null; }
+  haloLast = h;
+  if (haloCur && (!h || h.id !== haloCur.id || (!!haloCur.kit !== !!haloKit))) { haloCur.el.remove(); haloCur = null; }
   if (!h) return;
+  if (haloKit === undefined) return;
+  if (haloKit) {
+    if (!haloCur) { haloCur = buildHaloKit(h, haloKit); layer.append(haloCur.el); }
+    updateHaloKit(h, haloCur);
+    return;
+  }
   if (!haloCur) {
     const root = el('div', 'halo');
     root.style.setProperty('--accent', h.gauge.teamColor);
@@ -788,7 +868,8 @@ function renderHalo(h) {
   setClass(c.aero, `h-aero ${g.aero ?? 'none'}`);
   const fillPair = (row, d) => {
     row.r.style.visibility = d ? '' : 'hidden'; if (!d) return;
-    const key = `${d.position}|${d.code}|${d.teamKey}`; if (row.key === key) return; row.key = key;
+    probeTeamLogo(d.teamKey);
+    const key = `${d.position}|${d.code}|${d.teamKey}|${teamLogoOk.get(d.teamKey)}`; if (row.key === key) return; row.key = key;
     setText(row.p, String(d.position)); setText(row.cd, d.code);
     row.lg.textContent = '';
     if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }

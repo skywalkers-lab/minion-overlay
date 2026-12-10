@@ -212,6 +212,10 @@ export interface CarGaugeVM {
   rpm: number;
   /** ERS 저장량 0..1 (estimated: 최대 4MJ로 나눈 계산 값). 모르면 null */
   ers: number | null;
+  /** 헤일로 RECHARGE 캡슐: 이번 랩 회수량 0..1 (estimated: MGU-K 2MJ 기준). 모르면 null */
+  recharge?: number | null;
+  /** 헤일로 DEPLOY 캡슐: 이번 랩 남은 배치량 0..1 (한도 - 배치량). 모르면 null */
+  deploy?: number | null;
   /** 2026 액티브 에어로: straight(직선 모드) / corner. 2026 규정 차가 아니면 null */
   aero: 'straight' | 'corner' | null;
   /** 오버테이크 모드: active / available / none. 2026 규정 차가 아니면 null */

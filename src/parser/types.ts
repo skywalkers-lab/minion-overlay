@@ -174,6 +174,13 @@ export interface CarTelemetry2Packet {
 export interface CarStatusData {
   /** ERS 저장 에너지 (J). 멀티플레이에서 상대가 Restricted면 0 */
   ersStoreEnergy: number;
+  /** 이번 랩 회수량 (J), MGU-K / MGU-H */
+  ersHarvestedThisLapMGUK?: number;
+  ersHarvestedThisLapMGUH?: number;
+  /** 랩당 배치 한도 (J). 0이면 모름 */
+  ersDeployLimit?: number;
+  /** 이번 랩 배치량 (J) */
+  ersDeployedThisLap?: number;
   pitLimiterStatus: number;
   drsAllowed: number;
   actualTyreCompound: number;

@@ -147,6 +147,9 @@ export interface CarStatusInput {
   actualTyreCompound?: number;
   tyresAgeLaps?: number;
   ersStoreEnergy?: number;
+  ersHarvestedThisLapMGUK?: number;
+  ersDeployLimit?: number;
+  ersDeployedThisLap?: number;
 }
 
 export interface CarTelemetryInput {
@@ -208,7 +211,7 @@ export function encodeCarStatus(list: CarStatusInput[], h: HeaderInput = {}): Bu
     const c = list[i];
     w.skip(5).skip(12).skip(4).u8(8).u8(0).u16(0);
     w.u8(c?.actualTyreCompound ?? 0).u8(c?.visualTyreCompound ?? 0).u8(c?.tyresAgeLaps ?? 0).i8(0);
-    w.skip(8).f32(c?.ersStoreEnergy ?? 0).u8(0).skip(16).u8(0);
+    w.skip(8).f32(c?.ersStoreEnergy ?? 0).u8(0).f32(c?.ersHarvestedThisLapMGUK ?? 0).f32(0).f32(c?.ersDeployLimit ?? 0).f32(c?.ersDeployedThisLap ?? 0).u8(0);
   }
   return w.buf;
 }

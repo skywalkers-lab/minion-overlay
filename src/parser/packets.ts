@@ -220,9 +220,12 @@ function parseCarStatusEntry(r: BinaryReader): CarStatusData {
   r.skip(4 * 2); // engine power ICE, MGU-K
   const ersStoreEnergy = r.f32();
   r.u8(); // m_ersDeployMode
-  r.skip(4 * 4); // ERS harvested MGU-K/MGU-H, limit, deployed
+  const ersHarvestedThisLapMGUK = r.f32();
+  const ersHarvestedThisLapMGUH = r.f32();
+  const ersDeployLimit = r.f32();
+  const ersDeployedThisLap = r.f32();
   r.u8(); // m_networkPaused
-  return { ersStoreEnergy, pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
+  return { ersStoreEnergy, ersHarvestedThisLapMGUK, ersHarvestedThisLapMGUH, ersDeployLimit, ersDeployedThisLap, pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
 }
 
 function parseCarTelemetryEntry(r: BinaryReader): CarTelemetryData {

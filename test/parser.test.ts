@@ -90,6 +90,18 @@ test('car status packet: 타이어 컴파운드와 사용 랩', () => {
   assert.equal(p.packet.carStatusData[0]?.tyresAgeLaps, 12);
 });
 
+test('car status packet: ERS 이번 랩 회수·한도·배치 (헤일로 RECHARGE/DEPLOY)', () => {
+  const buf = encodeCarStatus([{ visualTyreCompound: 16, ersStoreEnergy: 3e6, ersHarvestedThisLapMGUK: 1e6, ersDeployLimit: 4e6, ersDeployedThisLap: 1e6 }]);
+  assert.equal(buf.length, 1445);
+  const p = parsePacket(buf);
+  if (p?.kind !== 'carStatus') return assert.fail('wrong kind');
+  const s = p.packet.carStatusData[0]!;
+  assert.equal(s.ersStoreEnergy, 3e6);
+  assert.equal(s.ersHarvestedThisLapMGUK, 1e6);
+  assert.equal(s.ersDeployLimit, 4e6);
+  assert.equal(s.ersDeployedThisLap, 1e6);
+});
+
 test('session history packet: 스틴트', () => {
   const buf = encodeSessionHistory({ carIdx: 4, stints: [{ endLap: 20, visual: 16 }, { endLap: 255, visual: 18 }], lapTimesMs: [99_000, 98_500] });
   assert.equal(buf.length, 1460);

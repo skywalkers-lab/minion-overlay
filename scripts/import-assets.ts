@@ -13,6 +13,7 @@
  *   brand/sponsors/<이름>.png (sponsor(s)/sponser 폴더의 다른 스폰서 로고, 예: dhl, pirelli, rolex)
  *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
  *   flags/<국가 코드>.png    (Flags 폴더의 국기, 예: Flags/España.png → flags/es.png. 세션 정보 띠)
+ *   design/halo-1.png, halo-2.png (Design/Halo Design 1.png, 2.png: 사용자 헤일로 디자인 그림. 렌더러가 배경판·조각을 뽑아 쓴다)
  *   bg/background.mp4        (Renders/Background_Animation.mp4, 그래픽 공용 움직이는 배경. 없으면 렌더러가 실측값으로 직접 그린다)
  */
 import fs from 'node:fs';
@@ -64,6 +65,7 @@ export function classifyAsset(file: string): AssetMatch | null {
   for (const [re, name] of FONT_RULES) if (re.test(base)) return { target: `fonts/${name}${ext}`, score: 0 };
   if (/^background[ _-]?animation\.mp4$/i.test(base)) return { target: 'bg/background.mp4', score: 0 };
   if (ext !== '.png') return null;
+  { const m = base.match(/^halo[ _-]?design[ _-]?([12])\.png$/i); if (m) return { target: `design/halo-${m[1]}.png`, score: 0 }; }
   if (/^f1[ _-]?logo\.png$/i.test(base)) return { target: 'brand/logo.png', score: 0 };
   if (/^fia[ _-]?logo\.png$/i.test(base)) return { target: 'brand/fia.png', score: 0 };
   if (/^tag[ _-]?heuer[ _-]?logo\.png$/i.test(base)) return { target: 'brand/timing-sponsor.png', score: 0 };

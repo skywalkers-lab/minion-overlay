@@ -1153,3 +1153,43 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .bb-mid .v { font-weight: 700; font-size: 37px; line-height: 1; letter-spacing: -.01em; }
 .bb-mid .v small { font-size: .5em; margin-left: 1px; }
 .bb-mid .bolt { width: 20px; height: 30px; color: #5fc4e2; transform: skewX(-12deg); }
+
+/* ───────── 헤일로 (사용자 디자인 그림 키트, halo-kit.js) ─────────
+   .hk 안은 참고 그림 1 좌표(1920×1080, 원 중심 960,404)를 그대로 쓴다. 화면에는 ×0.74 (원 지름 267 → 198) */
+.hk-root { position: absolute; left: 0; top: 0; }
+.hk { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(.74) translate(-960px, -404px); transform-origin: 0 0; pointer-events: none; }
+.hk > *, .hk-g > * { position: absolute; }
+.hk-plate { animation: hk-in 380ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes hk-in { from { opacity: 0; clip-path: inset(0 45% 0 45%); } 30% { opacity: 1; } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.hk > :not(.hk-plate) { animation: lt-fade 250ms both; animation-delay: 300ms; }
+.hk-slat { background: transparent; }
+.hk-slat.brake.on { background: #ff2a1a; }
+.hk-slat.throttle.on { background: #00ff00; }
+.hk-cap { --e: 0%; }
+.hk-cap.rec { background: linear-gradient(172deg, rgb(30,81,122) 0 var(--e), transparent var(--e)); }
+.hk-cap.dep { background: linear-gradient(188deg, rgb(30,81,122) 0 var(--e), transparent var(--e)); }
+.hk-batt { overflow: hidden; }
+.hk-batt i { position: absolute; inset: 0; background: rgb(30,81,122); transform-origin: 100% 50%; transform: scaleX(0); transition: transform .3s; }
+.hk-rpm { --a: 19deg; background: conic-gradient(from 0deg at var(--cx) var(--cy), #f5801f 0 var(--a), #262626 var(--a)); }
+.hk-boost.on { filter: brightness(2.2) saturate(1.4); }
+.hk-ot.none { filter: grayscale(1) brightness(.75); }
+.hk-ot.available { filter: grayscale(1) brightness(1.25); }
+.hk-g .on { opacity: 0; }
+.hk-g.sel .off { opacity: 0; }
+.hk-g.sel .on { opacity: 1; }
+.hk-g .on.syn { filter: brightness(1.45); transform: scale(1.35); }
+.hk-spd, .hk-mph { left: 860px; width: 200px; text-align: center; color: #fff; font-weight: 700; line-height: 1; white-space: nowrap; }
+.hk-spd { top: 333px; font-size: 46px; }
+.hk-mph { top: 439px; font-size: 36.5px; }
+.hk-pair { left: 300px; top: 600px; width: 0; height: 0; transform: rotate(-33deg); transform-origin: 0 0; }
+.hk-pair .r { position: absolute; left: 0; top: 0; white-space: nowrap; color: #fff; }
+.hk-pair .p, .hk-pair .lg, .hk-pair .cd { position: absolute; line-height: 1; }
+.hk-pair .p { font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 35.4px; right: 73px; }
+.hk-pair .cd { font-weight: 700; font-size: 32.3px; left: -15px; letter-spacing: -1px; }
+.hk-pair .lg { left: -72px; width: 46px; height: 26px; display: grid; place-items: center; }
+.hk-pair .lg img { max-width: 46px; max-height: 26px; object-fit: contain; }
+.hk-pair .lg i { width: 20px; height: 20px; transform: skewX(-18deg); border-radius: 2px; }
+.hk-pair .r.ahead .p { top: -35px; } .hk-pair .r.ahead .cd { top: -37px; } .hk-pair .r.ahead .lg { top: -35px; }
+.hk-pair .r.me { left: 3px; }
+.hk-pair .r.me .p { top: 27.5px; } .hk-pair .r.me .cd { top: 23px; } .hk-pair .r.me .lg { top: 25px; }
+.hk-gap { left: 441.5px; top: 499px; transform: translate(-50%, -50%) rotate(-26deg); font-size: 29px; font-weight: 400; color: #f2cf1d; white-space: nowrap; line-height: 1; }

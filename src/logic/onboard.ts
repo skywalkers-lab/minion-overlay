@@ -25,6 +25,8 @@ export const LIVE_SPEED = {
 
 /** ERS 저장 최대 (J). 명세에 최대값이 없어 규정값으로 나눈다 (estimated) */
 export const ERS_MAX_J = 4_000_000;
+/** 랩당 MGU-K 회수 최대 (J). 규정값으로 나눈다 (estimated) */
+export const ERS_HARVEST_MAX_J = 2_000_000;
 
 export function focusCarIndex(state: RaceState, highlight: number | null): number | null {
   if (highlight !== null) return highlight;
@@ -38,6 +40,7 @@ export function gaugeOf(car: CarState): CarGaugeVM | null {
   const t = car.telemetry;
   if (!t || !car.participant) return null;
   const ersJ = car.status?.ersStoreEnergy ?? 0;
+  const st = car.status;
   const t2 = car.telemetry2;
   return {
     carIndex: car.index,
@@ -50,6 +53,8 @@ export function gaugeOf(car: CarState): CarGaugeVM | null {
     gear: t.gear,
     rpm: t.engineRPM,
     ers: ersJ > 0 ? clamp01(ersJ / ERS_MAX_J) : null,
+    recharge: st && st.ersHarvestedThisLapMGUK !== undefined ? clamp01(st.ersHarvestedThisLapMGUK / ERS_HARVEST_MAX_J) : null,
+    deploy: st && (st.ersDeployLimit ?? 0) > 0 ? clamp01(1 - (st.ersDeployedThisLap ?? 0) / st.ersDeployLimit!) : null,
     aero: t2 && t2.regulations2026 ? (t2.activeAeroMode === 1 ? 'straight' : 'corner') : null,
     overtake: t2 && t2.regulations2026 ? (t2.overtakeActive ? 'active' : t2.overtakeAvailable ? 'available' : 'none') : null,
   };
