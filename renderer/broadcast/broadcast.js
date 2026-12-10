@@ -1176,8 +1176,12 @@ function renderPitStopTimer(p) {
     layer.append(root);
     pstCur = { id: p.id, el: root, label: body.querySelector('.pst-label'), time: body.querySelector('.pst-time'), pos: head.querySelector('.pst-pos') };
   }
-  if (pstCur.label.textContent !== p.label) { pstCur.label.textContent = p.label; pstCur.el.classList.toggle('stop', p.label === 'STOP'); }
-  if (pstCur.time.textContent !== p.time) pstCur.time.textContent = p.time;
+  if (pstCur.label.dataset.v !== p.label) {
+    pstCur.label.dataset.v = p.label;
+    pstCur.label.innerHTML = p.label === 'STOP TIME' ? 'STOP<br>TIME' : 'IN PIT';
+    pstCur.el.classList.toggle('stop', p.label === 'STOP TIME');
+  }
+  if (pstCur.time.textContent !== p.time) { pstCur.time.textContent = p.time; pstCur.el.classList.toggle('final', /\.\d{3}$/.test(p.time)); }
   const pos = String(p.position); if (pstCur.pos.textContent !== pos) pstCur.pos.textContent = pos;
 }
 

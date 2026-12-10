@@ -1055,21 +1055,22 @@ body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms
 .mbg { position: absolute !important; left: 0; top: 0; width: 100%; height: 100%; z-index: -1 !important; pointer-events: none;
   opacity: var(--mbg-o, .09); mix-blend-mode: screen; filter: blur(1.5px); animation: none !important; }
 
-/* ───────── PIT STOP TIMER (멕시코 레이스 2026, 10초 스틸 실측 — 오른쪽 아래 약 1584–1830 × 905–1014)
-   윗줄: 순위 · 팀 로고 · 성, 팀 색 2px 선 / 아랫줄: IN PIT(레인 경과) → STOP(정차 시간), 0.1초 단위.
-   등장은 다른 하단 카드와 같은 펴짐(13f), 퇴장 페이드 10f */
-.pst-layer { position: absolute; left: 1584px; top: 905px; }
-.pst { width: 246px; background: #16161d; color: #f2f2f6; overflow: hidden; transform-origin: 50% 100%;
+/* ───────── PIT STOP TIMER (멕시코 레이스 2026 실측, 1080p 환산: 박스 x1583–1830 × y903–1033)
+   윗줄 44px: 순위 · 팀 로고 · 성(굵게), 팀 색 3px 선 / 아랫줄 86px: IN PIT(흰 숫자, 레인 경과) ↔ STOP / TIME 두 줄(팀 색 숫자).
+   숫자는 Formula1 Display Bold(대문자 약 30px), STOP TIME 숫자는 자간을 넓게. 레인을 나가면 총 시간 0.001초. 등장 펴짐 13f, 퇴장 페이드 10f */
+.pst-layer { position: absolute; left: 1583px; top: 903px; }
+.pst { width: 247px; background: rgba(22, 21, 29, .94); color: #f2f2f6; overflow: hidden; transform-origin: 50% 100%;
   animation: pst-in 217ms var(--out) both; }
 @keyframes pst-in { 0% { transform: perspective(600px) rotateX(-70deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .pst.leaving { animation: fade-out 167ms linear both; }
-.pst-head { height: 41px; display: grid; grid-template-columns: 34px 32px 1fr; align-items: center; border-bottom: 2px solid var(--team, #888); }
-.pst-pos { text-align: center; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 20px; }
+.pst-head { height: 41px; display: grid; grid-template-columns: 34px 32px 1fr; align-items: center; border-bottom: 3px solid var(--team, #888); }
+.pst-pos { height: 100%; display: grid; place-items: center; background: rgba(255,255,255,.06); font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 21px; }
 .pst-logo { display: grid; place-items: center; }
-.pst-logo img { max-width: 24px; max-height: 24px; object-fit: contain; }
+.pst-logo img { max-width: 26px; max-height: 22px; object-fit: contain; }
 .pst-logo .chip { width: 6px; height: 22px; background: var(--team, #888); }
-.pst-name { padding-left: 4px; font-weight: 900; font-size: 19px; letter-spacing: .02em; }
-.pst-body { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px 0 20px; }
-.pst-label { font-weight: 700; font-size: 16px; letter-spacing: .04em; color: #a9a9b4; }
-.pst-time { font-family: 'Display', sans-serif; font-weight: 700; font-size: 36px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 100% 50%; font-variant-numeric: tabular-nums; }
-.pst.stop .pst-label { color: #f2f2f6; }
+.pst-name { padding-left: 2px; font-weight: 700; font-size: 22px; letter-spacing: .01em; }
+.pst-body { height: 86px; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 0 18px 0 30px; }
+.pst-label { font-weight: 400; font-size: 21px; line-height: 24px; color: #e9e9ee; white-space: nowrap; }
+.pst-time { font-weight: 700; font-size: 40px; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.pst.stop .pst-time { color: var(--team, #fff); letter-spacing: .12em; }
+.pst.final .pst-time { font-size: 31px; letter-spacing: -.01em; } .pst.final .pst-body { padding: 0 14px 0 28px; gap: 8px; } /* 실측 PER 28.905: 셋째 자리까지는 작게 */

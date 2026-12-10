@@ -390,9 +390,9 @@ export interface PitStopTimerVM {
   lastName: string;
   teamKey: string;
   teamColor: string;
-  /** 'IN PIT' = 피트 레인 경과, 'STOP' = 정차 시간 */
-  label: 'IN PIT' | 'STOP';
-  /** 초, 소수 첫째 자리 */
+  /** 'IN PIT' = 피트 레인 경과, 'STOP TIME' = 방금 끝난 정차 시간 (팀 색) */
+  label: 'IN PIT' | 'STOP TIME';
+  /** 초. 진행 중엔 소수 첫째 자리, 레인을 나간 뒤 IN PIT 총 시간은 셋째 자리 */
   time: string;
 }
 

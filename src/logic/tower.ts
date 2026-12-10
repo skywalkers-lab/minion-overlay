@@ -68,12 +68,13 @@ function isListed(car: CarState): car is CarState & { lap: NonNullable<CarState[
 export const SC_CYCLE = { namesS: 120, pitStopsS: 40, periodS: 200 } as const;
 
 /**
- * 피트 스톱 국면 (멕시코 레이스 실측, 10초 스틸): 그린 중 첫 정규 피트 스톱이 시작되자 타워가 CURRENT TYRE로 바뀌고
- * (랩 27, 맥라렌 정비 장면과 같은 시각), 몇 대가 더 들어간 뒤 PIT STOPS(숫자만)가 약 1분 나온 뒤 간격으로 돌아갔다 (랩 29).
- * 순서: 풀네임 10초 → CURRENT TYRE 40초 → 풀네임 10초 → PIT STOPS 60초 → 풀네임 10초 → 다시 순환. 한 번 나오면 5분 동안은 다시 안 나온다.
+ * 피트 스톱 국면 (멕시코 레이스 실측, 10초 스틸 f_00266–00314):
+ * 첫 피트인(2760s, LEC·VER IN PIT)부터 약 2분 동안은 평소 순환(LEADER)이 이어지고, 여러 대가 들어간 뒤
+ * 2890–2900s에 PIT STOPS(숫자만)가 20–30초 나온 다음 INTERVAL로 돌아갔다. CURRENT TYRE(2690–2700s)는 피트 전 순환의 일부였다.
+ * 그래서: 그린 중 피트인 → 120초 기다림(평소 순환) → PIT STOPS 30초. 한 번 나오면 5분 동안은 다시 안 나온다.
  */
-export const PIT_PHASE: ReadonlyArray<readonly [TowerMode, number]> = [
-  ['names', 10], ['currentTyre', 40], ['names', 10], ['pitStops', 60], ['names', 10],
+export const PIT_PHASE: ReadonlyArray<readonly [TowerMode | null, number]> = [
+  [null, 120], ['pitStops', 30],
 ];
 export const PIT_PHASE_COOLDOWN_S = 300;
 const PIT_PHASE_LEN = PIT_PHASE.reduce((a, [, s]) => a + s, 0);

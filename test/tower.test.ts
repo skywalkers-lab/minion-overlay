@@ -248,7 +248,7 @@ test('레이스 자동 순환: INTERVAL → 이름 → GAINED/LOST → 이름 �
   assert.equal(rotationMode(t + 1), 'interval'); // 한 바퀴 뒤 다시 처음
 });
 
-test('pit phase: a green-flag pit entry shows CURRENT TYRE then PIT STOPS, then back to rotation, with cooldown', async () => {
+test('pit phase: a green-flag pit entry shows PIT STOPS two minutes later for 30 s, with cooldown (Mexico)', async () => {
   const { PitPhaseTracker, PIT_PHASE_COOLDOWN_S } = await import('../src/logic/tower.ts');
   const mk = (time: number, pit: number) => ({
     sessionTime: time,
@@ -260,11 +260,12 @@ test('pit phase: a green-flag pit entry shows CURRENT TYRE then PIT STOPS, then 
   }) as any;
   const t = new PitPhaseTracker();
   assert.equal(t.update(mk(1000, 0)), null);
-  assert.equal(t.update(mk(1001, 1)), 'names');
-  assert.equal(t.update(mk(1015, 1)), 'currentTyre');
-  assert.equal(t.update(mk(1065, 0)), 'pitStops');
-  assert.equal(t.update(mk(1200, 0)), null);
+  assert.equal(t.update(mk(1001, 1)), null);
+  assert.equal(t.update(mk(1060, 0)), null);
+  assert.equal(t.update(mk(1125, 0)), 'pitStops');
+  assert.equal(t.update(mk(1160, 0)), null);
   assert.equal(t.update(mk(1210, 1)), null); // cooldown
   t.update(mk(1220, 0));
-  assert.equal(t.update(mk(1001 + PIT_PHASE_COOLDOWN_S, 1)), 'names');
+  t.update(mk(1001 + PIT_PHASE_COOLDOWN_S, 1));
+  assert.equal(t.update(mk(1001 + PIT_PHASE_COOLDOWN_S + 125, 0)), 'pitStops');
 });
