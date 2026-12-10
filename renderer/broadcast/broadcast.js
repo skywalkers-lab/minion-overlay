@@ -801,14 +801,14 @@ function alphaBox(img) {
   const cx = pr >= 0 ? (pl + pr) / 2 : (l + r) / 2;
   return { top: top / k, left: l / k, right: r / k, cx: cx / k };
 }
-function bustCrop(frame, src) {
+function bustCrop(frame, src, ratio = BUST_RATIO) {
   const im = new Image();
   im.onload = () => {
     let b = bustBox.get(src);
     if (!b) { try { b = alphaBox(im); } catch { b = { top: 0, left: 0, right: im.naturalWidth }; } bustBox.set(src, b); }
     const fw = frame.clientWidth || 92, fh = frame.clientHeight || 69;
     const personW = Math.max(1, b.right - b.left);
-    const cropH = personW * BUST_RATIO;              // 사진에서 보여줄 높이 (머리 위 ~ 어깨)
+    const cropH = personW * ratio;              // 사진에서 보여줄 높이 (머리 위 ~ 어깨)
     const s = fh / cropH;
     const cx = b.cx ?? (b.left + b.right) / 2;
     const img = el('img'); img.src = src;
@@ -840,7 +840,7 @@ function renderTopBanner(b) {
       const shot = el('div', 'tb-shot');
       shot.style.setProperty('--accent', b.teamColor);
       shot.append(el('span', 'num', String(b.raceNumber)));
-      driverPhoto(b.name, () => { shot.textContent = ''; const crop = el('div', 'crop'); shot.append(crop); bustCrop(crop, `/assets/drivers/${b.name}.png`); shot.classList.add('photo'); });
+      driverPhoto(b.name, () => { shot.textContent = ''; const crop = el('div', 'crop'); shot.append(el('b', 'ghost', String(b.raceNumber)), crop); bustCrop(crop, `/assets/drivers/${b.name}.png`, BUST_RATIO * 0.68); shot.classList.add('photo'); }); // 실측: 얼굴이 크게(머리~옷깃)
       root.append(box, shot);
     } else if (b.kind === 'raceControl') {
       // 레이스 컨트롤 (Las Vegas): 남색 띠 + FIA 로고, 'RACE CONTROL: 제목' 굵게 / 둘째 줄 보통, 필요하면 오른쪽 탭

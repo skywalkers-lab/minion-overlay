@@ -635,15 +635,16 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
   100% { transform: translateX(-50%); opacity: 1; }
 }
 /* 새 선두 */
-.tb-leader { top: 11px; height: 53px; animation: tb-flip 300ms var(--out) both; }
-.tb-leader .tb-box { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 22px 0 26px; background: rgba(30, 27, 33, .93);
-  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
-.tb-leader .nm, .tb-leader .tx { font-weight: 700; font-size: 30px; letter-spacing: .01em; }
+.tb-leader { top: 1px; height: 65px; min-width: 680px; animation: tb-flip 300ms var(--out) both; } /* 라스베이거스 실측: 620–1300 × 45–110 (가장 빠른 랩과 같은 판) */
+.tb-leader .tb-box { position: relative; flex: 1; display: flex; align-items: center; gap: 18px; padding: 0 12px 1px 22px; background: linear-gradient(180deg, #302e39, #221f2b); }
+.tb-leader .nm, .tb-leader .tx { font-weight: 700; font-size: 31px; letter-spacing: .01em; } /* 대문자 23px */
 .tb-leader .tx { color: #e3e1ec; }
-.tb-shot { position: relative; width: 80px; overflow: visible; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 55%, #10151f); animation: tb-shot-in 120ms var(--out) both; animation-delay: 150ms; }
+.tb-shot { position: relative; width: 76px; overflow: visible; display: grid; place-items: center; background: linear-gradient(180deg, #302e39, #221f2b); animation: tb-shot-in 120ms var(--out) both; animation-delay: 150ms; }
 @keyframes tb-shot-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-.tb-shot.photo { background: linear-gradient(160deg, transparent 50%, var(--accent) 50%); }
-.tb-shot .crop { position: absolute; left: -6px; right: -6px; bottom: 0; height: calc(100% + 16px); overflow: hidden; }
+/* 실측: 사진 뒤로 팀 색 차 번호가 크게 비치고, 머리는 판 위로 27px 솟는다 */
+.tb-shot .ghost { position: absolute; right: -2px; bottom: 4px; font-family: 'Number', 'Display', sans-serif; font-weight: 700; font-size: 62px; line-height: 1; color: var(--accent); opacity: .85; overflow: hidden; }
+.tb-shot:not(.photo) .ghost { display: none; }
+.tb-shot .crop { position: absolute; left: 0; right: 0; bottom: 0; height: calc(100% + 27px); overflow: hidden; }
 /* 흉상 크롭: 사진의 머리~어깨만 보이게 JS(bustCrop)가 크기와 위치를 계산한다 */
 .tb-shot .crop img { position: absolute; max-width: none; }
 .tb-shot .num { font-family: 'Number', 'Display', sans-serif; font-weight: 700; font-size: 34px; color: #fff; }
@@ -674,14 +675,14 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 .tb-raceControl { animation: tb-flip 400ms var(--out) both; }
 .tb-raceControl .tb-fia, .tb-penalty.expanded .tb-fia { width: 90px; background: linear-gradient(90deg, #1a2949, #1d2d50); }
 .tb-raceControl .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 30px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
-.tb-raceControl .tb-long .l1, .tb-penalty.expanded .tb-long .l1 { font-size: 21px; letter-spacing: -.005em; }
+.tb-raceControl .tb-long .l1, .tb-penalty.expanded .tb-long .l1 { font-size: 22px; letter-spacing: -.025em; line-height: 25px; } /* 실측 대문자 17px */
 .tb-raceControl .tb-long .l1 b { font-weight: 700; } .tb-raceControl .tb-long .l1 span { font-weight: 400; }
-.tb-raceControl .tb-long .l2, .tb-penalty.expanded .tb-long .l2 { font-size: 20px; color: rgba(255,255,255,.9); }
+.tb-raceControl .tb-long .l2, .tb-penalty.expanded .tb-long .l2 { font-size: 21px; letter-spacing: -.044em; line-height: 24px; color: rgba(255,255,255,.9); } /* 실측 대문자 16px, HAMILTON … ADVANTAGE 723px */
 .tb-raceControl.one-line .tb-long .l1 b { margin-right: 6px; } .tb-raceControl.one-line .tb-long .l1 span { font-size: 20px; }
-.tb-raceControl .tb-fia img, .tb-penalty.expanded .tb-fia img { height: 46px; }
-.tb-raceControl .tb-bang, .tb-penalty.expanded .tb-bang { margin-left: 6px; }
+.tb-raceControl .tb-fia img, .tb-penalty.expanded .tb-fia img { height: 55px; transform: translateX(4px); } /* 실측 로고 66×46 */
+.tb-raceControl .tb-bang, .tb-penalty.expanded .tb-bang { margin-left: 3px; font-weight: 700; padding-bottom: 1px; box-sizing: border-box; } /* 실측: 틈 3px, '!' 폭 8 */
 .tb-bang.investigation { background: #d6ea4a; color: #111; }
-.tb-penalty.expanded .tb-long { padding-left: 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
+.tb-penalty.expanded .tb-long { padding: 4px 21px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
 /* 드라이버 경고 태그 (OFF TRACK 2346초 / STOPPED 2606초): 높이 63, 왼쪽 노랑·검정 사선 + 경고 삼각형 + 노랑 글자, 오른쪽 이름 */
 .tb-alert { animation: tb-flip 300ms var(--out) both; background: rgba(28, 26, 32, .94); }
 .al-haz { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 16px;
@@ -730,21 +731,21 @@ body.has-speed-sponsor .ls-tag { display: block; animation: ls-tag-in 600ms line
 
 /* ───────── FASTEST LAP (13_fastest_lap) ─────────
    플립인 21f(가운데부터 리빌) → 보라 단색 → 큰 화살촉 보라 띠가 왼→오로 훑음 15f. 퇴장 12f 페이드 */
-.tb-fastestLap { top: 1px; height: 63px; animation: tb-flip 350ms var(--out) both; --accent: #a030d0; }
+.tb-fastestLap { top: 0; height: 66px; /* 라스베이거스 실측 620–1300 × 44–109 */ animation: tb-flip 350ms var(--out) both; --accent: #a030d0; }
 .tb-fastestLap > .tb-led { animation-delay: 300ms; }
 /* 2026 방송·AE 렌더 기준: 본체는 한 장의 어두운 판(시간 칸 따로 없음), 태그는 보라 그라데이션 + 화살촉, 뒤로 옅은 쉐브론 2개 */
-.tb-fastestLap { background: #1d1a24; background-image: repeating-linear-gradient(120deg, transparent 0 46px, rgba(255,255,255,.025) 46px 60px); }
-.fl-tag { position: relative; z-index: 1; display: grid; place-items: center; padding: 0 44px 0 24px; margin-right: -4px;
-  background: linear-gradient(90deg, #a22dbf 0%, #8c2aa6 45%, #5d2472 100%);
+.tb-fastestLap { background: #282530; background-image: repeating-linear-gradient(120deg, transparent 0 46px, rgba(255,255,255,.025) 46px 60px), linear-gradient(180deg, #302e39, #221f2b); } /* 실측: 위 #302E39 → 아래 #221F2B */
+.fl-tag { position: relative; z-index: 1; display: grid; place-items: center; padding: 7px 44px 0 22px; margin-right: -4px;
+  background: linear-gradient(90deg, #b045db 0%, #ab43d6 50%, #7c3398 88%, #5d2a6e 100%); /* 실측: 앞쪽은 밝은 보라 단색 #B045DB */
   clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); font-family: 'Position', 'DisplayWide', 'Display', sans-serif; font-weight: 700; font-size: 27px; letter-spacing: -.015em; color: #fff; } /* 실측 대문자 높이 19px, 폭 173px */
-.fl-who { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 30px 0 50px; font-size: 21px; color: #f4f2f8; } /* 실측 Lando 73×16, NORRIS 108×18 */
+.fl-who { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 6px 0 31px; font-size: 21.5px; color: #f4f2f8; } /* 실측 Lando 73×16, NORRIS 108×18 */
 .fl-who::before, .fl-who::after { content: ''; position: absolute; top: 0; bottom: 0; width: 64px; clip-path: polygon(0 0, 50% 0, 100% 50%, 50% 100%, 0 100%, 50% 50%); }
 .fl-who::before { left: -10px; background: linear-gradient(90deg, rgba(120,36,140,.75), rgba(90,30,110,.45)); }
 .fl-who::after { left: 34px; background: linear-gradient(90deg, rgba(110,34,130,.4), rgba(80,28,100,.15)); }
 .fl-who > * { position: relative; z-index: 1; }
-.fl-who b { font-weight: 700; font-size: 24px; }
-.fl-who img { height: 16px; max-width: 30px; object-fit: contain; margin-left: 4px; }
-.fl-time { display: grid; place-items: center; padding: 0 22px 0 26px; color: #a536c2; font-weight: 700; font-size: 27px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; transform: scaleX(.9); transform-origin: 0 50%; margin-right: -14px; } /* 실측 1:37.096 = 132×20: 중계 숫자는 좁다 */
+.fl-who b { font-weight: 700; font-size: 24.6px; }
+.fl-who img { height: 12px; max-width: 22px; object-fit: contain; margin-left: 8px; } /* 실측 로고 폭 20 */
+.fl-time { display: grid; place-items: center; padding: 3px 20px 0 22px; color: #a647cc; font-weight: 700; font-size: 27.4px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; transform: scaleX(.9); transform-origin: 0 50%; margin-right: -14px; } /* 실측 1:37.096 = 132×20: 중계 숫자는 좁다 */
 .fl-sweep { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 120px; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(176,64,230,.85) 60%, rgba(176,64,230,.85)); clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%);
   transform: translateX(-130px); animation: fl-sweep 250ms linear both; animation-delay: 400ms; mix-blend-mode: screen; }
