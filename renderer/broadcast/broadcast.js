@@ -720,7 +720,11 @@ function renderHalo(h) {
   if (!haloCur) {
     const root = el('div', 'halo');
     root.style.setProperty('--accent', h.gauge.teamColor);
-    root.innerHTML = '<svg class="h-guide" viewBox="0 0 900 120" preserveAspectRatio="none"><path pathLength="1" d="M0 118 C 250 10, 650 10, 900 118"/></svg>';
+    // 사용자 참고 디자인(헤일로 곡면 띠): 원 중심 기준 좌표. 뒤에 흐린 남색 띠, 위에 꺾인 흰 가이드 선
+    root.innerHTML = '<svg class="h-band" viewBox="-700 -260 1400 560" width="1400" height="560"><defs><filter id="hbBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter></defs>'
+      + '<path d="M-560 200 C -420 70, -200 -10, 0 -12 C 200 -10, 420 70, 580 215" filter="url(#hbBlur)"/>'
+      + '<path class="edge" d="M-470 250 C -340 150, -180 105, -60 98 M60 98 C 180 105, 340 150, 470 250"/></svg>'
+      + '<svg class="h-guide" viewBox="-360 -150 720 140" width="720" height="140"><path pathLength="1" d="M-351 -22 L -144 -109 C -80 -140, 80 -140, 144 -109 L 351 -22"/></svg>';
     const boot = el('div', 'h-boot');
     const disc = el('div', 'h-disc'); disc.append(el('i'), el('i'));
     const core = el('div', 'h-core');
@@ -736,11 +740,14 @@ function renderHalo(h) {
     const dep = el('div', 'cap dep', 'DEPLOY');
     const th = slats('throttle');
     right.append(dep, th.box, el('div', 'lbl', 'THROTTLE'));
-    const aero = el('div', 'h-aero'); aero.append(el('span', 'ic'), el('span', null, 'ACTIVE'), el('br'), el('span', null, 'AERO'));
+    const aero = el('div', 'h-aero'); aero.append(el('span', null, 'ACTIVE'), el('br'), el('span', null, 'AERO'), el('span', 'ic', '//'));
     // 이름판 (FP3 실측): 헤일로 곡면 따라 기운 판, 팀 색 테두리, '순위 성' + 위에 한 칸 앞 순위 이름 흐리게
-    const plate = el('div', 'h-plate');
-    const ahead = el('div', 'ahead'); const me = el('div', 'me');
-    plate.append(ahead, me);
+    // 왼쪽 두 줄 (사용자 참고 디자인): 앞차 / 내 차 '순위 로고 약자', 위에 앞차와 간격(노랑)
+    const plate = el('div', 'h-pair');
+    const pairRow = (cls) => { const r = el('div', `r ${cls}`); const p = el('b', 'p'); const lg = el('span', 'lg'); const cd = el('span', 'cd'); r.append(p, lg, cd); return { r, p, lg, cd, key: '' }; };
+    const ahead = pairRow('ahead'), me = pairRow('me');
+    const gapEl = el('div', 'h-gap');
+    plate.append(ahead.r, me.r);
     // TURN 칸: 화살표 + TURN + 코너 번호 (게임이 코너 번호를 주지 않아 번호는 비워 둔다, FP3 3620s처럼)
     const turn = el('div', 'h-turn'); turn.append(el('i', 'arw'), el('span', null, 'TURN'), el('b', 'n'));
     // GEARS 호: N 1–8, 아래 RPM ×1000 막대 (0–15)
@@ -757,10 +764,11 @@ function renderHalo(h) {
     const mid = el('div', 'h-mid'); mid.append(boot, disc, left, right, core);
     // 헤일로 오른쪽 곡면의 aramco 탭 (FP3 1392s 실측: 중심 (+491,+75), 길이 175, 28° 기울기)
     const spons = el('div', 'h-spons'); const si = el('img'); si.src = speedSponsor.src; spons.append(si);
-    root.append(aero, turn, plate, spons, gears, mid);
+    const panL = el('div', 'h-pan l'), panR = el('div', 'h-pan r');
+    root.append(panL, panR, aero, turn, gapEl, plate, spons, gears, mid);
     layer.append(root);
     haloCur = { id: h.id, el: root, spd, mph, boost, ot, batFill, rec, dep, br: br.list, th: th.list, aero, lit: { br: -1, th: -1 },
-      ahead, me, gList, rpm: gears.querySelector('.rpm .fg'), gear: null };
+      ahead, me, gapEl, gList, rpm: gears.querySelector('.rpm .fg'), gear: null };
   }
   const g = h.gauge; const c = haloCur;
   setText(c.spd, String(g.speedKmh));
@@ -778,8 +786,15 @@ function renderHalo(h) {
   c.boost.classList.toggle('on', g.throttle > 0.9 && g.overtake !== 'active' && (g.ers ?? 0) > 0.05);
   setClass(c.ot, `pill ot ${g.overtake ?? 'none'}`);
   setClass(c.aero, `h-aero ${g.aero ?? 'none'}`);
-  setText(c.me, h.position ? `${h.position} ${g.name}` : g.name);
-  setText(c.ahead, h.aheadName && h.position ? `${h.position - 1} ${h.aheadName}` : '');
+  const fillPair = (row, d) => {
+    row.r.style.visibility = d ? '' : 'hidden'; if (!d) return;
+    const key = `${d.position}|${d.code}|${d.teamKey}`; if (row.key === key) return; row.key = key;
+    setText(row.p, String(d.position)); setText(row.cd, d.code);
+    row.lg.textContent = '';
+    if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
+    else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
+  };
+  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); }
   if (c.gear !== g.gear) { c.gear = g.gear; c.gList.forEach((n, i) => n.classList.toggle('on', i === Math.max(0, g.gear))); }
   c.rpm.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, (g.rpm ?? 0) / 15000)));
 }

@@ -10,8 +10,8 @@
  */
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
-import type { CarGaugeVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
-import { displaySurname } from './format.ts';
+import type { CarGaugeVM, HaloPairDriverVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
+import { displaySurname, driverCode } from './format.ts';
 
 export const LIVE_SPEED = {
   minKmh: 280,
@@ -64,7 +64,17 @@ export function haloOf(state: RaceState, car: CarState, gauge: CarGaugeVM): Halo
     gauge,
     position: pos > 0 ? pos : null,
     aheadName: ahead?.participant ? displaySurname(ahead.participant.name) : null,
+    pair: {
+      ahead: ahead ? pairDriver(ahead) : null,
+      me: pairDriver(car),
+      gap: ahead && (car.lap?.deltaToCarInFrontInMS ?? 0) > 0 ? `-${(car.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}` : null,
+    },
   };
+}
+
+function pairDriver(car: CarState): HaloPairDriverVM {
+  const team = teamInfo(car.participant?.teamId);
+  return { position: car.lap?.carPosition ?? 0, code: car.participant ? driverCode(car.participant.name) : '???', teamKey: team.key, teamColor: team.color };
 }
 
 function clamp01(v: number): number {

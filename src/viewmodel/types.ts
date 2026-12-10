@@ -235,7 +235,10 @@ export interface HaloVM {
   /** 왼쪽 이름판: '3 ANTONELLI' (순위 + 성), 위에 한 칸 앞 순위 드라이버 이름을 흐리게 (브라질 FP3 실측) */
   position: number | null;
   aheadName: string | null;
+  /** 왼쪽 두 줄 (사용자 참고 디자인): 앞차와 내 차 '순위 로고 약자' + 앞차와 간격(-0.750, 노랑) */
+  pair: { ahead: HaloPairDriverVM | null; me: HaloPairDriverVM; gap: string | null };
 }
+export interface HaloPairDriverVM { position: number; code: string; teamKey: string; teamColor: string }
 
 /** 온보드 계기 스타일: 헤일로 HUD(브라질 FP3, 레이스) / 오른쪽 아래 속도 박스(브라질 FP2·FP3 T캠) */
 export type OnboardStyle = 'halo' | 'box';
