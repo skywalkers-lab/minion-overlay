@@ -681,8 +681,17 @@ body.has-speed-sponsor .h-spons { display: grid; }
 @keyframes tb-bang-in { from { width: 2px; } to { width: 52px; } }
 .tb-long { display: none; }
 .tb-penalty.expanded .tb-red, .tb-penalty.expanded .tb-who { display: none; }
-.tb-penalty.expanded .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; background: linear-gradient(90deg, #15273b, #283154); animation: tb-widen 530ms var(--out) both; }
-@keyframes tb-widen { from { clip-path: inset(0 30% 0 60%); opacity: .6; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.tb-penalty.expanded .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; background: linear-gradient(90deg, #15273b, #283154); animation: tb-widen 600ms var(--out) 50ms both; }
+/* 실측 (09 expand f96→f132, 36f 감속): 짧은 배너(608–1311)가 한 패널로 합쳐져 양옆으로 넓어진다. 왼쪽 끝 96px, 오른쪽 끝 92px 바깥으로.
+   FIA 칸과 '!' 탭은 패널 끝을 따라 밖으로 이동, 가운데 패널은 같은 만큼 잘린 데서 열린다 */
+@keyframes tb-widen { from { clip-path: inset(0 92px 0 96px); } to { clip-path: inset(0 0 0 0); } }
+@keyframes tb-widen-l { from { transform: translateX(96px); } to { transform: none; } }
+@keyframes tb-widen-r { from { transform: translateX(-92px); } to { transform: none; } }
+.tb-penalty.expanded .tb-fia { position: relative; z-index: 1; animation: tb-widen-l 600ms var(--out) 50ms both; }
+.tb-penalty.expanded .tb-bang { animation: tb-widen-r 600ms var(--out) 50ms both; }
+/* 실측: 새 두 줄은 f100에 반투명으로 겹쳐 보이고 f104에 다 보인다. 글자는 FIA 칸과 같이 왼쪽으로 움직이고, 오른쪽은 탭에 가려 잘린 채 열린다 */
+@keyframes tb-long-text { from { opacity: 0; transform: translateX(96px); } 25% { opacity: 1; } to { opacity: 1; transform: none; } }
+.tb-penalty.expanded .tb-long .l1, .tb-penalty.expanded .tb-long .l2 { animation: tb-long-text 600ms var(--out) 50ms both; }
 .tb-long .l1 { font-weight: 700; font-size: 21px; color: #fff; animation: wipe-lr 400ms linear both; animation-delay: 130ms; }
 .tb-long .l2 { font-size: 18px; color: rgba(255,255,255,.85); animation: wipe-lr 400ms linear both; animation-delay: 200ms; }
 
