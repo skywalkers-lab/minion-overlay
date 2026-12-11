@@ -171,11 +171,11 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row.mode-startingTyres .val, .row.mode-currentTyre .val { font-weight: 400; text-align: center; padding: 0 8px 0 0; font-size: 19.5px; } /* 멕시코 1110s 실측: 타이어 이름은 보통 굵기, 칸 가운데(중심 x≈278) */
 .row.mode-startingTyres .val .t-S, .row.mode-currentTyre .val .t-S { color: #e43a58; } .row.mode-startingTyres .val .t-M, .row.mode-currentTyre .val .t-M { color: #ecdf8c; } /* 멕시코 실측: 이름 글자는 분홍빛 빨강·옅은 노랑 */
 .row.mode-gainedLost .val { display: flex; gap: 14px; align-items: center; justify-content: flex-end; padding-right: 8px; } /* 멕시코 960s 실측: ▲ 15×10 x260, 숫자 x287 */
-.row.mode-gainedLost .arrow { border-left-width: 8.5px; border-right-width: 8.5px; } .row.mode-gainedLost .arrow.up { border-bottom-color: #4cc83a; } .row.mode-gainedLost .arrow.down { border-top-color: #c4102e; }
+.row.mode-gainedLost .arrow:not(.same) { width: 17px; height: 10px; } .row.mode-gainedLost .arrow.up { background: #4cc83a; } .row.mode-gainedLost .arrow.down { background: #c4102e; }
 .row.mode-pitStops .val { font-weight: 700; font-size: 24px; text-align: center; padding: 2px 7px 0 0; } /* 멕시코 2890s 실측: 굵은 숫자 0 = 15×18, 중심 x≈289 */
-.arrow { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; }
-.arrow.up { border-bottom: 11px solid #2fd36b; }
-.arrow.down { border-top: 11px solid var(--accent); }
+.arrow { width: 16px; height: 11px; }
+.arrow.up { background: #2fd36b; clip-path: polygon(50% 0, 100% 64%, 100% 100%, 0 100%, 0 64%); } /* 순위 칸 ▲와 같은 오각형 */
+.arrow.down { background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 36%, 50% 100%, 0 36%); }
 .arrow.same { width: 16px; height: 2px; background: var(--muted); border: 0; }
 
 .t-S { color: #dc1e32; } .t-M { color: #e8d832; } /* 실측 글자 색 */ .t-H { color: #f4f4f4; }
@@ -196,12 +196,12 @@ body.has-brand-logo .brand-fallback { display: none; }
 /* 순위 변동 ▲▼ (중계 06_tower_swap): 교체와 동시에 순위 숫자 대신 ▲(초록)/▼(빨강) 약 3초,
    새 1위는 0.7초 뒤 칸이 빨강으로 채워짐(5f). 숫자 복귀는 8f 크로스 페이드 */
 .row.gain .pos, .row.lose .pos { color: transparent !important; transition: none; }
-.row.gain .pos::before, .row.lose .pos::before { content: ''; position: absolute; left: 50%; top: 50%; margin: -5px 0 0 -7px;
-  border-left: 7px solid transparent; border-right: 7px solid transparent; }
-.row.gain .pos::before { border-bottom: 11px solid #30c040; }
-.row.lose .pos::before { border-top: 11px solid #c8102e; }
+/* 06 실측(1080p 확대): 뾰족한 삼각형이 아니라 오각형 — ▲는 삼각형 아래에 짧은 사각 받침(17×12, 받침 ≈4px), ▼는 그 반대 */
+.row.gain .pos::before, .row.lose .pos::before { content: ''; position: absolute; left: 50%; top: 50%; width: 17px; height: 12px; margin: -6px 0 0 -8.5px; }
+.row.gain .pos::before { background: #30c040; clip-path: polygon(50% 0, 100% 64%, 100% 100%, 0 100%, 0 64%); }
+.row.lose .pos::before { background: #c8102e; clip-path: polygon(0 0, 100% 0, 100% 36%, 50% 100%, 0 36%); }
 .row.p1.gain .pos { animation: p1-fill 780ms linear both; }
-.row.p1.gain .pos::before { border-bottom-color: #fff; }
+.row.p1.gain .pos::before { background: #fff; }
 @keyframes p1-fill { 0%, 90% { background-color: rgba(225, 6, 0, 0); } 100% { background-color: var(--accent); } }
 
 /* 타워 등장 (공식 AE 템플릿 Starting Tyres 데모 1080p60 실측, 2026-12-09. 0f = F1 로고만 있는 첫 프레임)
