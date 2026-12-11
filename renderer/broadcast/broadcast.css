@@ -773,10 +773,12 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .fl-who b { font-weight: 700; font-size: 24.6px; }
 .fl-who img { height: 12px; max-width: 22px; object-fit: contain; margin-left: 8px; } /* 실측 로고 폭 20 */
 .fl-time { display: grid; place-items: center; padding: 3px 20px 0 22px; color: #a647cc; font-weight: 700; font-size: 27.4px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; transform: scaleX(.9); transform-origin: 0 50%; margin-right: -14px; } /* 실측 1:37.096 = 132×20: 중계 숫자는 좁다 */
-.fl-sweep { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 120px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(176,64,230,.85) 60%, rgba(176,64,230,.85)); clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%);
-  transform: translateX(-130px); animation: fl-sweep 250ms linear both; animation-delay: 400ms; mix-blend-mode: screen; }
-@keyframes fl-sweep { from { transform: translateX(-130px); opacity: 1; } 90% { opacity: 1; } to { transform: translateX(700px); opacity: 0; } }
+.fl-sweep { position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: 84px; pointer-events: none;
+  background: rgba(168,66,214,.92); clip-path: polygon(0 0, 62% 0, 100% 50%, 62% 100%, 0 100%, 38% 50%);
+  opacity: 0; animation: fl-sweep 250ms cubic-bezier(.25,.6,.45,1) forwards; animation-delay: 400ms; }
+/* 13_fastest_lap f75–f90 실측: 단색 보라 셰브런이 태그 화살촉(바 왼쪽 +170)에서 나와 글자 뒤로 지나 시간 칸에서 사라짐. 바 밖으로 나오지 않음 */
+@keyframes fl-sweep { from { transform: translateX(180px); opacity: 1; } 70% { opacity: .9; } to { transform: translateX(560px); opacity: 0; } }
+.fl-time { position: relative; z-index: 1; }
 .tb-fastestLap.leaving { animation: fade-out 200ms linear both; }
 
 /* ───────── 두 드라이버 배틀 카드 (12_battle_cards) ─────────
