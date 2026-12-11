@@ -40,10 +40,10 @@ test('타워: 순위 정렬, 약칭, 랩 카운터', () => {
   assert.equal(t.mode, 'interval');
 });
 
-test('INTERVAL 모드: Leader, 간격, 랩다운, 피트 표시', () => {
+test('INTERVAL 모드: 1위 Interval, 간격, 랩다운, 피트 표시', () => {
   const s = feed(newState(), session(), participants, lapData());
   const t = buildTower(s, defaultTowerControls);
-  assert.deepEqual(t.rows[0]?.value, { kind: 'text', text: 'Leader' });
+  assert.deepEqual(t.rows[0]?.value, { kind: 'text', text: 'Interval' });
   assert.deepEqual(t.rows[1]?.value, { kind: 'gap', text: '+0.7', seconds: 0.7 });
   // 피트 레인 차는 간격 대신 IN PIT (VymaxCore), 타이어 글자 없음
   assert.deepEqual(t.rows[2]?.value, { kind: 'pit', text: 'IN PIT' });

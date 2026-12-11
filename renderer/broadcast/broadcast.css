@@ -1352,3 +1352,7 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 
 /* 설정 창 '배치'에서 끈 그래픽 */
 .layout-off { display: none !important; }
+
+/* 1위 칸 모드 이름 (Interval/Leader): 멕시코 중계 폭 73px, 우리 글꼴 그대로면 84px → 좁힘 (오른쪽 끝을 간격 숫자와 맞춤) */
+.row .val .mode-lbl { display: inline-block; transform: scaleX(.85); transform-origin: 100% 50%; margin-left: -24px; /* 실제 폭보다 넓게 잡혀 칸 밖으로 넘치지 않게 */ }
+.row .val .mode-lbl.ml-Interval { transform: scaleX(.82); } .row .val .mode-lbl.ml-Leader { transform: scaleX(.9); } /* f_00098 Interval 71px, f_00065 Leader 73px */

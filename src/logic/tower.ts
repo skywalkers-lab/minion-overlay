@@ -189,7 +189,8 @@ function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarS
   const lap = car.lap!;
   switch (mode) {
     case 'interval': {
-      if (lap.carPosition === 1) return { kind: 'text', text: 'Leader' };
+      // 1위 칸은 지금 모드 이름을 쓴다 (멕시코 중계: 간격 모드 'Interval', 리더 차이 모드 'Leader')
+      if (lap.carPosition === 1) return { kind: 'text', text: 'Interval' };
       const behind = ahead ? lapsBehind(state, ahead, car) : 0;
       if (behind >= 1) return { kind: 'lapped', text: formatLapped(behind), laps: behind };
       return { kind: 'gap', text: formatGap(lap.deltaToCarInFrontInMS), seconds: lap.deltaToCarInFrontInMS / 1000 };
