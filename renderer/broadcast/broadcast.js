@@ -212,7 +212,9 @@ function renderStatus(s) {
     // 실측: 'SAFETY / CAR' 두 줄, ENDING이면 'SAFETY / CAR / ENDING' 세 줄이 모두 노란 띠 안에 (아래 줄 없음)
     const words = s.label.split(' ');
     const stack = el('div', 'stack');
-    stack.append(el('div', null, words.slice(0, -1).join(' ')), el('div', null, words.at(-1)));
+    // 멕시코 실측: VIRTUAL / SAFETY / CAR 세 줄 (단어마다 한 줄)
+    if (words.length >= 3) for (const w of words) stack.append(el('div', null, w));
+    else stack.append(el('div', null, words.slice(0, -1).join(' ')), el('div', null, words.at(-1)));
     if (s.sublabel) stack.append(el('div', null, s.sublabel));
     let badge;
     if (fiaWhite) { badge = el('div', 'badge fia'); badge.style.backgroundImage = `url(${fiaWhite})`; }

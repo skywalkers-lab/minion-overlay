@@ -94,7 +94,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .status .main { animation: st-open 170ms cubic-bezier(.2,.7,.3,1) 60ms both, st-txt 330ms linear 60ms both; }
 .status .sub { animation-delay: 230ms; animation-duration: 120ms; }
 @keyframes st-open { from { max-height: 0; opacity: .35; } to { max-height: var(--st-h, 40px); opacity: 1; } }
-.status.safetyCar .main, .status.vsc .main { --st-h: 77px; } .status.safetyCarEnding .main, .status.vscEnding .main { --st-h: 97px; }
+.status.safetyCar .main { --st-h: 77px; } .status.safetyCarEnding .main, .status.vsc .main { --st-h: 97px; } .status.vscEnding .main { --st-h: 122px; }
 /* 14 safety_car 실측 (YELLOW FLAG → FIA SAFETY CAR): 띠가 닫히지 않고 옛 내용이 어두워지며 사라지고(f128–136)
    새 노란 띠가 겹쳐 나타나며 두 줄 높이로 커짐(f132–140). 목록은 옛 높이(--st-from)에서 이어서 움직인다 */
 .status { position: relative; }
@@ -112,11 +112,12 @@ body.has-brand-logo .brand-fallback { display: none; }
 .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main, .status.yellowFlag .main { background: var(--yellow); color: #111; }
 /* SC 띠: 77px, 왼쪽 FIA 로고 80×54(검정), 11px 뒤 두 줄 글자(줄 간격 26). ENDING은 세 줄 97px */
 .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main { display: flex; align-items: center; justify-content: flex-start; gap: 11px; height: 77px; padding: 2px 0 0 9px; }
-.status.safetyCarEnding .main, .status.vscEnding .main { height: 97px; padding-top: 0; }
+.status.safetyCarEnding .main, .status.vscEnding .main, .status.vsc .main { height: 97px; padding-top: 0; } /* 멕시코 실측: VSC 세 줄 띠 97px */
+.status.vscEnding .main { height: 122px; } /* VIRTUAL / SAFETY / CAR / ENDING 네 줄 (실제 화면 미확인, 줄 간격으로 추정) */
 .status .badge { flex: none; width: 54px; height: 54px; margin: 0 13px; box-sizing: border-box; border: 4px solid #111; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 900; }
 .status .badge.fia { width: 80px; height: 54px; margin: 0; border: 0; border-radius: 0; background: center / 123% auto no-repeat; /* 실측 로고 80×53 */ filter: brightness(0); }
 .status .stack { text-align: left; font-size: 26.5px; line-height: 26px; } /* 14 실측: SAFETY 127px·대문자 19px (굵기는 Black 그대로, 크기가 작았음) */
-.status.safetyCarEnding .stack, .status.vscEnding .stack { line-height: 25.5px; }
+.status.safetyCarEnding .stack, .status.vscEnding .stack, .status.vsc .stack { line-height: 25.5px; }
 .status.yellowFlag .sub, .status.safetyCarEnding .sub, .status.vscEnding .sub { color: var(--yellow); }
 .status.redFlag .main { background: var(--accent); color: #fff; }
 .status.formationLap .main { background: #fff; color: #111; font-size: 21px; }
