@@ -652,18 +652,22 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .tb { position: absolute; left: 0; top: 0; transform: translateX(-50%); height: 63px; display: flex; align-items: stretch; white-space: nowrap; transform-origin: 50% 100%; }
 .tb.leaving { animation: tb-leave 150ms linear both; }
 @keyframes tb-leave { from { opacity: 1; } to { opacity: 0; } }
-.tb-led { position: absolute; inset: 0; pointer-events: none; z-index: 4; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 100ms linear both; animation-delay: 300ms; }
+.tb-led { position: absolute; inset: 0; pointer-events: none; z-index: 4; mix-blend-mode: normal; background-color: color-mix(in srgb, var(--accent) 40%, transparent); background-image: radial-gradient(circle, rgba(0,0,0,.35) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 100ms linear both; animation-delay: 300ms; }
+/* 07_new_leader·13_fastest_lap enter 실측: 키 큰 사선 평행사변형(≈55°)이 가운데에서 넓어지며 글자를 드러냄(글자는 기울지 않음), 18f */
 @keyframes tb-flip {
-  0%   { transform: translateX(-50%) perspective(700px) rotateX(80deg) scale(.5, .35) skewX(-30deg); opacity: 0; }
-  6%   { opacity: .5; }
-  100% { transform: translateX(-50%); opacity: 1; }
+  0% { clip-path: polygon(calc(50% - 10% + 46px) 0, calc(50% + 10% + 46px) 0, calc(50% + 10% - 46px) 100%, calc(50% - 10% - 46px) 100%); opacity: 0.35; }
+  17% { clip-path: polygon(calc(50% - 20% + 46px) 0, calc(50% + 20% + 46px) 0, calc(50% + 20% - 46px) 100%, calc(50% - 20% - 46px) 100%); opacity: 0.7; }
+  33% { clip-path: polygon(calc(50% - 30% + 46px) 0, calc(50% + 30% + 46px) 0, calc(50% + 30% - 46px) 100%, calc(50% - 30% - 46px) 100%); opacity: 0.9; }
+  50% { clip-path: polygon(calc(50% - 40% + 42px) 0, calc(50% + 40% + 42px) 0, calc(50% + 40% - 42px) 100%, calc(50% - 40% - 42px) 100%); opacity: 1; }
+  67% { clip-path: polygon(calc(50% - 44% + 36px) 0, calc(50% + 44% + 36px) 0, calc(50% + 44% - 36px) 100%, calc(50% - 44% - 36px) 100%); opacity: 1; }
+  83% { clip-path: polygon(calc(50% - 48% + 18px) 0, calc(50% + 48% + 18px) 0, calc(50% + 48% - 18px) 100%, calc(50% - 48% - 18px) 100%); opacity: 1; }
+  100% { clip-path: polygon(-60% -300%, 160% -300%, 160% 400%, -60% 400%); opacity: 1; } /* 끝나면 사진·탭이 판 밖으로 나와도 잘리지 않게 */
 }
 /* 새 선두 */
-.tb-leader { top: 1px; height: 65px; min-width: 680px; animation: tb-flip 300ms var(--out) both; } /* 라스베이거스 실측: 620–1300 × 45–110 (가장 빠른 랩과 같은 판) */
+.tb-leader { top: 1px; height: 65px; min-width: 680px; animation: tb-flip 300ms linear 50ms both; } /* 라스베이거스 실측: 620–1300 × 45–110 (가장 빠른 랩과 같은 판) */
 .tb-leader .tb-box { position: relative; flex: 1; display: flex; align-items: center; gap: 18px; padding: 0 12px 1px 22px; background: linear-gradient(180deg, #302e39, #221f2b); }
 .tb-leader .nm, .tb-leader .tx { font-weight: 700; font-size: 31px; letter-spacing: .01em; } /* 대문자 23px */
 .tb-leader .tx { color: #e3e1ec; }
-.tb-leader > .tb-led { mix-blend-mode: normal; background-color: color-mix(in srgb, var(--accent) 52%, #000); } /* 07_new_leader f81: 플립 중 하프톤은 어두운 와인색(평균 125,70,90) */
 .tb-shot { position: relative; width: 76px; overflow: visible; display: grid; place-items: center; background: linear-gradient(180deg, #302e39, #221f2b); animation: tb-shot-in 120ms var(--out) both; animation-delay: 150ms; }
 @keyframes tb-shot-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 /* 실측: 사진 뒤로 팀 색 차 번호가 크게 비치고, 머리는 판 위로 27px 솟는다 */
@@ -674,7 +678,7 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .tb-shot .crop img { position: absolute; max-width: none; }
 .tb-shot .num { font-family: 'Number', 'Display', sans-serif; font-weight: 700; font-size: 34px; color: #fff; }
 /* FIA 페널티 */
-.tb-penalty { animation: tb-flip 470ms var(--out) both; }
+.tb-penalty { animation: tb-flip 470ms linear both; }
 .tb-penalty > .tb-led { animation-delay: 330ms; }
 .tb-fia { width: 98px; display: grid; place-items: center; background: #1e2a50; }
 .tb-fia img { height: 44px; }
@@ -706,7 +710,7 @@ body.has-speed-sponsor .h-spons { display: grid; }
 /* 레이스 컨트롤·스튜어드 (Las Vegas 1766·1926·2211·3106초 실측): 남색 띠 높이 65(한 줄 50), FIA 로고 칸 90,
    첫 줄 굵게 22px, 둘째 줄 보통 20px, 오른쪽 '!' 탭은 6px 떨어져 (조사 = 연두 #d6ea4a, 페널티 = 빨강) */
 .tb-raceControl, .tb-penalty.expanded { height: 65px; }
-.tb-raceControl { animation: tb-flip 400ms var(--out) both; }
+.tb-raceControl { animation: tb-flip 400ms linear both; }
 .tb-raceControl .tb-fia, .tb-penalty.expanded .tb-fia { width: 90px; background: linear-gradient(90deg, #1a2949, #1d2d50); }
 .tb-raceControl .tb-long { display: flex; flex-direction: column; justify-content: center; padding: 0 30px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
 .tb-raceControl .tb-long .l1, .tb-penalty.expanded .tb-long .l1 { font-size: 22px; letter-spacing: -.025em; line-height: 25px; } /* 실측 대문자 17px */
@@ -718,7 +722,7 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .tb-bang.investigation { background: #d6ea4a; color: #111; }
 .tb-penalty.expanded .tb-long { padding: 4px 21px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
 /* 드라이버 경고 태그 (OFF TRACK 2346초 / STOPPED 2606초): 높이 63, 왼쪽 노랑·검정 사선 + 경고 삼각형 + 노랑 글자, 오른쪽 이름 */
-.tb-alert { animation: tb-flip 300ms var(--out) both; background: rgba(28, 26, 32, .94); }
+.tb-alert { animation: tb-flip 300ms linear both; background: rgba(28, 26, 32, .94); }
 .al-haz { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 16px;
   background: linear-gradient(90deg, transparent 0 60%, rgba(28,26,32,.94) 100%), repeating-linear-gradient(135deg, #3a3418 0 9px, #17150f 9px 18px); }
 .al-haz b { font-weight: 700; font-size: 23px; color: #f2d200; letter-spacing: .01em; }
@@ -772,8 +776,9 @@ body.has-speed-sponsor .h-spons { display: grid; }
 
 /* ───────── FASTEST LAP (13_fastest_lap) ─────────
    플립인 21f(가운데부터 리빌) → 보라 단색 → 큰 화살촉 보라 띠가 왼→오로 훑음 15f. 퇴장 12f 페이드 */
-.tb-fastestLap { top: 0; height: 66px; /* 라스베이거스 실측 620–1300 × 44–109 */ animation: tb-flip 350ms var(--out) both; --accent: #a030d0; }
+.tb-fastestLap { top: 0; height: 66px; /* 라스베이거스 실측 620–1300 × 44–109 */ animation: tb-flip 350ms linear both; --accent: #a030d0; }
 .tb-fastestLap > .tb-led { animation-delay: 300ms; }
+.tb-fastestLap > .fl-tag { animation: fade-in 60ms linear 290ms both; } /* 13 enter 실측: 보라 태그는 하프톤이 식는 f72–75에 단색으로 나타남 */
 /* 2026 방송·AE 렌더 기준: 본체는 한 장의 어두운 판(시간 칸 따로 없음), 태그는 보라 그라데이션 + 화살촉, 뒤로 옅은 쉐브론 2개 */
 .tb-fastestLap { background: #282530; background-image: repeating-linear-gradient(120deg, transparent 0 46px, rgba(255,255,255,.025) 46px 60px), linear-gradient(180deg, #302e39, #221f2b); } /* 실측: 위 #302E39 → 아래 #221F2B */
 .fl-tag { position: relative; z-index: 1; display: grid; place-items: center; padding: 7px 44px 0 22px; margin-right: -4px;
