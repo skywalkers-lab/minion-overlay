@@ -306,17 +306,20 @@ export class WarningTracker {
   }
 }
 
-function badgesOf(state: RaceState, car: CarState, side: 'pit' | 'flag' | null, penalty: boolean, warned: boolean, race: boolean): TowerBadge[] {
+function badgesOf(state: RaceState, car: CarState, side: 'pit' | 'flag' | null, penalty: boolean, warned: boolean, race: boolean, investigating = false, penHidden = false): TowerBadge[] {
   const b: TowerBadge[] = [];
   if (side) b.push({ kind: side });
   if (penalty) b.push({ kind: 'penalty' });
-  if (warned && !penalty) b.push({ kind: 'warning' });
+  // 스튜어드 조사 중: 노란 '!' (09 tower_icon, #DEF660). 결과가 나오면 빨간 '!'로 바뀌거나 사라진다
+  else if (investigating) b.push({ kind: 'investigation' });
+  if (warned && !penalty && !investigating) b.push({ kind: 'warning' });
   if (race && state.fastestLap?.carIndex === car.index) b.push({ kind: 'fastest' });
-  if (car.lap && car.lap.penalties > 0) b.push({ kind: 'penTime', text: `${car.lap.penalties}s` });
+  if (car.lap && car.lap.penalties > 0 && !penHidden) b.push({ kind: 'penTime', text: `${car.lap.penalties}s` });
   return b;
 }
 
-export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set(), pitPhase: TowerMode | null = null): TowerVM {
+export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set(), pitPhase: TowerMode | null = null,
+  stewards: { investigating: Set<number>; hidden: Set<number> } = { investigating: new Set(), hidden: new Set() }): TowerVM {
   const mode = resolveMode(state, controls.mode, pitPhase);
   const listed = state.cars.filter(isListed);
   const running = listed.filter((c) => !OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
@@ -331,7 +334,9 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
     const isOut = OUT_STATUSES.has(car.lap.resultStatus);
     const ahead = !isOut && i > 0 ? running[i - 1] ?? null : null;
     const team = teamInfo(car.participant.teamId);
-    const pen = !isOut && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0);
+    // 스튜어드 결과가 아직 송출되지 않은 처벌은 숨긴다
+    const penHidden = stewards.hidden.has(car.index);
+    const pen = !isOut && !penHidden && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0);
     const side = timed && !isOut ? sideTag(state, car) : null;
     // 레이스 피트 레인: 간격 대신 팀 색 'IN PIT', 타이어 글자 숨김 (VymaxCore 순위표 In pit / RaceTyres)
     const pitRow = !timed && !isOut && (mode === 'interval' || mode === 'leader') && car.lap.pitStatus !== PitStatus.None;
@@ -350,7 +355,7 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
       penalty: pen,
       inPit: car.lap.pitStatus !== PitStatus.None,
       sideTag: side,
-      badges: isOut ? [] : badgesOf(state, car, side, pen, warned.has(car.index), !timed && isRaceType(state.session?.sessionType)),
+      badges: isOut ? [] : badgesOf(state, car, side, pen, warned.has(car.index), !timed && isRaceType(state.session?.sessionType), stewards.investigating.has(car.index), penHidden),
       out: isOut,
       outLabel: isOut ? outLabel(car.lap.resultStatus) : null,
     };

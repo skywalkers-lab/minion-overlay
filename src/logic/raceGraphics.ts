@@ -11,6 +11,9 @@
  *   3위도 2위와 1초 안이면 셋으로. 세이프티카·VSC·포메이션 랩에는 끈다.
  * - 최고 랩: FTLP 이벤트마다 상단 배너(fastestLapHoldMs). 아직 안 뜬 이전 최고 랩은 새 것으로 바꾼다.
  * - 배틀 카드: 타워 배틀이 켜지는 순간, 그리고 배틀 중 앞뒤가 바뀐 뒤 battleCardDelayMs에 하단 두 카드 battleCardHoldMs.
+ * - 스튜어드 연출 (stewards): 접촉(COLL)이나 실제 처벌(PENA)이 나면 먼저 'UNDER INVESTIGATION' 배너 + 타워 노란 '!',
+ *   배너가 뜬 뒤 verdictMs가 지나면 결과를 송출한다. 처벌이 있으면 페널티 배너(타워 빨간 '!'), 없으면 'NO FURTHER INVESTIGATION'.
+ *   게임은 처벌을 바로 주지만, 결과가 나오기 전까지 타워의 빨간 '!'·페널티 초를 숨겨 긴장을 남긴다.
  * 시간은 sessionTime 기준.
  */
 import { SafetyCarStatus } from '../parser/constants.ts';
@@ -68,7 +71,31 @@ export const RACE_GRAPHICS = {
   /** 같은 두 차는 이 시간 안에 다시 띄우지 않는다, 아무 예고든 이 간격을 둔다 */
   forecastPairCooldownMs: 300000,
   forecastGapMs: 45000,
+  /** 스튜어드 연출을 쓸지 (false면 처벌을 바로 페널티 배너로, 접촉은 'COLLISION - NOTED') */
+  stewards: true,
+  /** 조사 배너가 뜬 뒤 결과를 내기까지 */
+  verdictMs: 20000,
+  /** 접촉 뒤 이 시간 안에 두 차 중 하나가 받은 처벌은 그 조사의 결과로 본다 */
+  collisionPenaltyWindowMs: 10000,
+  /** 09 tower_icon 실측: 배너가 나오고 약 2.9초 뒤 타워 행에 노란 '!' */
+  towerInvestigationDelayMs: 2900,
 } as const;
+
+/** 조사 중인 사건 하나 */
+interface Investigation {
+  id: number;
+  cars: number[];
+  /** 'collision' = 접촉으로 연 조사 (처벌 없이 끝날 수 있음), 'penalty' = 처벌이 먼저 온 조사 */
+  cause: 'collision' | 'penalty';
+  openedAt: number;
+  /** 조사 배너가 화면에 뜬 시각 */
+  shownAt: number | null;
+  penalties: { carIndex: number; penalty: string; infringement: string }[];
+  verdictQueued: boolean;
+  title: string;
+  lap: number;
+  what: string;
+}
 
 /** 트랙 밖 노면: 바위, 자갈, 진흙, 모래, 잔디, 물 */
 const OFF_SURFACES = new Set([3, 4, 5, 6, 7, 8]);
@@ -112,9 +139,9 @@ function isRace(state: RaceState): boolean {
 
 type Queued =
   | { kind: 'leader'; carIndex: number; due: number }
-  | { kind: 'penalty'; carIndex: number; due: number; penalty: string; infringement: string }
+  | { kind: 'penalty'; carIndex: number; due: number; penalty: string; infringement: string; inv?: number }
   | { kind: 'fastestLap'; carIndex: number; due: number; lapTime: number }
-  | { kind: 'raceControl'; carIndex: -1; due: number; label: 'RACE CONTROL' | 'FIA STEWARDS'; title: string; detail: string | null; tab: 'investigation' | 'penalty' | null }
+  | { kind: 'raceControl'; carIndex: -1; due: number; label: 'RACE CONTROL' | 'FIA STEWARDS'; title: string; detail: string | null; tab: 'investigation' | 'penalty' | null; inv?: number; verdict?: boolean }
   | { kind: 'alert'; carIndex: number; due: number; alert: 'OFF TRACK' | 'STOPPED' };
 
 export class RaceGraphicsDirector {
@@ -151,6 +178,8 @@ export class RaceGraphicsDirector {
   private forecastLast = new Map<string, number>();
   private forecastFreeAt = 0;
   private forecastSeq = 0;
+  private invs: Investigation[] = [];
+  private invSeq = 0;
 
   build(state: RaceState, focus: number | null = null): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
     if (state.sessionUID !== this.sessionUID) {
@@ -179,6 +208,7 @@ export class RaceGraphicsDirector {
       this.forecast = null;
       this.forecastLast.clear();
       this.forecastFreeAt = 0;
+      this.invs = [];
     }
     if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null, battleCard: null, batteryDuel: null, battleForecast: null };
     const now = state.sessionTime;
@@ -206,7 +236,8 @@ export class RaceGraphicsDirector {
       const d = e.event;
       if (d.code === 'PENA') {
         const text = penaltyText(d.penaltyType, d.time);
-        if (text) this.queue.push({ kind: 'penalty', carIndex: d.vehicleIdx, due: e.sessionTime, penalty: text, infringement: infringementText(d.infringementType) });
+        if (text && RACE_GRAPHICS.stewards) this.penaltyToInvestigation(state, d.vehicleIdx, d.lapNum, text, infringementText(d.infringementType), e.sessionTime);
+        else if (text) this.queue.push({ kind: 'penalty', carIndex: d.vehicleIdx, due: e.sessionTime, penalty: text, infringement: infringementText(d.infringementType) });
       }
       const rc = (title: string, detail: string | null = null) =>
         this.queue.push({ kind: 'raceControl', carIndex: -1, due: e.sessionTime, label: 'RACE CONTROL', title, detail, tab: null });
@@ -217,7 +248,10 @@ export class RaceGraphicsDirector {
         const last = this.lastCollision.get(key) ?? -Infinity;
         if (a && b && (e.sessionTime - last) * 1000 >= RACE_GRAPHICS.collisionCooldownMs) {
           this.lastCollision.set(key, e.sessionTime);
-          rc(`${a}, ${b} INCIDENT`, 'COLLISION - NOTED');
+          if (RACE_GRAPHICS.stewards) {
+            const lap = state.cars[d.vehicle1Idx]?.lap?.currentLapNum ?? 0;
+            this.openInvestigation([d.vehicle1Idx, d.vehicle2Idx], 'collision', `${a}, ${b} INCIDENT`, lap, 'COLLISION', e.sessionTime);
+          } else rc(`${a}, ${b} INCIDENT`, 'COLLISION - NOTED');
         }
       }
       if (d.code === 'OVEN') rc('OVERTAKE ENABLED');
@@ -265,6 +299,19 @@ export class RaceGraphicsDirector {
     if (this.ltgPending && !this.current && now >= this.slotFreeAt) { this.lapsToGo = { vm: this.ltgPending, since: now }; this.ltgPending = null; }
     if (this.lapsToGo && (now - this.lapsToGo.since) * 1000 >= RACE_GRAPHICS.lapsToGoHoldMs) { this.lapsToGo = null; this.slotFreeAt = now + 0.4; }
 
+    // --- 스튜어드 결과 ---
+    for (const inv of this.invs) {
+      if (inv.verdictQueued || inv.shownAt === null) continue;
+      if ((now - inv.shownAt) * 1000 < RACE_GRAPHICS.verdictMs) continue;
+      if (inv.cause === 'collision' && (now - inv.openedAt) * 1000 < RACE_GRAPHICS.collisionPenaltyWindowMs) continue;
+      inv.verdictQueued = true;
+      if (inv.penalties.length) {
+        for (const p of inv.penalties) this.queue.push({ kind: 'penalty', carIndex: p.carIndex, due: now, penalty: p.penalty, infringement: p.infringement, inv: inv.id });
+      } else {
+        this.queue.push({ kind: 'raceControl', carIndex: -1, due: now, label: 'FIA STEWARDS', title: inv.title, detail: `${inv.lap > 0 ? `LAP ${inv.lap} - ` : ''}${inv.what} - NO FURTHER INVESTIGATION`, tab: null, inv: inv.id, verdict: true });
+      }
+    }
+
     // --- 배너 차례 ---
     if (this.current) {
       const c = this.current;
@@ -282,6 +329,12 @@ export class RaceGraphicsDirector {
       if (i >= 0) {
         const q = this.queue.splice(i, 1)[0]!;
         this.current = { ...q, since: now, seq: ++this.seq };
+        const inv = 'inv' in q && q.inv !== undefined ? this.invs.find((x) => x.id === q.inv) : undefined;
+        if (inv) {
+          if (!inv.verdictQueued && inv.shownAt === null) inv.shownAt = now;
+          // 결과가 화면에 나오면 조사 끝 (같은 조사의 다른 처벌 배너는 큐에 남아 차례로)
+          if (inv.verdictQueued) this.invs = this.invs.filter((x) => x !== inv);
+        }
       }
     }
 
@@ -404,6 +457,42 @@ export class RaceGraphicsDirector {
     }
     if (vm.speeds) vm.speeds = [state.cars[this.card.pair[0]]?.telemetry?.speed ?? null, state.cars[this.card.pair[1]]?.telemetry?.speed ?? null];
     return vm;
+  }
+
+  /** 조사를 열고 'UNDER INVESTIGATION' 배너를 큐에 넣는다 */
+  private openInvestigation(cars: number[], cause: Investigation['cause'], title: string, lap: number, what: string, at: number): Investigation {
+    const inv: Investigation = { id: ++this.invSeq, cars, cause, openedAt: at, shownAt: null, penalties: [], verdictQueued: false, title, lap, what };
+    this.invs.push(inv);
+    this.queue.push({
+      kind: 'raceControl', carIndex: -1, due: at, label: 'FIA STEWARDS', title,
+      detail: `${lap > 0 ? `LAP ${lap} - ` : ''}${what} - UNDER INVESTIGATION`, tab: 'investigation', inv: inv.id,
+    });
+    return inv;
+  }
+
+  /** 처벌(PENA)은 열린 조사에 붙이고, 없으면 그 처벌로 새 조사를 연다 */
+  private penaltyToInvestigation(state: RaceState, car: number, lapNum: number, penalty: string, infringement: string, at: number): void {
+    const open = this.invs.find((x) => !x.verdictQueued && x.cars.includes(car)
+      && (x.cause === 'penalty' || (at - x.openedAt) * 1000 <= RACE_GRAPHICS.collisionPenaltyWindowMs));
+    const p = { carIndex: car, penalty, infringement };
+    if (open) { open.penalties.push(p); return; }
+    const pt = state.cars[car]?.participant;
+    if (!pt) { this.queue.push({ kind: 'penalty', due: at, ...p }); return; }
+    const inv = this.openInvestigation([car], 'penalty', displaySurname(pt.name), lapNum || (state.cars[car]?.lap?.currentLapNum ?? 0), infringement, at);
+    inv.penalties.push(p);
+  }
+
+  /**
+   * 타워용 스튜어드 상태: 조사 중인 차(배너가 뜨고 towerInvestigationDelayMs 지난 뒤 노란 '!'),
+   * 결과가 아직 안 나와 빨간 '!'·페널티 초를 숨길 차.
+   */
+  stewardsState(now: number): { investigating: Set<number>; hidden: Set<number> } {
+    const investigating = new Set<number>(), hidden = new Set<number>();
+    for (const inv of this.invs) {
+      for (const p of inv.penalties) hidden.add(p.carIndex);
+      if (inv.shownAt !== null && (now - inv.shownAt) * 1000 >= RACE_GRAPHICS.towerInvestigationDelayMs) for (const c of inv.cars) investigating.add(c);
+    }
+    return { investigating, hidden };
   }
 
   private bannerVM(state: RaceState, now: number): TopBannerVM | null {

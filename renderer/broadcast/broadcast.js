@@ -165,7 +165,7 @@ class Row {
         const k = b.kind + (b.text ?? '');
         const old = had.get(k);
         if (old) { had.delete(k); return old; }
-        const n = el('i', `b ${b.kind}`, b.kind === 'pit' ? 'P' : b.kind === 'penalty' || b.kind === 'warning' ? '!' : b.kind === 'penTime' ? b.text : '');
+        const n = el('i', `b ${b.kind}`, b.kind === 'pit' ? 'P' : b.kind === 'penalty' || b.kind === 'warning' || b.kind === 'investigation' ? '!' : b.kind === 'penTime' ? b.text : '');
         n.dataset.k = k;
         return n;
       });

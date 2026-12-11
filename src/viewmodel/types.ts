@@ -41,7 +41,7 @@ export type RowValue =
   | { kind: 'none' };
 
 export type TowerBadge =
-  | { kind: 'pit' | 'flag' | 'penalty' | 'warning' | 'fastest' }
+  | { kind: 'pit' | 'flag' | 'penalty' | 'warning' | 'fastest' | 'investigation' }
   | { kind: 'penTime'; text: string };
 
 export interface TowerRowVM {

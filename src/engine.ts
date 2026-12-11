@@ -97,8 +97,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
 
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
-    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state));
     const { battle, ...race } = this.race.build(this.state, focusCarIndex(this.state, hl));
+    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;

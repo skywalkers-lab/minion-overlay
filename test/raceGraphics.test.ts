@@ -127,30 +127,67 @@ test('PIT WINDOW: 플레이어가 이상 랩 2랩 전에 닿으면 자동으로 
   assert.ok(span >= 8 && span <= 9.5, `span ${span}`);
 });
 
-test('레이스 컨트롤 메시지·경고 태그: 접촉(COLL) → RACE CONTROL 두 줄, 리타이어(RTMT) → STOPPED', async () => {
-  const { encodeEvent } = await import('../src/mock/encode.ts');
+/** 목 레이스 300초부터 이벤트를 넣고 340초까지 상단 배너·타워를 모은다 */
+async function runWithEvents(events: (uid: bigint, t0: number) => Buffer[], until = 340_000) {
   const e = new OverlayEngine();
   let uid: bigint | null = null;
   let t0 = 0;
-  const seen: OverlayVM['topBanner'][] = [];
+  const seen: { t: number; b: NonNullable<OverlayVM['topBanner']> }[] = [];
+  const towers: { t: number; vm: OverlayVM }[] = [];
   for (const p of generateMockRace()) {
     e.ingest(p.data);
     if (p.t < 300_000) { if (p.t % 500 === 0) e.viewModel(); continue; }
-    if (p.t > 340_000) break;
-    if (uid === null) {
-      uid = e.state.sessionUID!; t0 = e.state.sessionTime;
-      e.ingest(encodeEvent({ code: 'COLL', vehicle1Idx: 0, vehicle2Idx: 1, severity: 1 }, { sessionUID: uid, sessionTime: t0 }));
-      e.ingest(encodeEvent({ code: 'COLL', vehicle1Idx: 1, vehicle2Idx: 0, severity: 1 }, { sessionUID: uid, sessionTime: t0 + 1 })); // 같은 두 차 30초 안: 무시
-      e.ingest(encodeEvent({ code: 'RTMT', vehicleIdx: 5, reason: 8 }, { sessionUID: uid, sessionTime: t0 + 1 }));
+    if (p.t > until) break;
+    if (uid === null) { uid = e.state.sessionUID!; t0 = e.state.sessionTime; for (const d of events(uid, t0)) e.ingest(d); }
+    if (p.t % 500 === 0) {
+      const vm = e.viewModel(); towers.push({ t: e.state.sessionTime - t0, vm });
+      const b = vm.topBanner; if (b && !seen.some((x) => x.b.id === b.id)) seen.push({ t: e.state.sessionTime - t0, b });
     }
-    if (p.t % 500 === 0) { const b = e.viewModel().topBanner; if (b && !seen.some((x) => x?.id === b.id)) seen.push(b); }
   }
-  const rc = seen.filter((b) => b?.kind === 'raceControl');
-  assert.equal(rc.length, 1);
-  assert.ok(rc[0]!.kind === 'raceControl' && / INCIDENT$/.test(rc[0]!.title) && rc[0]!.detail === 'COLLISION - NOTED' && rc[0]!.label === 'RACE CONTROL');
-  const al = seen.filter((b) => b?.kind === 'alert');
+  return { seen, towers };
+}
+
+test('스튜어드 연출: 접촉(COLL) → UNDER INVESTIGATION + 타워 노란 ! → 처벌 없으면 NO FURTHER INVESTIGATION, 리타이어 → STOPPED', async () => {
+  const { encodeEvent } = await import('../src/mock/encode.ts');
+  const { seen, towers } = await runWithEvents((uid, t0) => [
+    encodeEvent({ code: 'COLL', vehicle1Idx: 0, vehicle2Idx: 1, severity: 1 }, { sessionUID: uid, sessionTime: t0 }),
+    encodeEvent({ code: 'COLL', vehicle1Idx: 1, vehicle2Idx: 0, severity: 1 }, { sessionUID: uid, sessionTime: t0 + 1 }), // 같은 두 차 30초 안: 무시
+    encodeEvent({ code: 'RTMT', vehicleIdx: 5, reason: 8 }, { sessionUID: uid, sessionTime: t0 + 1 }),
+  ]);
+  const rc = seen.filter((x) => x.b.kind === 'raceControl');
+  assert.equal(rc.length, 2);
+  const [inv, nfi] = rc.map((x) => x.b);
+  assert.ok(inv!.kind === 'raceControl' && / INCIDENT$/.test(inv!.title) && inv!.label === 'FIA STEWARDS' && inv!.tab === 'investigation');
+  assert.match(inv!.kind === 'raceControl' ? inv!.detail ?? '' : '', /^LAP \d+ - COLLISION - UNDER INVESTIGATION$/);
+  assert.ok(nfi!.kind === 'raceControl' && nfi!.title === (inv as { title: string }).title && nfi!.tab === null);
+  assert.match(nfi!.kind === 'raceControl' ? nfi!.detail ?? '' : '', /NO FURTHER INVESTIGATION$/);
+  const dt = rc[1]!.t - rc[0]!.t;
+  assert.ok(dt >= 19.9 && dt <= 21, `${dt}`);
+  // 조사 중 두 행에 노란 !, 결과 뒤에는 없음
+  const mid = towers.find((x) => x.t > rc[0]!.t + 3.5)!;
+  const badged = (vm: OverlayVM) => vm.tower.rows.filter((r) => r.badges.some((b) => b.kind === 'investigation')).map((r) => r.carIndex).sort();
+  assert.deepEqual(badged(mid.vm), [0, 1]);
+  assert.deepEqual(badged(towers.at(-1)!.vm), []);
+  const al = seen.filter((x) => x.b.kind === 'alert');
   assert.equal(al.length, 1);
-  assert.ok(al[0]!.kind === 'alert' && al[0]!.alert === 'STOPPED');
+  assert.ok(al[0]!.b.kind === 'alert' && al[0]!.b.alert === 'STOPPED');
+});
+
+test('스튜어드 연출: 접촉 뒤 처벌(PENA)이 오면 조사 배너 → 20초 뒤 페널티 배너, 그 전까지 타워 빨간 ! 숨김', async () => {
+  const { encodeEvent } = await import('../src/mock/encode.ts');
+  const { seen, towers } = await runWithEvents((uid, t0) => [
+    encodeEvent({ code: 'COLL', vehicle1Idx: 2, vehicle2Idx: 3, severity: 1 }, { sessionUID: uid, sessionTime: t0 }),
+    encodeEvent({ code: 'PENA', penaltyType: 4, infringementType: 3, vehicleIdx: 2, otherVehicleIdx: 3, time: 5, lapNum: 3, placesGained: 0 }, { sessionUID: uid, sessionTime: t0 + 0.5 }),
+  ]);
+  const inv = seen.find((x) => x.b.kind === 'raceControl')!;
+  const pen = seen.find((x) => x.b.kind === 'penalty')!;
+  assert.ok(inv && pen && pen.t - inv.t >= 19.9, `${pen?.t} ${inv?.t}`);
+  assert.ok(pen.b.kind === 'penalty' && pen.b.penalty === '5 SECOND TIME PENALTY' && pen.b.line2.endsWith('CAUSING A COLLISION'));
+  assert.ok(!seen.some((x) => x.b.kind === 'raceControl' && /NO FURTHER/.test(x.b.detail ?? '')));
+  const row = (vm: OverlayVM) => vm.tower.rows.find((r) => r.carIndex === 2)!;
+  const before = towers.filter((x) => x.t > inv.t + 3.5 && x.t < pen.t);
+  assert.ok(before.length > 0 && before.every((x) => !row(x.vm).badges.some((b) => b.kind === 'penalty' || b.kind === 'penTime')));
+  assert.ok(before.every((x) => row(x.vm).badges.some((b) => b.kind === 'investigation')));
 });
 
 test('배터리 배틀 카드 (중국 GP): 1초 안 두 차, 앞차 왼쪽, 배터리 %·오버테이크', () => {
