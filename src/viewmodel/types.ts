@@ -332,6 +332,8 @@ export interface BattleCardDriverVM {
 export interface BattleCardVM {
   id: string;
   cars: [BattleCardDriverVM, BattleCardDriverVM];
+  /** 있으면 속도 비교 한 장 카드 (Las Vegas 1043초): 두 차의 지금 속도 km/h */
+  speeds?: [number | null, number | null];
 }
 
 /** 배터리 배틀 카드 (중국 GP 2026 하단 가운데): 두 드라이버 이름, BOOST/OVERTAKE, 배터리 % */

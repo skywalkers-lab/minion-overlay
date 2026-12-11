@@ -36,6 +36,8 @@ export const RACE_GRAPHICS = {
   fastestLapHoldMs: 6500,
   battleCardHoldMs: 8000,
   battleCardDelayMs: 3000,
+  /** 두 카드가 내려가고 같은 배틀이 이어지면 속도 비교 카드 (Las Vegas 1036.5초 퇴장 → 1043.5초 등장) */
+  speedCardDelayMs: 7000,
   /** 배터리 배틀 카드: 배틀이 열리고 나서 뜨기까지, 최대 표시 시간 (중국 GP 26초·53초) */
   duelArmMs: 1500,
   duelMaxMs: 45000,
@@ -137,8 +139,8 @@ export class RaceGraphicsDirector {
   private duelDone: string | null = null;
   private duelSeq = 0;
   private cardPair: string | null = null;
-  private card: { vm: BattleCardVM; since: number } | null = null;
-  private cardDue: { pair: [number, number]; due: number } | null = null;
+  private card: { vm: BattleCardVM; since: number; pair: [number, number] } | null = null;
+  private cardDue: { pair: [number, number]; due: number; speed?: boolean } | null = null;
   private cardSeq = 0;
   private lastCollision = new Map<string, number>();
   private offSince = new Map<number, number>();
@@ -363,8 +365,15 @@ export class RaceGraphicsDirector {
 
   /** 배틀이 켜지면 바로, 배틀 중 순서가 바뀌면 잠시 뒤 하단 두 카드 */
   private battleCard(state: RaceState, order: RaceState['cars'], battleOn: boolean, now: number): BattleCardVM | null {
-    if (this.card && (now - this.card.since) * 1000 >= RACE_GRAPHICS.battleCardHoldMs) this.card = null;
     const a = order[0], b = order[1];
+    if (this.card && (now - this.card.since) * 1000 >= RACE_GRAPHICS.battleCardHoldMs) {
+      // 두 카드 뒤 같은 배틀이 이어지면 속도 비교 카드를 한 번
+      const ended = this.card;
+      this.card = null;
+      if (!ended.vm.speeds && battleOn && a && b && ended.pair[0] === a.index && ended.pair[1] === b.index && !this.cardDue) {
+        this.cardDue = { pair: ended.pair, due: now + RACE_GRAPHICS.speedCardDelayMs / 1000, speed: true };
+      }
+    }
     if (!battleOn || !a || !b) {
       this.cardPair = null;
       this.cardDue = null;
@@ -377,10 +386,13 @@ export class RaceGraphicsDirector {
       }
     }
     if (this.cardDue && this.cardDue.due <= now) {
-      const cars = this.cardDue.pair.map((i) => state.cars[i]);
+      const due = this.cardDue;
+      const cars = due.pair.map((i) => state.cars[i]);
       this.cardDue = null;
-      if (cars.every((c) => c?.participant && c.lap)) {
-        this.card = { vm: { id: `bc:${++this.cardSeq}`, cars: [cardDriver(cars[0]!), cardDriver(cars[1]!)] }, since: now };
+      if (cars.every((c) => c?.participant && c.lap) && (!due.speed || cars.every((c) => c!.telemetry))) {
+        const vm: BattleCardVM = { id: `bc:${++this.cardSeq}`, cars: [cardDriver(cars[0]!), cardDriver(cars[1]!)] };
+        if (due.speed) vm.speeds = [null, null];
+        this.card = { vm, since: now, pair: due.pair };
       }
     }
     if (!this.card) return null;
@@ -390,6 +402,7 @@ export class RaceGraphicsDirector {
       const car = state.cars.find((c) => c.participant?.raceNumber === d.raceNumber);
       if (car?.lap) d.position = car.lap.carPosition;
     }
+    if (vm.speeds) vm.speeds = [state.cars[this.card.pair[0]]?.telemetry?.speed ?? null, state.cars[this.card.pair[1]]?.telemetry?.speed ?? null];
     return vm;
   }
 

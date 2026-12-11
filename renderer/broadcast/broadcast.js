@@ -1078,6 +1078,35 @@ function bcCard(d, side) {
   root.append(tag, body);
   return { root, pos };
 }
+// 속도 비교 한 장 카드 (12_battle_cards speed_enter, Las Vegas 1043초): [순위][이름] MPH KM/H | KM/H MPH [이름][순위], 위 오른쪽 aramco 탭
+function bsWho(d, side) {
+  const who = el('div', `bs-who ${side}`);
+  const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
+  const tm = el('div', 'tm');
+  const logo = teamLogoOk.get(d.teamKey) ? (() => { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; return im; })() : null;
+  if (side === 'b' && logo) tm.append(logo);
+  tm.append(el('span', null, d.teamName));
+  if (side === 'a' && logo) tm.append(logo);
+  who.append(el('div', 'f', d.firstName), last, tm);
+  return who;
+}
+function bsCard(c) {
+  const root = el('div', 'bs');
+  root.style.setProperty('--accent', '#8a8a96');
+  const tag = el('div', 'bs-tag'); const ti = el('img'); ti.src = '/assets/brand/speed-sponsor.png'; tag.append(ti);
+  const body = el('div', 'bs-body');
+  const pos = [el('div', 'bs-pos'), el('div', 'bs-pos')];
+  const sp = el('div', 'bs-speeds');
+  const kmh = [], mph = [];
+  ['a', 'b'].forEach((side) => {
+    const m = el('div', `bs-v sm ${side}`); const mv = el('b'); m.append(mv, el('span', null, 'MPH'));
+    const k = el('div', `bs-v lg ${side}`); const kv = el('b'); k.append(kv, el('span', null, 'KM/H'));
+    sp.append(m, k); kmh.push(kv); mph.push(mv);
+  });
+  body.append(pos[0], bsWho(c.cars[0], 'a'), sp, bsWho(c.cars[1], 'b'), pos[1], el('i', 'bc-led'));
+  root.append(tag, body);
+  return { root, pos, kmh, mph };
+}
 function renderBattleCard(c) {
   const layer = $('battleCard');
   if (bcCur && (!c || c.id !== bcCur.id)) {
@@ -1087,9 +1116,18 @@ function renderBattleCard(c) {
   }
   if (!c) return;
   if (!bcCur) {
-    const cards = [bcCard(c.cars[0], 'a'), bcCard(c.cars[1], 'b')];
+    const cards = c.speeds ? [bsCard(c)] : [bcCard(c.cars[0], 'a'), bcCard(c.cars[1], 'b')];
     cards.forEach((k) => layer.append(k.root));
     bcCur = { id: c.id, cards };
+  }
+  if (c.speeds) {
+    const k = bcCur.cards[0];
+    c.cars.forEach((d, i) => { setText(k.pos[i], String(d.position)); setClass(k.pos[i], `bs-pos${d.position === 1 ? ' p1' : ''}`); });
+    c.speeds.forEach((v, i) => {
+      setText(k.kmh[i], v == null ? '–' : String(Math.round(v)));
+      setText(k.mph[i], v == null ? '–' : String(Math.round(v * 0.621371)));
+    });
+    return;
   }
   c.cars.forEach((d, i) => {
     const p = bcCur.cards[i].pos;

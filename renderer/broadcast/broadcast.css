@@ -806,6 +806,36 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .bc-tag img { height: 20.5px; } /* 실측: 탭 417–621 × 902–942, 글자 430–609 */
 body.has-timing-sponsor .bc.a .bc-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
 .bc.leaving { animation: fade-out 200ms linear both; }
+/* 속도 비교 카드 (speed_enter, 1080p 실측): 438–1481 × 947–1034, 칸 78 | 273 | 342 | 272 | 78, 칸 사이 옅은 세로줄.
+   등장: 회색 하프톤 띠가 가운데에서 좌우로 펴지며 21f(가운데 속도부터 보임) → 순위 칸 빨강 → +700ms aramco 탭 왼→오 와이프 33f */
+.bs { position: absolute; left: 438px; top: -1px; width: 1043px; height: 87px; }
+.bs-body { position: relative; height: 100%; display: grid; grid-template-columns: 78px 273px 342px 272px 78px; align-items: center; overflow: hidden;
+  background: rgba(34, 32, 44, .93); animation: bs-open 350ms var(--out) both; }
+@keyframes bs-open { 0% { clip-path: inset(0 50% 0 50%); transform: perspective(900px) rotateX(60deg) skewX(-40deg); opacity: .6; } 45% { opacity: 1; } 100% { clip-path: inset(0 0 0 0); transform: none; opacity: 1; } }
+.bs-body .bc-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px;
+  mix-blend-mode: screen; animation: led-cool 100ms linear both; animation-delay: 250ms; }
+.bs-pos { height: 100%; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-size: 50px; padding-top: 4px; }
+.bs-pos.p1 { background: #e00010; animation: bc-pos 400ms linear both; animation-delay: 300ms; }
+.bs-who { height: 100%; padding: 5px 11px 0 12px; line-height: 1; white-space: nowrap; overflow: hidden; }
+.bs-who.b { text-align: right; }
+.bs-who .f { font-size: 24px; color: rgba(255,255,255,.9); }
+.bs-who .l { font-size: 31px; font-weight: 700; letter-spacing: .01em; margin-top: 1px; }
+.bs-who .tm { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 17px; letter-spacing: .01em; color: rgba(255,255,255,.92); }
+.bs-who.b .tm { justify-content: flex-end; }
+.bs-who .tm img { height: 20px; max-width: 28px; object-fit: contain; }
+.bs-speeds { position: relative; height: 100%; border-left: 1px solid rgba(255,255,255,.12); border-right: 1px solid rgba(255,255,255,.12); }
+.bs-speeds::after { content: ''; position: absolute; left: 170px; top: 22px; bottom: 16px; width: 1px; background: rgba(255,255,255,.12); }
+.bs-v { position: absolute; top: 0; width: 80px; margin-left: -40px; text-align: center; line-height: 1; }
+.bs-v b { display: block; font-family: 'Position', 'Display', sans-serif; font-weight: 700; color: #f31406; font-variant-numeric: tabular-nums; }
+.bs-v.lg b { font-size: 36px; margin-top: 17px; } /* 실측 245 = 61×25, 위 966 */
+.bs-v.sm b { font-size: 28.5px; margin-top: 23px; } /* 실측 152 = 45×20, 위 972 */
+.bs-v span { display: block; font-size: 17px; color: #f2f2f6; position: absolute; left: 0; right: 0; top: 54px; } /* 단위 1002–1015 */
+.bs-v.sm.a { left: 46px; } .bs-v.lg.a { left: 120px; } .bs-v.lg.b { left: 222px; } .bs-v.sm.b { left: 297px; } /* 속도 칸(789~) 기준 중심 */
+.bs-tag { position: absolute; right: 0; bottom: 100%; margin-bottom: 6px; width: 180px; height: 27px; background: #1d8ad6; display: none; place-items: center; }
+.bs-tag img { height: 20px; }
+body.has-speed-sponsor .bs-tag { display: grid; animation: bs-tag 550ms linear both; animation-delay: 700ms; }
+@keyframes bs-tag { 0% { opacity: .5; clip-path: inset(0 100% 0 0); } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
+.bs.leaving { animation: fade-out 200ms linear both; }
 .bc.b.leaving { animation-delay: 120ms; }
 
 /* ───────── 팀 라디오 (11_team_radio) ─────────
