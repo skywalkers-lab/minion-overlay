@@ -170,7 +170,9 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row.mode-startingTyres, .row.mode-currentTyre { grid-template-columns: 35px 41px 64px 1fr 4px; }
 .row.mode-startingTyres .val, .row.mode-currentTyre .val { font-weight: 400; text-align: center; padding: 0 8px 0 0; font-size: 19.5px; } /* 멕시코 1110s 실측: 타이어 이름은 보통 굵기, 칸 가운데(중심 x≈278) */
 .row.mode-startingTyres .val .t-S, .row.mode-currentTyre .val .t-S { color: #e43a58; } .row.mode-startingTyres .val .t-M, .row.mode-currentTyre .val .t-M { color: #ecdf8c; } /* 멕시코 실측: 이름 글자는 분홍빛 빨강·옅은 노랑 */
-.row.mode-gainedLost .val { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.row.mode-gainedLost .val { display: flex; gap: 14px; align-items: center; justify-content: flex-end; padding-right: 8px; } /* 멕시코 960s 실측: ▲ 15×10 x260, 숫자 x287 */
+.row.mode-gainedLost .arrow { border-left-width: 8.5px; border-right-width: 8.5px; } .row.mode-gainedLost .arrow.up { border-bottom-color: #4cc83a; } .row.mode-gainedLost .arrow.down { border-top-color: #c4102e; }
+.row.mode-pitStops .val { font-weight: 700; font-size: 24px; text-align: center; padding: 2px 7px 0 0; } /* 멕시코 2890s 실측: 굵은 숫자 0 = 15×18, 중심 x≈289 */
 .arrow { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; }
 .arrow.up { border-bottom: 11px solid #2fd36b; }
 .arrow.down { border-top: 11px solid var(--accent); }
