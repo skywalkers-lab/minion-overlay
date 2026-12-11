@@ -133,6 +133,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .mode-title.battle { height: 40px; line-height: 42px; background: #150f1f; border-bottom: 0; font-size: 21px; font-weight: 400; letter-spacing: .01em; /* 실측: 보통 굵기, 폭 188px */
   animation: mt-drop 230ms var(--out) both; transform-origin: 50% 0; }
 @keyframes mt-drop { from { transform: translateY(-40%) scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+.mode-title:not(.battle) { height: 38px; line-height: 41px; background: #191921; border-bottom: 0; font-weight: 400; font-size: 23px; letter-spacing: -.045em; } /* 멕시코 1110s 실측 CURRENT TYRE: 38px, 불투명 (25,25,33), 빨간 선 없음, 대문자 17px·폭 196 */
 @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* 행: 절대 위치 + transform 이동 (60fps 합성) */
@@ -167,7 +168,8 @@ body.has-brand-logo .brand-fallback { display: none; }
 
 .row.mode-names { grid-template-columns: 35px 41px 1fr 0 8px; }
 .row.mode-startingTyres, .row.mode-currentTyre { grid-template-columns: 35px 41px 64px 1fr 4px; }
-.row.mode-startingTyres .val, .row.mode-currentTyre .val { font-weight: 700; text-align: left; padding-left: 4px; font-size: 19px; }
+.row.mode-startingTyres .val, .row.mode-currentTyre .val { font-weight: 400; text-align: center; padding: 0 8px 0 0; font-size: 19.5px; } /* 멕시코 1110s 실측: 타이어 이름은 보통 굵기, 칸 가운데(중심 x≈278) */
+.row.mode-startingTyres .val .t-S, .row.mode-currentTyre .val .t-S { color: #e43a58; } .row.mode-startingTyres .val .t-M, .row.mode-currentTyre .val .t-M { color: #ecdf8c; } /* 멕시코 실측: 이름 글자는 분홍빛 빨강·옅은 노랑 */
 .row.mode-gainedLost .val { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .arrow { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; }
 .arrow.up { border-bottom: 11px solid #2fd36b; }
