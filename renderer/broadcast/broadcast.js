@@ -190,8 +190,23 @@ let lastTitle = null;
 
 function renderStatus(s) {
   const box = $('status');
-  box.className = `status ${s.kind}${s.estimated ? ' estimated' : ''}`;
+  // 띠가 떠 있는 채로 내용만 바뀌면 (YELLOW FLAG → SAFETY CAR 등) 닫았다 열지 않고 겹쳐 바꾼다
+  const swap = !box.hidden && box.children.length > 0 && !box.querySelector('.st-old');
+  let old = null;
+  if (swap) {
+    old = el('div', 'st-old');
+    const kids = [...box.children].filter((c) => !c.classList.contains('st-old'));
+    // 새 kind 클래스에 끌려 바뀌지 않게 지금 모습을 인라인으로 고정
+    for (const c of kids) {
+      const cs = getComputedStyle(c);
+      c.style.cssText = `animation:none;max-height:none;opacity:1;height:${c.offsetHeight}px;display:${cs.display};background-color:${cs.backgroundColor};color:${cs.color};line-height:${cs.lineHeight};font-size:${cs.fontSize};font-weight:${cs.fontWeight};padding:${cs.padding};`;
+    }
+    box.style.setProperty('--st-from', `${box.offsetHeight}px`);
+    old.append(...kids);
+  }
+  box.className = `status ${s.kind}${s.estimated ? ' estimated' : ''}${swap ? ' swap' : ''}`;
   box.innerHTML = '';
+  if (old) { box.append(old); setTimeout(() => old.remove(), 200); }
   const main = el('div', 'main');
   if (s.kind === 'safetyCar' || s.kind === 'safetyCarEnding' || s.kind === 'vsc' || s.kind === 'vscEnding') {
     // 실측: 'SAFETY / CAR' 두 줄, ENDING이면 'SAFETY / CAR / ENDING' 세 줄이 모두 노란 띠 안에 (아래 줄 없음)
@@ -284,6 +299,7 @@ function render(vm) {
   const statusKey = t.status ? JSON.stringify(t.status) : '';
   if (statusKey !== lastStatusKey) {
     lastStatusKey = statusKey;
+    if (!t.status) $('status').innerHTML = '';
     $('status').hidden = !t.status;
     if (t.status) renderStatus(t.status);
   }
@@ -360,7 +376,7 @@ const TOWER_LIST_H = 857; // 22행 × 38.95px (실측): 띠나 카드가 끼어�
 function towerRowH(t) {
   const st = $('status');
   let extra = 0;
-  if (t.status && !st.hidden) for (const c of st.children) extra += c.scrollHeight; // 여는 중이어도 최종 높이
+  if (t.status && !st.hidden) for (const c of st.children) if (!c.classList.contains('st-old')) extra += c.scrollHeight; // 여는 중이어도 최종 높이
   const bt = t.battle;
   if (t.modeTitle && !$('modeTitle').hidden) extra += $('modeTitle').offsetHeight;
   if (featCur && featCur.open && t.feature) extra += featH(t);

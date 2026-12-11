@@ -93,7 +93,17 @@ body.has-brand-logo .brand-fallback { display: none; }
 .status .main, .status .sub { overflow: hidden; animation: st-open 170ms cubic-bezier(.2,.7,.3,1) both; }
 .status .main { animation: st-open 170ms cubic-bezier(.2,.7,.3,1) 60ms both, st-txt 330ms linear 60ms both; }
 .status .sub { animation-delay: 230ms; animation-duration: 120ms; }
-@keyframes st-open { from { max-height: 0; opacity: .35; } to { max-height: 40px; opacity: 1; } }
+@keyframes st-open { from { max-height: 0; opacity: .35; } to { max-height: var(--st-h, 40px); opacity: 1; } }
+.status.safetyCar .main, .status.vsc .main { --st-h: 77px; } .status.safetyCarEnding .main, .status.vscEnding .main { --st-h: 97px; }
+/* 14 safety_car 실측 (YELLOW FLAG → FIA SAFETY CAR): 띠가 닫히지 않고 옛 내용이 어두워지며 사라지고(f128–136)
+   새 노란 띠가 겹쳐 나타나며 두 줄 높이로 커짐(f132–140). 목록은 옛 높이(--st-from)에서 이어서 움직인다 */
+.status { position: relative; }
+.status .st-old { position: absolute; left: 0; right: 0; top: 0; z-index: 1; pointer-events: none; animation: st-old 130ms linear both; }
+@keyframes st-old { 0% { opacity: 1; filter: brightness(1); } 100% { opacity: 0; filter: brightness(.45); } }
+.status.swap.swap .main { animation: st-swap 200ms cubic-bezier(.2,.7,.3,1) 40ms both, st-swap-in 160ms linear 40ms both; }
+.status.swap.swap .sub { animation: st-open 120ms cubic-bezier(.2,.7,.3,1) 200ms both; }
+@keyframes st-swap { from { max-height: var(--st-from, 40px); } to { max-height: var(--st-h, 40px); } }
+@keyframes st-swap-in { from { opacity: .3; } to { opacity: 1; } }
 @keyframes st-txt { 0%, 30% { color: transparent; } }
 .status.yellowFlag .main, .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main { animation: st-open 170ms cubic-bezier(.2,.7,.3,1) 60ms both, st-txt 330ms linear 60ms both, st-yellow 330ms linear 60ms both; }
 @keyframes st-yellow { 0%, 35% { background-color: #5d5520; } 60%, 100% { background-color: var(--yellow); } }
