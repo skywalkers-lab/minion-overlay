@@ -89,11 +89,14 @@ body.has-brand-logo .brand-fallback { display: none; }
 .status { text-align: center; text-transform: uppercase; }
 /* 상태 띠 (중계 14_sc_tower): 목록이 밀려 내려가며 띠가 열리고(감속) 어두운 올리브 → 노랑으로 밝아짐 20f,
    아래 줄은 위에서 펼쳐짐. 띠 내용이 바뀌면(YELLOW → SC) 새 내용이 같은 방식으로 겹쳐 들어온다 */
-.status .main, .status .sub { overflow: hidden; animation: st-open 330ms var(--out) both; }
-.status .sub { animation-delay: 200ms; animation-duration: 200ms; }
-@keyframes st-open { from { max-height: 0; opacity: .35; } to { max-height: 100px; opacity: 1; } }
-.status.yellowFlag .main, .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main { animation-name: st-open, st-yellow; }
-@keyframes st-yellow { from { background-color: #5d5520; } to { background-color: var(--yellow); } }
+/* 14 yellow_flag 실측(f32 기준): 목록이 밀리며 빈 올리브 띠가 열림 f36–44 → 글자 f44 → 밝은 노랑 f48 → 아래 줄 f46–52 */
+.status .main, .status .sub { overflow: hidden; animation: st-open 170ms cubic-bezier(.2,.7,.3,1) both; }
+.status .main { animation: st-open 170ms cubic-bezier(.2,.7,.3,1) 60ms both, st-txt 330ms linear 60ms both; }
+.status .sub { animation-delay: 230ms; animation-duration: 120ms; }
+@keyframes st-open { from { max-height: 0; opacity: .35; } to { max-height: 40px; opacity: 1; } }
+@keyframes st-txt { 0%, 30% { color: transparent; } }
+.status.yellowFlag .main, .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main { animation: st-open 170ms cubic-bezier(.2,.7,.3,1) 60ms both, st-txt 330ms linear 60ms both, st-yellow 330ms linear 60ms both; }
+@keyframes st-yellow { 0%, 35% { background-color: #5d5520; } 60%, 100% { background-color: var(--yellow); } }
 .status .main { display: block; box-sizing: border-box; height: 40px; line-height: 43px; padding: 0 10px; font-weight: 900; font-size: 26px; } /* 라스베이거스 실측: 띠 40px, 대문자 19px */
 .status .sub { display: block; box-sizing: border-box; height: 40px; line-height: 42px; padding: 0 10px; background: var(--panel); font-size: 21px; }
 .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main, .status.yellowFlag .main { background: var(--yellow); color: #111; }
@@ -678,7 +681,7 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .tb-shot .crop img { position: absolute; max-width: none; }
 .tb-shot .num { font-family: 'Number', 'Display', sans-serif; font-weight: 700; font-size: 34px; color: #fff; }
 /* FIA 페널티 */
-.tb-penalty { animation: tb-flip 470ms linear both; }
+.tb-penalty { animation: tb-flip 470ms linear 50ms both; }
 .tb-penalty > .tb-led { animation-delay: 330ms; }
 .tb-fia { width: 98px; display: grid; place-items: center; background: #1e2a50; }
 .tb-fia img { height: 44px; }
