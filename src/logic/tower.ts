@@ -152,7 +152,7 @@ function sectorOfZone(state: RaceState, zoneStart: number): number | null {
 
 export function buildStatusBand(state: RaceState): StatusBandVM | null {
   if (state.redFlag.active) {
-    return { kind: 'redFlag', label: 'RED FLAG', sublabel: null, estimated: false };
+    return { kind: 'redFlag', label: 'RED FLAG', sublabel: 'SESSION STOPPED', estimated: false }; // 멕시코 f_00433: 빨간 띠 아래 빨간 글자
   }
   const sc = state.session?.safetyCarStatus;
   const ending = state.safetyCarPhase === 'returning' || state.safetyCarPhase === 'returned';
