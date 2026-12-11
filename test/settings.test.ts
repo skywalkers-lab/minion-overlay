@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sanitizeSettings, applySettings, DEFAULT_SETTINGS } from '../src/settings.ts';
+import { STEWARDS } from '../src/logic/raceGraphics.ts';
+import { TEAMS } from '../src/shared/teams.ts';
+import { sniff, validSlot } from '../src/server/assetCatalog.ts';
+
+test('settings: unknown values dropped, numbers clamped, team colours validated', () => {
+  const s = sanitizeSettings({ text: { fiaLine1: 'X'.repeat(100), wordmark: 5 }, graphics: { verdictSec: 999, stewards: false }, teamColors: { redbull: '#ff00ff', nope: '#000000', ferrari: 'red' }, evil: 1 });
+  assert.equal(s.text.fiaLine1.length, 40);
+  assert.equal(s.text.wordmark, DEFAULT_SETTINGS.text.wordmark);
+  assert.equal(s.graphics.verdictSec, 120);
+  assert.deepEqual(s.teamColors, { redbull: '#FF00FF' });
+  const before = TEAMS.redbull!.color;
+  applySettings(s);
+  assert.equal(STEWARDS.enabled, false);
+  assert.equal(STEWARDS.verdictMs, 120000);
+  assert.equal(TEAMS.redbull!.color, '#FF00FF');
+  applySettings(sanitizeSettings({}));
+  assert.equal(TEAMS.redbull!.color, before);
+  assert.equal(STEWARDS.enabled, true);
+});
+
+test('asset slots: only known paths, no traversal; PNG / font sniffing', () => {
+  for (const ok of ['brand/logo.png', 'teams/ferrari.png', 'drivers/VERSTAPPEN.png', 'fonts/display-bold', 'brand/sponsors/dhl.png']) assert.ok(validSlot(ok), ok);
+  for (const bad of ['../x.png', 'brand/../../x.png', 'teams/nope.png', 'drivers/verstappen.png', 'fonts/evil', 'settings.json', 'brand/logo.svg']) assert.ok(!validSlot(bad), bad);
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+  assert.equal(sniff('brand/logo.png', png), '.png');
+  assert.equal(sniff('brand/logo.png', Buffer.from('<svg></svg>')), null);
+  assert.equal(sniff('fonts/display-bold', Buffer.from('OTTO....')), '.otf');
+  assert.equal(sniff('fonts/display-bold', Buffer.from([0, 1, 0, 0, 0, 0])), '.ttf');
+});

@@ -5,8 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ControlMessage, OverlayEngine } from '../engine.ts';
 import type { TowerModeSetting } from '../viewmodel/types.ts';
+import { applySettings, defaultTeamColors, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
+import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
+import { importAssets } from '../../scripts/import-assets.ts';
 
-const RENDERER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../renderer');
+// 데스크톱 앱 배포판은 서버를 한 파일로 묶어 돌리므로 렌더러 폴더를 환경 변수로 알려 준다
+const RENDERER_DIR = process.env.MINION_RENDERER_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../renderer');
 /** 공식 서체·로고 같은 개인용 에셋 폴더. 저장소에는 올리지 않는다(.gitignore). --assets 로 바꿀 수 있다 */
 export const DEFAULT_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/local');
 
@@ -21,7 +25,30 @@ const MIME: Record<string, string> = {
   '.ttf': 'font/ttf',
   '.woff': 'font/woff',
   '.mp4': 'video/mp4',
+  '.json': 'application/json; charset=utf-8',
 };
+
+const MAX_UPLOAD = 20 * 1024 * 1024;
+
+function isLocal(req: http.IncomingMessage): boolean {
+  const a = req.socket.remoteAddress ?? '';
+  return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+}
+
+function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (c: Buffer) => { size += c.length; if (size > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+function json(res: http.ServerResponse, code: number, body: unknown): void {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
 
 const MODES: ReadonlySet<string> = new Set(['auto', 'interval', 'leader', 'currentTyre', 'startingTyres', 'gainedLost', 'pitStops', 'names', 'qualifying']);
 
@@ -61,8 +88,76 @@ export function parseControl(raw: string): ControlMessage | null {
  */
 export function startServer(engine: OverlayEngine, port: number, assetsDir: string = DEFAULT_ASSETS_DIR): http.Server {
   const assetsRoot = path.resolve(assetsDir);
+  let settings: OverlaySettings = loadSettings(assetsRoot);
+  applySettings(settings);
+  let broadcast: (msg: unknown) => void = () => {};
+
+  /**
+   * 설정 창 API. 읽기는 누구나, 쓰기는 이 PC에서만 (다른 기기 미리보기에서는 못 바꾼다).
+   * 쓰기 요청은 'X-Minion: 1' 머리글이 있어야 한다: 다른 웹사이트가 몰래 보내는 요청(CSRF)을 막는다.
+   */
+  async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+    const route = url.pathname.slice('/api/'.length);
+    const write = req.method !== 'GET';
+    if (write && (!isLocal(req) || req.headers['x-minion'] !== '1')) return json(res, 403, { error: '이 PC의 설정 창에서만 바꿀 수 있습니다' });
+    if (route === 'catalog' && req.method === 'GET') {
+      const cats = catalog(assetsRoot).map((c) => ({
+        ...c,
+        slots: c.slots.map((sl) => {
+          const f = existingFile(assetsRoot, sl.slot);
+          return { ...sl, file: f, mtime: f ? Math.round(fs.statSync(path.join(assetsRoot, f)).mtimeMs) : null };
+        }),
+      }));
+      return json(res, 200, { assetsDir: assetsRoot, categories: cats });
+    }
+    if (route === 'settings' && req.method === 'GET') return json(res, 200, { settings, defaultTeamColors: defaultTeamColors() });
+    if (route === 'settings' && req.method === 'PUT') {
+      let raw: unknown;
+      try { raw = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8')); } catch { return json(res, 400, { error: '잘못된 설정' }); }
+      settings = sanitizeSettings(raw);
+      saveSettings(assetsRoot, settings);
+      applySettings(settings);
+      broadcast({ type: 'settings', settings });
+      return json(res, 200, { settings });
+    }
+    if (route === 'import' && req.method === 'POST') {
+      // 폴더에서 한 번에 가져오기 (npm run assets 와 같은 규칙: 'F1 Logo.png', 'Team Logos/Ferrari.png', 'Photos/George Russell.png' 등)
+      let dir = '';
+      try { dir = String(JSON.parse((await readBody(req, 8 * 1024)).toString('utf8')).dir ?? ''); } catch { /* 아래에서 거절 */ }
+      if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return json(res, 400, { error: '폴더를 찾지 못했습니다' });
+      const done = importAssets([dir], assetsRoot);
+      broadcast({ type: 'assetsChanged', slot: '*' });
+      return json(res, 200, { count: done.length, targets: done.map((d) => d.target) });
+    }
+    if (route === 'assets' && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const slot = url.searchParams.get('slot') ?? '';
+      if (!validSlot(slot)) return json(res, 400, { error: '바꿀 수 없는 칸입니다' });
+      const olds = slot.startsWith('fonts/') ? [`${slot}.otf`, `${slot}.ttf`] : [slot];
+      if (req.method === 'DELETE') {
+        for (const o of olds) fs.rmSync(path.join(assetsRoot, o), { force: true });
+      } else {
+        let buf: Buffer;
+        try { buf = await readBody(req, MAX_UPLOAD); } catch { return json(res, 413, { error: '파일이 너무 큽니다 (20MB까지)' }); }
+        const ext = sniff(slot, buf);
+        if (!ext) return json(res, 415, { error: slot.startsWith('fonts/') ? 'OTF·TTF 글꼴 파일만 올릴 수 있습니다' : 'PNG 그림만 올릴 수 있습니다' });
+        const target = slot.startsWith('fonts/') ? `${slot}${ext}` : slot;
+        for (const o of olds) if (o !== target) fs.rmSync(path.join(assetsRoot, o), { force: true });
+        const dest = path.join(assetsRoot, target);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, buf);
+      }
+      broadcast({ type: 'assetsChanged', slot });
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { error: 'not found' });
+  }
+
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    if (url.pathname.startsWith('/api/')) {
+      api(req, res, url).catch((e) => json(res, 500, { error: String(e?.message ?? e) }));
+      return;
+    }
     let rel = decodeURIComponent(url.pathname);
     if (rel === '/') {
       res.writeHead(302, { Location: '/broadcast/' });
@@ -88,11 +183,10 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   const send = (ws: WebSocket, data: string) => {
     if (ws.readyState === ws.OPEN) ws.send(data);
   };
-  engine.on('vm', (vm) => {
-    const data = JSON.stringify({ type: 'vm', vm });
-    for (const ws of wss.clients) send(ws, data);
-  });
+  broadcast = (msg) => { const data = JSON.stringify(msg); for (const ws of wss.clients) send(ws, data); };
+  engine.on('vm', (vm) => broadcast({ type: 'vm', vm }));
   wss.on('connection', (ws) => {
+    send(ws, JSON.stringify({ type: 'settings', settings }));
     send(ws, JSON.stringify({ type: 'vm', vm: engine.viewModel() }));
     ws.on('message', (raw) => {
       const msg = parseControl(raw.toString());

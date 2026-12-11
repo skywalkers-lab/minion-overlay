@@ -108,15 +108,8 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-function main(): void {
-  const args = process.argv.slice(2);
-  const outIdx = args.indexOf('--out');
-  const out = outIdx >= 0 ? path.resolve(args[outIdx + 1]!) : DEFAULT_ASSETS_DIR;
-  const sources = outIdx >= 0 ? args.filter((_, i) => i !== outIdx && i !== outIdx + 1) : args;
-  if (sources.length === 0) {
-    console.error('usage: npm run assets -- <folder> [<folder> ...] [--out assets/local]');
-    process.exit(1);
-  }
+/** 폴더들을 훑어 에셋 폴더로 복사한다 (설정 창 '폴더에서 가져오기'도 이것을 쓴다) */
+export function importAssets(sources: string[], out: string): { target: string; file: string }[] {
   const best = new Map<string, { file: string; score: number }>();
   for (const src of sources) {
     for (const file of walk(path.resolve(src))) {
@@ -126,13 +119,29 @@ function main(): void {
       if (!cur || m.score > cur.score) best.set(m.target, { file, score: m.score });
     }
   }
+  const done: { target: string; file: string }[] = [];
   for (const [target, { file }] of [...best].sort()) {
     const dest = path.join(out, target);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(file, dest);
-    console.log(`${target}  ←  ${file}`);
+    done.push({ target, file });
   }
-  console.log(`[assets] ${best.size}개 → ${out}`);
+  return done;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+function main(): void {
+  const args = process.argv.slice(2);
+  const outIdx = args.indexOf('--out');
+  const out = outIdx >= 0 ? path.resolve(args[outIdx + 1]!) : DEFAULT_ASSETS_DIR;
+  const sources = outIdx >= 0 ? args.filter((_, i) => i !== outIdx && i !== outIdx + 1) : args;
+  if (sources.length === 0) {
+    console.error('usage: npm run assets -- <folder> [<folder> ...] [--out assets/local]');
+    process.exit(1);
+  }
+  const done = importAssets(sources, out);
+  for (const { target, file } of done) console.log(`${target}  ←  ${file}`);
+  console.log(`[assets] ${done.length}개 → ${out}`);
+}
+
+// 직접 실행했을 때만 (서버 묶음 안에 들어가도 돌지 않게 파일 이름도 본다)
+if (process.argv[1] && /import-assets\.ts$/.test(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

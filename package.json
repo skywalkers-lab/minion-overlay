@@ -15,7 +15,10 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "assets": "tsx scripts/import-assets.ts",
-    "ingame": "electron desktop/ingame.cjs"
+    "ingame": "electron desktop/ingame.cjs",
+    "app": "electron desktop/app.cjs",
+    "build:server": "node scripts/build-app.mjs",
+    "dist": "node scripts/build-app.mjs && electron-builder --win portable"
   },
   "dependencies": {
     "ws": "^8.18.3"
@@ -23,10 +26,32 @@
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/ws": "^8.18.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   },
-  "optionalDependencies": {
-    "electron": "^45.6.1"
+  "productName": "MINION Overlay",
+  "main": "desktop/app.cjs",
+  "build": {
+    "appId": "com.minion.overlay",
+    "productName": "MINION Overlay",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": false,
+    "files": [
+      "desktop/**",
+      "renderer/**",
+      "app-dist/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "MINION-Overlay-${version}.exe"
+    }
   }
 }

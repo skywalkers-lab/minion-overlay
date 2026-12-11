@@ -5,3 +5,6 @@ recordings/
 docs/spec/*.pdf
 # 공식 서체·로고 등 개인용 에셋 (npm run assets 로 채움)
 assets/local/
+# 데스크톱 앱 빌드 결과
+app-dist/
+dist/

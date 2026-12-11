@@ -15,6 +15,21 @@ function fit() {
 }
 addEventListener('resize', fit); fit();
 
+// 설정 창의 글자·팀 색 (src/settings.ts). 팀 색이 바뀌면 이미 그린 칸까지 다시 칠하도록 새로 고침
+let lastTeamColors = null;
+function applyOverlaySettings(st) {
+  if (!st) return;
+  const t = st.text;
+  const span = document.querySelector('.brand-fia span');
+  if (span) { span.textContent = ''; span.append(t.fiaLine1, document.createElement('br'), t.fiaLine2); if (t.trademark) { const sup = document.createElement('sup'); sup.textContent = 'TM'; span.append(sup); } }
+  const mark = document.querySelector('.brand-mark');
+  if (mark) { mark.textContent = ''; const sl = document.createElement('span'); sl.className = 'slash'; mark.append(sl, t.wordmark); }
+  const sub = document.querySelector('.brand-sub'); if (sub) sub.textContent = t.wordmarkSub;
+  const tc = JSON.stringify(st.teamColors ?? {});
+  if (lastTeamColors !== null && tc !== lastTeamColors) setTimeout(() => location.reload(), 150);
+  lastTeamColors = tc;
+}
+
 // 로컬 에셋(/assets/...)이 있으면 쓰고, 없으면 자체 워드마크·팀 색 칩으로 대체
 const brandImg = $('brandLogo');
 brandImg.onload = () => document.body.classList.add('has-brand-logo');
@@ -29,9 +44,15 @@ fiaSrc.onload = () => {
   g.drawImage(fiaSrc, 0, 0);
   const px = g.getImageData(0, 0, c.width, c.height);
   const d = px.data;
+  // 사용자가 올린 투명 배경 로고는 알파를 그대로 두고 흰색으로만 칠한다
+  let clear = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 128) clear++;
+  const transparent = clear > d.length / 4 * 0.05;
   for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    d[i + 3] = Math.round((255 - lum) * (d[i + 3] / 255));
+    if (!transparent) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      d[i + 3] = Math.round((255 - lum) * (d[i + 3] / 255));
+    }
     d[i] = d[i + 1] = d[i + 2] = 255;
   }
   g.putImageData(px, 0, 0);
@@ -53,7 +74,13 @@ function connect() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => ($('conn').hidden = true);
   ws.onclose = () => { $('conn').hidden = false; setTimeout(connect, 1000); };
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'vm') render(m.vm); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'vm') render(m.vm);
+    else if (m.type === 'settings') applyOverlaySettings(m.settings);
+    // 설정 창에서 그림·글꼴을 바꾸면 다시 읽는다 (로고 유무·글꼴은 처음 읽을 때 정해지므로 새로 고침)
+    else if (m.type === 'assetsChanged') setTimeout(() => location.reload(), 150);
+  };
 }
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };

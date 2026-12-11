@@ -15,8 +15,10 @@ export const SC_PIT_LOSS = {
   /** 추정: 세이프티카 중 피트 손실 ≈ 피트 레인 시간의 이 비율 (멕시코 레인 ≈27초 → 12초) */
   laneShare: 0.45,
   defaultLossS: 12,
-  /** 같은 세이프티카 기간에는 한 번만 */
 } as const;
+
+/** 설정 창에서 바꾸는 값 (src/settings.ts) */
+export const SC_PIT_LOSS_OPTS = { enabled: true };
 
 function isRace(state: RaceState): boolean {
   const t = state.session?.sessionType;
@@ -37,7 +39,7 @@ export class ScPitLossDirector {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID; this.lastSc = 0; this.due = null; this.shownAt = null; this.lanes = []; this.inLane.clear();
     }
-    if (!isRace(state)) return null;
+    if (!isRace(state) || !SC_PIT_LOSS_OPTS.enabled) return null;
     const now = state.sessionTime;
     // 피트 레인 시간 기록 (레인을 나가는 순간의 마지막 값)
     for (const c of state.cars) {

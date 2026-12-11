@@ -71,15 +71,19 @@ export const RACE_GRAPHICS = {
   /** 같은 두 차는 이 시간 안에 다시 띄우지 않는다, 아무 예고든 이 간격을 둔다 */
   forecastPairCooldownMs: 300000,
   forecastGapMs: 45000,
-  /** 스튜어드 연출을 쓸지 (false면 처벌을 바로 페널티 배너로, 접촉은 'COLLISION - NOTED') */
-  stewards: true,
+  /** 09 tower_icon 실측: 배너가 나오고 약 2.9초 뒤 타워 행에 노란 '!' */
+  towerInvestigationDelayMs: 2900,
+} as const;
+
+/** 스튜어드 연출 설정 (설정 창에서 바꾼다, src/settings.ts) */
+export const STEWARDS = {
+  /** 연출을 쓸지 (false면 처벌을 바로 페널티 배너로, 접촉은 'COLLISION - NOTED') */
+  enabled: true,
   /** 조사 배너가 뜬 뒤 결과를 내기까지 */
   verdictMs: 20000,
   /** 접촉 뒤 이 시간 안에 두 차 중 하나가 받은 처벌은 그 조사의 결과로 본다 */
   collisionPenaltyWindowMs: 10000,
-  /** 09 tower_icon 실측: 배너가 나오고 약 2.9초 뒤 타워 행에 노란 '!' */
-  towerInvestigationDelayMs: 2900,
-} as const;
+};
 
 /** 조사 중인 사건 하나 */
 interface Investigation {
@@ -236,7 +240,7 @@ export class RaceGraphicsDirector {
       const d = e.event;
       if (d.code === 'PENA') {
         const text = penaltyText(d.penaltyType, d.time);
-        if (text && RACE_GRAPHICS.stewards) this.penaltyToInvestigation(state, d.vehicleIdx, d.lapNum, text, infringementText(d.infringementType), e.sessionTime);
+        if (text && STEWARDS.enabled) this.penaltyToInvestigation(state, d.vehicleIdx, d.lapNum, text, infringementText(d.infringementType), e.sessionTime);
         else if (text) this.queue.push({ kind: 'penalty', carIndex: d.vehicleIdx, due: e.sessionTime, penalty: text, infringement: infringementText(d.infringementType) });
       }
       const rc = (title: string, detail: string | null = null) =>
@@ -248,7 +252,7 @@ export class RaceGraphicsDirector {
         const last = this.lastCollision.get(key) ?? -Infinity;
         if (a && b && (e.sessionTime - last) * 1000 >= RACE_GRAPHICS.collisionCooldownMs) {
           this.lastCollision.set(key, e.sessionTime);
-          if (RACE_GRAPHICS.stewards) {
+          if (STEWARDS.enabled) {
             const lap = state.cars[d.vehicle1Idx]?.lap?.currentLapNum ?? 0;
             this.openInvestigation([d.vehicle1Idx, d.vehicle2Idx], 'collision', `${a}, ${b} INCIDENT`, lap, 'COLLISION', e.sessionTime);
           } else rc(`${a}, ${b} INCIDENT`, 'COLLISION - NOTED');
@@ -302,8 +306,8 @@ export class RaceGraphicsDirector {
     // --- 스튜어드 결과 ---
     for (const inv of this.invs) {
       if (inv.verdictQueued || inv.shownAt === null) continue;
-      if ((now - inv.shownAt) * 1000 < RACE_GRAPHICS.verdictMs) continue;
-      if (inv.cause === 'collision' && (now - inv.openedAt) * 1000 < RACE_GRAPHICS.collisionPenaltyWindowMs) continue;
+      if ((now - inv.shownAt) * 1000 < STEWARDS.verdictMs) continue;
+      if (inv.cause === 'collision' && (now - inv.openedAt) * 1000 < STEWARDS.collisionPenaltyWindowMs) continue;
       inv.verdictQueued = true;
       if (inv.penalties.length) {
         for (const p of inv.penalties) this.queue.push({ kind: 'penalty', carIndex: p.carIndex, due: now, penalty: p.penalty, infringement: p.infringement, inv: inv.id });
@@ -473,7 +477,7 @@ export class RaceGraphicsDirector {
   /** 처벌(PENA)은 열린 조사에 붙이고, 없으면 그 처벌로 새 조사를 연다 */
   private penaltyToInvestigation(state: RaceState, car: number, lapNum: number, penalty: string, infringement: string, at: number): void {
     const open = this.invs.find((x) => !x.verdictQueued && x.cars.includes(car)
-      && (x.cause === 'penalty' || (at - x.openedAt) * 1000 <= RACE_GRAPHICS.collisionPenaltyWindowMs));
+      && (x.cause === 'penalty' || (at - x.openedAt) * 1000 <= STEWARDS.collisionPenaltyWindowMs));
     const p = { carIndex: car, penalty, infringement };
     if (open) { open.penalties.push(p); return; }
     const pt = state.cars[car]?.participant;
