@@ -192,7 +192,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row.hl .tyre { height: 100%; display: grid; place-items: center; background: #15151f; }
 
 .row.out { color: var(--muted); }
-.row.out .team { opacity: .4; }
+.row.out .team { opacity: .5; filter: grayscale(1) brightness(1.6); } /* 멕시코 f_00405: 리타이어 행 팀 로고는 회색 */
 
 /* 순위 변동 ▲▼ (중계 06_tower_swap): 교체와 동시에 순위 숫자 대신 ▲(초록)/▼(빨강) 약 3초,
    새 1위는 0.7초 뒤 칸이 빨강으로 채워짐(5f). 숫자 복귀는 8f 크로스 페이드 */

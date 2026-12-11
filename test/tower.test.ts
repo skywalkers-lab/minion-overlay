@@ -65,7 +65,7 @@ test('리타이어 차량은 맨 아래, OUT 표시', () => {
   const last = t.rows[t.rows.length - 1]!;
   assert.equal(last.code, 'ALB');
   assert.equal(last.out, true);
-  assert.deepEqual(last.value, { kind: 'text', text: 'OUT' });
+  assert.deepEqual(last.value, { kind: 'text', text: 'Out' });
 });
 
 test('GAINED/LOST, PIT STOPS, NAMES 모드', () => {

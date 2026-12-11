@@ -42,7 +42,7 @@ function outLabel(resultStatus: number): string | null {
   switch (resultStatus) {
     case ResultStatus.DidNotFinish:
     case ResultStatus.Retired:
-      return 'OUT';
+      return 'Out'; // 멕시코 f_00405: 대소문자 'Out'
     case ResultStatus.Disqualified:
       return 'DSQ';
     case ResultStatus.NotClassified:

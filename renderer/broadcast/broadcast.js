@@ -121,7 +121,7 @@ function renderValue(node, v, hide) {
   if (hide || !v) { key = ''; build = () => {}; }
   else switch (v.kind) {
     case 'text': // 1위 칸 'Interval' / 'Leader': 실제 중계는 글자를 좁혀 쓴다 (멕시코 f_00098: Interval 73px)
-      if (!v.tone) { key = `l:${v.text}`; build = () => node.append(el('span', `mode-lbl ml-${v.text}`, v.text)); break; }
+      if (!v.tone && (v.text === 'Interval' || v.text === 'Leader')) { key = `l:${v.text}`; build = () => node.append(el('span', `mode-lbl ml-${v.text}`, v.text)); break; }
     // fallthrough
     case 'gap': case 'lapped': case 'count':
       key = `t:${v.text}:${v.tone ?? ''}`; build = () => { if (v.tone) node.append(el('span', `tone-${v.tone}`, v.text)); else node.append(v.text); }; break;
