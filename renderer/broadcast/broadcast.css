@@ -273,8 +273,8 @@ body.has-brand-logo .brand-fallback { display: none; }
 /* 하프톤 LED: 강조색 점무늬가 덮였다가 식는다 (FP2: 18f까지 진한 빨강, 10f에 걸쳐 차콜로) */
 .lt-led {
   position: absolute; inset: 0; z-index: 3; pointer-events: none;
-  background-color: #d0102a; /* 랩 타이머 하프톤은 팀과 무관하게 빨강 (ALONSO/애스턴도 빨강) */
-  background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%);
+  background-color: #7c1624; mix-blend-mode: normal; /* 랩 타이머 하프톤은 팀과 무관하게 어두운 빨강: 01 enter f66 실측 판 (111,26,30) */
+  background-image: radial-gradient(circle, rgba(0,0,0,.3) 38%, transparent 42%);
   background-size: 5px 5px;
   animation: led-cool 170ms linear both;
   animation-delay: calc(var(--enter-delay, 0ms) + 300ms);
@@ -384,23 +384,27 @@ body.has-timing-sponsor .lt-tag { display: block; }
 .sector-flag-layer { position: absolute; left: 380px; top: 42px; } /* 카타르 실측(1294s): 380–773 × 42–109, 보라 칸 142px */
 .sf { position: absolute; left: 0; top: 0; width: 394px; height: 68px; --purple: #a51fd8; }
 .sf-sec {
-  position: absolute; left: 0; top: 19px; width: 394px; height: 30px; overflow: hidden;
+  position: absolute; left: 0; top: 0; width: 394px; height: 46px; overflow: hidden; /* 04b enter f90 실측: 펼치기 전 382–773 × 42–87 */
   background-color: var(--purple);
   background-image: repeating-linear-gradient(-60deg, rgba(255,255,255,.07) 0 6px, transparent 6px 22px);
   transform-origin: 50% 50%; /* 가운데에서 좌우로 넓어짐 (04b_sector_flag) */
-  animation: sf-flip 300ms var(--out) both;
+  animation: sf-flip 300ms linear both; animation-delay: 50ms;
   transition: width 260ms cubic-bezier(.2,.8,.2,1), height 260ms cubic-bezier(.2,.8,.2,1), top 260ms cubic-bezier(.2,.8,.2,1);
 }
+/* 04b enter 실측: f57 가운데 작은 사선 조각 → f63 폭 73% → f69 거의 꽉 찬 폭인데 아직 크게 기욺 → f72 정면. 글자는 기울지 않고 마스크 안에서 드러남 */
 @keyframes sf-flip {
-  0%   { transform: perspective(600px) rotateX(82deg) scale(.25, .4) skewX(-35deg); opacity: 0; }
-  5%   { opacity: .5; }
-  100% { transform: none; opacity: 1; }
+  0% { clip-path: polygon(199px 0, 249px 0, 195px 100%, 145px 100%); opacity: 0.4; }
+  17% { clip-path: polygon(184px 0, 264px 0, 210px 100%, 130px 100%); opacity: 0.8; }
+  50% { clip-path: polygon(81px 0, 367px 0, 313px 100%, 27px 100%); opacity: 1; }
+  67% { clip-path: polygon(50px 0, 396px 0, 344px 100%, -2px 100%); opacity: 1; }
+  83% { clip-path: polygon(26px 0, 408px 0, 368px 100%, -14px 100%); opacity: 1; }
+  100% { clip-path: polygon(0px 0, 394px 0, 394px 100%, 0px 100%); opacity: 1; }
 }
-.sf-led { position: absolute; inset: 0; background-color: var(--purple); background-image: radial-gradient(circle, rgba(255,255,255,.35) 36%, transparent 42%); background-size: 5px 5px; animation: led-cool 120ms linear both; animation-delay: 330ms; }
-.sf-sec .lbl { position: absolute; left: 0; right: 0; top: 0; line-height: 31px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-size: 24px; letter-spacing: -.025em; transition: top 260ms, line-height 260ms, font-size 260ms, text-align 0s 130ms, padding 260ms; }
+.sf-led { position: absolute; inset: 0; mix-blend-mode: normal; background-color: rgba(200,140,222,.42); background-image: radial-gradient(circle, rgba(255,255,255,.3) 36%, transparent 42%); background-size: 5px 5px; animation: led-cool 100ms linear both; animation-delay: 250ms; } /* 04b f66–69 실측: 하프톤 동안 연보라 (175,92,195) */
+.sf-sec .lbl { position: absolute; left: 0; right: 0; top: 0; line-height: 53px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: .08em; /* 실측 SECTOR 1 = 184×23 */ transition: top 260ms, line-height 260ms, font-size 260ms, text-align 0s 130ms, padding 260ms; }
 .sf-sec .t { position: absolute; left: 0; right: 0; top: 32px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-size: 36px; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(10px); transition: opacity 180ms 120ms, transform 220ms 120ms cubic-bezier(.2,.8,.2,1); }
 .sf.expanded .sf-sec { width: 142px; height: 68px; top: 0; }
-.sf.expanded .sf-sec .lbl { top: 10px; line-height: 24px; } /* 실측: SECTOR 1 글자 높이 17px(KH), 기록 25px, 둘 다 가운데 */
+.sf.expanded .sf-sec .lbl { top: 10px; line-height: 24px; font-size: 24px; letter-spacing: -.025em; } /* 실측: SECTOR 1 글자 높이 17px(KH), 기록 25px, 둘 다 가운데 */
 .sf.expanded .sf-sec .t { opacity: 1; transform: none; }
 .sf-name {
   position: absolute; left: 142px; top: 0; width: 252px; height: 68px; overflow: hidden; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-right: 6px; box-sizing: border-box;
@@ -462,19 +466,22 @@ body.result-card-on .lap-timers { opacity: 0; }
 .ls-body {
   position: relative; height: 180px; overflow: hidden; /* 실측: 네 모서리 모두 직각 */
   background: linear-gradient(180deg, rgba(42, 40, 42, .95) 0, rgba(37, 36, 41, .95) 52px, rgba(31, 30, 40, .95) 120px, rgba(22, 21, 31, .95) 100%); /* 카타르 실측: 무채색, 아래로 어두워짐 */
-  transform-origin: 0 100%;
-  animation: ls-flip 300ms var(--out) both;
+  animation: ls-flip 300ms linear both; animation-delay: 50ms;
 }
+/* 02 enter 실측(f63–f81): 박스 자리에 45° 가는 띠가 생겨 넓어지며 내용을 드러냄(글자는 기울지 않음) → f78 직사각형 */
 @keyframes ls-flip {
-  0%   { transform: perspective(500px) rotateX(84deg) scale(.15, .3) skewX(-48deg); opacity: 0; }
-  6%   { opacity: .6; }
-  100% { transform: none; opacity: 1; }
+  0%   { clip-path: polygon(209px 0, 215px 0, 35px 100%, 29px 100%); opacity: .5; }
+  25%  { clip-path: polygon(167px 0, 257px 0, 77px 100%, -13px 100%); opacity: 1; }
+  50%  { clip-path: polygon(97px 0, 327px 0, 147px 100%, -83px 100%); }
+  75%  { clip-path: polygon(-3px 0, 427px 0, 247px 100%, -183px 100%); }
+  100% { clip-path: polygon(-128px 0, 552px 0, 372px 100%, -308px 100%); opacity: 1; }
 }
-.ls-led { position: absolute; inset: 0; pointer-events: none; background-color: #c4122b; background-image: radial-gradient(circle, rgba(0,0,0,.55) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 200ms linear both; animation-delay: 200ms; }
+.ls-led { position: absolute; inset: 0; pointer-events: none; background-color: color-mix(in srgb, #c4122b 32%, transparent); background-image: radial-gradient(circle, rgba(0,0,0,.4) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 260ms linear both; animation-delay: 120ms; } /* 실측 f72 바탕 (80,43,43) → f87 (42,32,38) */
 .ls-head { position: relative; height: 52px; line-height: 56px; border-bottom: 1px solid rgba(255,255,255,.14); font-weight: 700; font-size: 32px; overflow: hidden; } /* 실측: 머리 52px, 이름 가운데 대문자 23px */
 /* 헤더 LIVE SPEED → 이름: 글자 단위로 왼쪽부터 교체 18f */
 .ls-head span { position: absolute; left: 0; right: 0; text-align: center; top: 0; transition: clip-path 300ms steps(9, end); white-space: nowrap; }
-.ls-head .live { clip-path: inset(0 0 0 0); }
+@font-face { font-family: 'TitilliumHead'; font-weight: 700; src: url(fonts/titillium-web-latin-700-normal.woff2) format('woff2'); }
+.ls-head .live { clip-path: inset(0 0 0 0); font-family: 'TitilliumHead', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 2px; text-indent: 2px; } /* 카타르 실측: LIVE SPEED는 S가 평범한 굵은 고딕(F1 Display 아님), 폭 168px, 대문자 20px */
 .ls-head .name { clip-path: inset(0 100% 0 0); letter-spacing: .02em; }
 .ls.named .ls-head .live { clip-path: inset(0 0 0 100%); }
 .ls.named .ls-head .name { clip-path: inset(0 0 0 0); }
@@ -726,18 +733,25 @@ body.has-speed-sponsor .h-spons { display: grid; }
    빨강으로 약 1.25s 유지 후 108f 주기 스윕: 빨강이 오른쪽으로 빠짐 36f → 빈 차콜 14f → 왼쪽부터 다시 채움 28f → 유지 30f.
    앞·뒤 가장자리는 하프톤 점. 퇴장 12f 페이드 */
 .laps-to-go-layer { position: absolute; left: 796px; top: 45px; }
-.ltg { position: absolute; left: 0; top: 0; width: 329px; height: 63px; overflow: hidden; background: #2a2630; transform-origin: 50% 100%;
-  animation: ltg-flip 160ms var(--out) both; }
-@keyframes ltg-flip { from { transform: perspective(600px) rotateX(78deg) scale(.6, .3) skewX(-38deg); opacity: .4; } to { transform: none; opacity: 1; } }
+.ltg { position: absolute; left: 0; top: 0; width: 329px; height: 63px; overflow: hidden; background: #2a2630; transform-origin: 50% 50%;
+  animation: ltg-flip 200ms linear both; }
+/* 10 enter 실측: f36 흐린 평면 → f39–42 키 큰 사선 평행사변형(어두운 빨강) → f45 정면 */
+@keyframes ltg-flip {
+  0%   { transform: scale(.3, .5) skewX(-55deg); opacity: .35; }
+  30%  { transform: scale(.55, .95) skewX(-50deg); opacity: .8; }
+  60%  { transform: scale(.85, 1) skewX(-38deg); opacity: 1; }
+  85%  { transform: scale(.98, 1) skewX(-12deg); }
+  100% { transform: none; opacity: 1; } }
+@keyframes ltg-dim { 0%, 55% { filter: brightness(.55) saturate(.8); } 100% { filter: none; } } /* 플립 동안은 어두운 빨강(#8A1A1A 언저리), LED 블록이 모이며 밝아짐 */
 .ltg .red { position: absolute; inset: 0; z-index: 1;
   background: linear-gradient(90deg, #e00104 0 70%, transparent 100%), radial-gradient(circle, #e00104 46%, transparent 52%) 0 0 / 6px 6px;
-  animation: ltg-sweep 1800ms linear infinite; animation-delay: 1650ms; }
+  animation: ltg-sweep 1800ms linear infinite, ltg-dim 350ms linear both; animation-delay: 1650ms, 0ms; }
 .ltg .red::before, .ltg .red::after { content: ''; position: absolute; top: 0; bottom: 0; width: 44px; background: radial-gradient(circle, #e00104 42%, transparent 50%) 0 0 / 6px 6px; }
 .ltg .red::before { right: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000); }
 .ltg .red::after { left: 100%; -webkit-mask-image: linear-gradient(90deg, #000, transparent); mask-image: linear-gradient(90deg, #000, transparent); }
 /* 양쪽 끝 LED 블록(밝은 점 덩어리)이 가운데로 모였다 사라짐 */
-.ltg .px { position: absolute; z-index: 2; top: 8%; height: 84%; width: 30%; opacity: 0;
-  background: radial-gradient(circle, #ff3b30 48%, transparent 54%) 0 0 / 7px 7px; animation: ltg-px 170ms steps(4) both; animation-delay: 140ms; }
+.ltg .px { position: absolute; z-index: 2; top: 0; height: 100%; width: 38%; opacity: 0;
+  background: radial-gradient(circle, #ff3b30 48%, transparent 54%) 0 0 / 7px 7px; animation: ltg-px 200ms steps(4) both; animation-delay: 150ms; }
 .ltg .px.l { left: 0; --dx: 120%; } .ltg .px.r { right: 0; --dx: -120%; }
 @keyframes ltg-px { 0% { opacity: 1; transform: none; clip-path: inset(25% 40% 25% 0); } 75% { opacity: 1; transform: translateX(var(--dx)); clip-path: inset(0); } 100% { opacity: 0; transform: translateX(var(--dx)); } }
 @keyframes ltg-sweep {
