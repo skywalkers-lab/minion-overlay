@@ -256,7 +256,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 @keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
 .tower.outro .rows, .tower.outro .status, .tower.outro .mode-title { animation: tw-roll-up 470ms cubic-bezier(.6, 0, .3, 1) both; animation-delay: 530ms; }
 @keyframes tw-roll-up { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
-.tower.outro .brand, .tower.outro .lap { animation: tw-diag-out 200ms ease-in both; animation-delay: 1070ms; }
+.tower.outro .brand, .tower.outro .lap { animation: tw-diag-out 200ms ease-in both; animation-delay: 1270ms; } /* 04 exit 실측: 헤더만 f132–144 남았다가 f144–156 사선으로 빠짐 */
 @keyframes tw-diag-out { from { clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%); } to { clip-path: polygon(0 100%, 0 100%, -40% 100%, 0 100%); } }
 
 .conn { position: fixed; right: 8px; bottom: 8px; font: 12px sans-serif; color: #fff; background: rgba(200,0,0,.8); padding: 2px 6px; border-radius: 3px; }
@@ -741,6 +741,16 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .tb-raceControl .tb-fia img, .tb-penalty.expanded .tb-fia img { height: 55px; transform: translateX(4px); } /* 실측 로고 66×46 */
 .tb-raceControl .tb-bang, .tb-penalty.expanded .tb-bang { margin-left: 3px; font-weight: 700; padding-bottom: 1px; box-sizing: border-box; } /* 실측: 틈 3px, '!' 폭 8 */
 .tb-bang.investigation { background: #d6ea4a; color: #111; }
+/* 09 investigation_enter 실측: 상세 문구는 784px 폭에서 줄바꿈(3줄, 배너 85px), 글자는 플립 마스크로만 드러남,
+   하프톤은 빨강(f72–78) → 남색으로 식음(f81–87), 노란 '!' 탭은 f90 선 → f105까지 넓어짐 */
+.tb-raceControl { height: auto; min-height: 65px; width: max-content; transform: translate(-50%, calc(32px - 50%)); } /* 실측: 3줄일 때 위아래로 커짐(중심 y≈77) */
+.tb-raceControl .tb-fia { width: 122px; flex: none; } .tb-raceControl .tb-fia img { transform: translateX(-8px); } /* 실측: 배너 왼끝 → 글자 118px */
+.tb-raceControl .tb-long { max-width: 806px; padding: 10px 18px 6px 6px; } /* 실측: 글자 오른쪽 여백 18px */
+.tb-raceControl .tb-long .l2 { white-space: normal; letter-spacing: -.052em; } /* 실측 TURN 8 … UNDER = 753px */
+.tb-raceControl .tb-long .l1, .tb-raceControl .tb-long .l2 { animation: none; }
+.tb-raceControl > .tb-led { background-color: color-mix(in srgb, #d0102a 50%, transparent); animation: led-cool 150ms linear 270ms both; }
+.tb-raceControl .tb-bang { flex: none; margin-left: 0; font-size: 56px; animation: tb-bang-in 250ms var(--out) 450ms both; }
+
 .tb-penalty.expanded .tb-long { padding: 4px 21px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
 /* 드라이버 경고 태그 (OFF TRACK 2346초 / STOPPED 2606초): 높이 63, 왼쪽 노랑·검정 사선 + 경고 삼각형 + 노랑 글자, 오른쪽 이름 */
 .tb-alert { animation: tb-flip 300ms linear both; background: rgba(28, 26, 32, .94); }
