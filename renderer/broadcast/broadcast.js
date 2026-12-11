@@ -4,6 +4,10 @@
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 if (params.has('preview')) document.body.classList.add('preview');
+// 설정 창에서 고른 모양 (주소 뒤 ?duel= ?lt= ?bust= 가 있으면 그쪽이 우선)
+const BOOT_SETTINGS = window.MINION_SETTINGS ?? null;
+const OPTS = BOOT_SETTINGS?.options ?? {};
+const LAYOUT_GROUPS = window.MINION_LAYOUT ?? [];
 
 // 창 크기에 맞춰 1920x1080 캔버스를 확대/축소 (OBS에서 1280x720 소스로 넣어도 동작).
 // 16:9가 아닌 화면(울트라와이드 모니터 위 인게임 오버레이 등)에서는 가운데에 둔다
@@ -17,6 +21,27 @@ addEventListener('resize', fit); fit();
 
 // 설정 창의 글자·팀 색 (src/settings.ts). 팀 색이 바뀌면 이미 그린 칸까지 다시 칠하도록 새로 고침
 let lastTeamColors = null;
+/** 배치: 그래픽 묶음별 숨기기·옮기기·크기 (1920×1080 기준) */
+function applyLayout(layout) {
+  if (!layout) return;
+  for (const g of LAYOUT_GROUPS) {
+    const it = layout[g.id] ?? { on: true, x: 0, y: 0, scale: 1 };
+    for (const id of g.sel) {
+      const n = document.getElementById(id);
+      if (!n) continue;
+      n.classList.toggle('layout-off', !it.on);
+      n.style.translate = it.x || it.y ? `${it.x}px ${it.y}px` : '';
+      if (it.scale !== 1) {
+        // 묶음 상자의 왼쪽 위를 기준으로 키운다 (요소마다 자기 위치가 달라 기준점을 요소 좌표로 바꾼다)
+        n.style.transformOrigin = `${g.box[0] - n.offsetLeft}px ${g.box[1] - n.offsetTop}px`;
+        n.style.scale = String(it.scale);
+      } else { n.style.scale = ''; n.style.transformOrigin = ''; }
+    }
+  }
+}
+
+applyLayout(BOOT_SETTINGS?.layout);
+
 function applyOverlaySettings(st) {
   if (!st) return;
   const t = st.text;
@@ -25,6 +50,9 @@ function applyOverlaySettings(st) {
   const mark = document.querySelector('.brand-mark');
   if (mark) { mark.textContent = ''; const sl = document.createElement('span'); sl.className = 'slash'; mark.append(sl, t.wordmark); }
   const sub = document.querySelector('.brand-sub'); if (sub) sub.textContent = t.wordmarkSub;
+  applyLayout(st.layout);
+  // 모양 선택은 페이지를 처음 그릴 때 정해지므로 바뀌면 새로 고친다
+  if (BOOT_SETTINGS && JSON.stringify(st.options ?? {}) !== JSON.stringify(BOOT_SETTINGS.options ?? {})) { setTimeout(() => location.reload(), 150); return; }
   const tc = JSON.stringify(st.teamColors ?? {});
   if (lastTeamColors !== null && tc !== lastTeamColors) setTimeout(() => location.reload(), 150);
   lastTeamColors = tc;
@@ -457,9 +485,10 @@ function renderOthers(vm) {
   renderTopBanner(vm.topBanner ?? null);
   renderLapsToGo(vm.lapsToGo ?? null);
   // 배터리 배틀 카드(중국 GP)가 있으면 그것을, 없으면 Las Vegas식 두 장 카드. ?duel=classic이면 예전 카드만
-  const classicDuel = params.get('duel') === 'classic';
+  const duel = params.get('duel') ?? OPTS.duelStyle;
+  const classicDuel = duel === 'classic';
   // 배터리 배틀: 기본은 사용자 참고 디자인의 BATTERY POWER 바, ?duel=china면 중국 GP 실측 카드
-  const chinaDuel = params.get('duel') === 'china';
+  const chinaDuel = duel === 'china';
   renderBatteryDuel(classicDuel || !chinaDuel ? null : vm.batteryDuel ?? null);
   renderBatteryBar(classicDuel || chinaDuel ? null : vm.batteryDuel ?? null);
   renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null);
@@ -512,7 +541,7 @@ function renderBattleGaps(bt, open, rowB, gapH, baseY = 0) {
 // 칸 위치(1080p 실측): 1칸 / 2칸(넓게) / 3칸(촘촘하게)
 const LT_COLUMNS = { 1: [515], 2: [515, 1160], 3: [390, 776, 1160] }; // 두 칸: 브라질 FP3 실측 515·1160 // 카타르 실측: 세 칸 390·776·1160, 폭 371, 틈 15
 // 연습: 브라질 FP3 실측은 퀄리와 같은 자리(1장 515, 2장 515·1160). FP2 중계는 오른쪽부터 쌓았다(피치 385px, 1장 1160) → ?lt=right
-const LT_COLUMNS_PRACTICE = params.get('lt') === 'right' ? { 1: [1160], 2: [775, 1160], 3: [388, 775, 1160] } : LT_COLUMNS;
+const LT_COLUMNS_PRACTICE = (params.get('lt') ?? OPTS.practiceLapTimer) === 'right' ? { 1: [1160], 2: [775, 1160], 3: [388, 775, 1160] } : LT_COLUMNS;
 const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)
 const ltSlots = new Map(); // id → { el, parts, phase, time, column }
 
@@ -986,7 +1015,7 @@ function driverPhoto(name, onOk) {
 }
 // 흉상 크롭: 투명 배경 사진에서 사람 영역(알파 경계)을 찾아 머리 위~어깨까지만 틀에 채운다.
 // 비율은 ?bust=0.9 (틀 높이 = 사람 폭 × 값, 작을수록 더 확대)로 조정할 수 있다.
-const BUST_RATIO = Number(new URLSearchParams(location.search).get('bust')) || 0.9;
+const BUST_RATIO = Number(params.get('bust')) || OPTS.photoBust || 0.9;
 const bustBox = new Map();
 function alphaBox(img) {
   const w = img.naturalWidth, h = img.naturalHeight;

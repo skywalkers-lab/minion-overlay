@@ -10,13 +10,31 @@ let settings = null;
 let defaultTeamColors = {};
 let current = 'general';
 
+let layoutGroups = [];
+
+// [id, 제목] 또는 구분 제목 문자열
 const PAGES = [
+  '기본',
   ['general', '일반'],
+  ['layout', '배치'],
+  '그래픽',
+  ['tower', '순위표'],
+  ['lapTimer', '랩 타이머'],
+  ['pitTimer', '피트박스 타이머'],
+  ['banners', '알림 배너'],
+  ['telemetry', '텔레메트리 HUD'],
+  ['battle', '배틀 카드'],
+  ['trackMap', '트랙맵'],
+  ['teamRadio', '팀 라디오'],
+  ['info', '정보 카드'],
+  '에셋',
   ['brand', '브랜드 로고·글자'],
   ['teams', '팀 로고·색'],
   ['drivers', '드라이버 사진'],
   ['fonts', '글꼴'],
-  ['graphics', '그래픽 동작'],
+  '도구',
+  ['remote', '다른 기기에서 보기'],
+  ['diag', '진단 정보'],
   ['preview', '미리보기'],
 ];
 
@@ -28,12 +46,14 @@ function toast(msg, err = false) {
 
 async function load() {
   const [c, s] = await Promise.all([fetch('/api/catalog').then((r) => r.json()), fetch('/api/settings').then((r) => r.json())]);
-  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors;
+  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? [];
 }
 
 function nav() {
   const n = $('nav'); n.textContent = '';
-  for (const [id, title] of PAGES) {
+  for (const pg of PAGES) {
+    if (typeof pg === 'string') { n.append(el('div', 'navh', pg)); continue; }
+    const [id, title] = pg;
     const b = el('button', id === current ? 'on' : '', title);
     b.onclick = () => { current = id; nav(); render(); };
     n.append(b);
@@ -100,7 +120,7 @@ function saveSettings() {
     const r = await fetch('/api/settings', { method: 'PUT', headers: { ...W, 'Content-Type': 'application/json' }, body: JSON.stringify(settings) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return toast(j.error ?? '저장하지 못했습니다', true);
-    settings = j.settings;
+    // 입력칸들이 지금 객체를 잡고 있으므로 바꿔 끼우지 않는다 (값은 이미 칸에서 범위를 맞춘다)
     toast('저장했습니다.');
   }, 350);
 }
@@ -113,7 +133,32 @@ function field(label, input, after) {
 }
 function textInput(obj, key) { const i = el('input'); i.type = 'text'; i.value = obj[key]; i.oninput = () => { obj[key] = i.value; saveSettings(); }; return i; }
 function checkInput(obj, key) { const i = el('input'); i.type = 'checkbox'; i.checked = obj[key]; i.onchange = () => { obj[key] = i.checked; saveSettings(); }; return i; }
-function numInput(obj, key, min, max) { const i = el('input'); i.type = 'number'; i.min = min; i.max = max; i.value = obj[key]; i.onchange = () => { obj[key] = Math.min(max, Math.max(min, Number(i.value) || min)); i.value = obj[key]; saveSettings(); }; return i; }
+function numInput(obj, key, min, max, step = 1, onSet) { const i = el('input'); i.type = 'number'; i.min = min; i.max = max; i.step = step; i.value = obj[key]; i.onchange = () => { const v = Number(i.value); obj[key] = Math.min(max, Math.max(min, Number.isFinite(v) ? v : min)); i.value = obj[key]; onSet?.(); saveSettings(); }; return i; }
+function selectInput(obj, key, choices) { const i = el('select'); for (const [v, t] of choices) { const o = el('option', null, t); o.value = v; i.append(o); } i.value = obj[key]; i.onchange = () => { obj[key] = i.value; saveSettings(); }; return i; }
+
+// ───── 배치 (그래픽 묶음별 표시·위치·크기) ─────
+function layoutBox(ids, note) {
+  const box = el('section', 'box');
+  box.append(el('h3', null, '표시·위치·크기'), el('p', 'note', note ?? '끄면 이 그래픽은 오버레이에 나오지 않습니다. 위치는 1920×1080 화면 기준 픽셀만큼 옮기고, 크기는 배율입니다. "배치" 메뉴에서 끌어서 옮길 수도 있습니다.'));
+  for (const id of ids) {
+    const g = layoutGroups.find((x) => x.id === id); if (!g) continue;
+    const it = settings.layout[id];
+    const reset = el('button', 'btn', '원래대로');
+    const x = numInput(it, 'x', -1920, 1920), y = numInput(it, 'y', -1080, 1080), sc = numInput(it, 'scale', 0.4, 2, 0.05);
+    reset.onclick = () => { Object.assign(it, { on: true, x: 0, y: 0, scale: 1 }); saveSettings(); render(); };
+    const f = el('div', 'field lay');
+    f.append(el('label', null, g.label), checkInput(it, 'on'), el('span', 'status', '표시'), el('span', 'status', 'X'), x, el('span', 'status', 'Y'), y, el('span', 'status', '크기'), sc, reset);
+    box.append(f);
+  }
+  return box;
+}
+
+function previewFrame(onFit) {
+  const pv = el('div', 'preview'); const f = el('iframe'); f.src = '/broadcast/?preview'; pv.append(f);
+  const fit = () => { const k = pv.clientWidth / 1920; f.style.transform = `scale(${k})`; onFit?.(k); };
+  new ResizeObserver(fit).observe(pv);
+  return pv;
+}
 
 // ───── 페이지 ─────
 const pages = {
@@ -203,33 +248,170 @@ const pages = {
     b.onclick = () => { const n = name.value.trim().toUpperCase().replace(/[^A-Z]/g, ''); if (n.length < 2) return toast('성을 영문으로 적어 주세요', true); input.click(); };
     input.onchange = () => { const n = name.value.trim().toUpperCase().replace(/[^A-Z]/g, ''); if (input.files[0]) upload(`drivers/${n}.png`, input.files[0]); };
     add.append(name, b, input);
-    return [slotsBox('drivers', add)];
+    const crop = el('section', 'box');
+    crop.append(el('h3', null, '사진 자르기'), el('p', 'note', '리더 배너·카드에서 사진을 상반신 위주로 얼마나 자를지 정합니다. 작을수록 얼굴이 크게 나옵니다 (기본 0.9). 바꾸면 오버레이가 한 번 새로 고쳐집니다.'));
+    crop.append(field('상반신 비율', numInput(settings.options, 'photoBust', 0.5, 1.2, 0.05), '0.5~1.2'));
+    return [slotsBox('drivers', add), crop];
   },
   fonts() { return [slotsBox('fonts')]; },
-  graphics() {
+  layout() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '끌어서 옮기기'), el('p', 'note', '상자를 끌면 그 그래픽 묶음이 옮겨집니다. 휠을 굴리면 크기가 바뀝니다. 바로 저장되고 실행 중인 오버레이에도 곧바로 반영됩니다. 그래픽이 보이려면 게임이나 가짜 레이스(npm run mock)가 돌고 있어야 합니다.'));
+    const marks = [];
+    let k = 1, frame = null;
+    // 지금 화면에 떠 있는 그래픽은 실제 자리(미리보기 안 요소들의 범위)를, 안 떠 있으면 기본 자리를 그린다
+    const measure = (g) => {
+      const doc = frame?.contentDocument; if (!doc) return null;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const add = (r) => { if (r.width < 2 || r.height < 2 || r.width > 1900) return false; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); return true; };
+      for (const id of g.sel) {
+        const n = doc.getElementById(id); if (!n || n.classList.contains('layout-off')) continue;
+        if (!add(n.getBoundingClientRect())) for (const c of n.children) add(c.getBoundingClientRect());
+      }
+      return x0 < x1 ? [x0, y0, x1 - x0, y1 - y0] : null;
+    };
+    const place = () => {
+      for (const mk of marks) {
+        const { g, m } = mk; const it = settings.layout[g.id];
+        let r;
+        if (mk.drag) { const d = mk.drag; r = [d.r[0] + (it.x - d.x), d.r[1] + (it.y - d.y), d.r[2] * it.scale / d.sc, d.r[3] * it.scale / d.sc]; }
+        else { const live = measure(g); mk.live = !!live; r = live ?? [g.box[0] + it.x, g.box[1] + it.y, g.box[2] * it.scale, g.box[3] * it.scale]; }
+        m.style.left = `${r[0] * k}px`; m.style.top = `${r[1] * k}px`; m.style.width = `${r[2] * k}px`; m.style.height = `${r[3] * k}px`;
+        m.classList.toggle('off', !it.on); m.classList.toggle('live', !!mk.live);
+      }
+    };
+    const pv = previewFrame((kk) => { k = kk; place(); });
+    frame = pv.querySelector('iframe');
+    const tick = setInterval(() => { if (!document.body.contains(pv)) return clearInterval(tick); if (!marks.some((mk) => mk.drag)) place(); }, 400);
+    for (const g of layoutGroups) {
+      const m = el('div', 'mark'); m.append(el('span', null, g.label.replace(/ \(.*\)$/, '')));
+      const mk = { g, m, drag: null, live: false };
+      const rectNow = () => [parseFloat(m.style.left) / k, parseFloat(m.style.top) / k, parseFloat(m.style.width) / k, parseFloat(m.style.height) / k];
+      m.onpointerdown = (e) => {
+        e.preventDefault(); m.setPointerCapture(e.pointerId);
+        const it = settings.layout[g.id]; const sx = e.clientX, sy = e.clientY;
+        mk.drag = { r: rectNow(), x: it.x, y: it.y, sc: it.scale };
+        m.onpointermove = (ev) => { it.x = Math.round(mk.drag.x + (ev.clientX - sx) / k); it.y = Math.round(mk.drag.y + (ev.clientY - sy) / k); place(); saveSettings(); };
+        m.onpointerup = () => { m.onpointermove = null; setTimeout(() => { mk.drag = null; }, 900); };
+      };
+      m.onwheel = (e) => {
+        e.preventDefault(); const it = settings.layout[g.id];
+        if (!mk.drag) mk.drag = { r: rectNow(), x: it.x, y: it.y, sc: it.scale };
+        it.scale = Math.round(Math.min(2, Math.max(0.4, it.scale + (e.deltaY < 0 ? 0.05 : -0.05))) * 100) / 100; place(); saveSettings();
+        clearTimeout(mk.wt); mk.wt = setTimeout(() => { mk.drag = null; }, 900);
+      };
+      marks.push(mk); pv.append(m);
+    }
+    box.append(pv);
+    const all = el('button', 'btn warn', '모두 원래대로');
+    all.onclick = () => { for (const g of layoutGroups) Object.assign(settings.layout[g.id], { on: true, x: 0, y: 0, scale: 1 }); saveSettings(); render(); };
+    const r = el('div', 'field'); r.append(all); box.append(r);
+    return [box, layoutBox(layoutGroups.map((g) => g.id))];
+  },
+  tower() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '순위표'), el('p', 'note', '레이스는 간격·리더 차이를 자동으로 돌려 보여 주고, 세이프티카 중에는 이름 → PIT STOPS → GAINED/LOST 순으로 바뀝니다. 게임 중 Ctrl+Alt+T로 숨기거나 다시 띄울 수 있습니다. 팀 색은 "팀 로고·색"에서 바꿉니다.'));
+    return [box, layoutBox(['tower'])];
+  },
+  lapTimer() {
+    const o = settings.options;
+    const box = el('section', 'box');
+    box.append(el('h3', null, '랩 타이머'), el('p', 'note', '예선·연습에서 달리는 차의 랩 타임과 섹터를 아래쪽에 보여 줍니다. 예선은 항상 가운데 칸, 연습은 아래에서 고릅니다. 바꾸면 오버레이가 한 번 새로 고쳐집니다.'));
+    box.append(field('연습 주행 위치', selectInput(o, 'practiceLapTimer', [['columns', '예선처럼 가운데 칸 (브라질 FP3)'], ['right', '오른쪽에 붙임 (브라질 FP2)']])));
+    return [box, layoutBox(['lapTimer'])];
+  },
+  pitTimer() {
+    const g = settings.graphics;
+    const box = el('section', 'box');
+    box.append(el('h3', null, '피트박스 타이머'), el('p', 'note', '차가 피트에 들어가면 오른쪽 아래에 IN PIT → 정지 시간 → 피트 레인 시간을 보여 줍니다.'));
+    const sc = el('section', 'box');
+    sc.append(el('h3', null, '세이프티카 피트 손실'), el('p', 'note', '세이프티카·VSC가 나오고 10초 뒤 오른쪽 아래에 "PIT STOPS +12s TIME LOST UNDER SC / VSC" 상자를 20초 보여 줍니다 (값은 이번 레이스 피트 레인 시간으로 추정).'));
+    sc.append(field('피트 손실 상자 표시', checkInput(g, 'scPitLoss')));
+    return [box, sc, layoutBox(['pitTimer'])];
+  },
+  banners() {
     const g = settings.graphics;
     const st = el('section', 'box');
     st.append(el('h3', null, '페널티 연출'), el('p', 'note', '켜면 접촉이나 페널티가 났을 때 먼저 "UNDER INVESTIGATION" 배너와 순위표 노란 !를 보여 주고, 정한 시간 뒤 결과(페널티 또는 NO FURTHER INVESTIGATION)를 보여 줍니다. 끄면 게임이 준 페널티를 바로 보여 줍니다. 표시만 바뀌고 게임 판정은 바뀌지 않습니다.'));
     st.append(field('연출 모드', checkInput(g, 'stewards')), field('조사 배너 → 결과까지 (초)', numInput(g, 'verdictSec', 3, 120), '3~120'),
       field('접촉 뒤 페널티를 같은 사건으로 볼 시간 (초)', numInput(g, 'collisionWindowSec', 1, 60), '1~60'));
-    const sc = el('section', 'box');
-    sc.append(el('h3', null, '세이프티카'), el('p', 'note', '세이프티카·VSC가 나오고 10초 뒤 오른쪽 아래에 "PIT STOPS +12s TIME LOST UNDER SC / VSC" 상자를 20초 보여 줍니다 (값은 이번 레이스 피트 레인 시간으로 추정).'));
-    sc.append(field('피트 손실 상자 표시', checkInput(g, 'scPitLoss')));
-    return [st, sc];
+    const info = el('section', 'box');
+    info.append(el('h3', null, '알림 배너'), el('p', 'note', '새 리더, 페널티, 레이스 컨트롤, 패스티스트 랩, 섹터 최고 기록, LAPS TO GO가 위쪽에 자동으로 뜹니다.'));
+    return [info, st, layoutBox(['banners', 'lapsToGo'])];
+  },
+  telemetry() {
+    const o = settings.options;
+    const box = el('section', 'box');
+    box.append(el('h3', null, '텔레메트리 HUD'), el('p', 'note', '온보드 화면에서 속도·기어·RPM·배터리를 보여 줍니다. Ctrl+Alt+H로 켜고 끄고, Ctrl+Alt+B로 계기를 바꿉니다. 여기서는 처음 켤 때의 계기를 고릅니다.'));
+    box.append(field('기본 계기', selectInput(o, 'onboardStyle', [['halo', '헤일로'], ['halo2', '헤일로 + 아래 호 (AERO·트랙맵·GAP)'], ['box', '속도 상자 (T-cam)']])));
+    return [box, layoutBox(['telemetry'])];
+  },
+  battle() {
+    const o = settings.options;
+    const box = el('section', 'box');
+    box.append(el('h3', null, '배틀 카드'), el('p', 'note', '1초 안쪽으로 붙은 배틀이 이어지면 아래쪽에 두 드라이버를 보여 줍니다. 바꾸면 오버레이가 한 번 새로 고쳐집니다.'));
+    box.append(field('모양', selectInput(o, 'duelStyle', [['battery', 'BATTERY POWER 막대 (디자인 참고)'], ['china', '중국 GP 카드'], ['classic', '예전 배틀 카드 + 속도 비교']])));
+    return [box, layoutBox(['battle'])];
+  },
+  trackMap() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '트랙맵'), el('p', 'note', 'Ctrl+Alt+M으로 켜고 끕니다. 트랙 모양은 차가 달리면서 배웁니다 (첫 랩 뒤부터 보입니다).'));
+    return [box, layoutBox(['trackMap'])];
+  },
+  teamRadio() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '팀 라디오'), el('p', 'note', '게임은 무전 내용을 보내지 않아서, 운영 화면(/debug/)에서 드라이버와 문장을 골라 띄웁니다.'));
+    return [box, layoutBox(['teamRadio'])];
+  },
+  info() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '정보 카드'), el('p', 'note', '피트 창(Ctrl+Alt+P), 섹터 최고 기록(Ctrl+Alt+S), 스피드 트랩(Ctrl+Alt+V), 세션 정보(Ctrl+Alt+I)입니다.'));
+    return [box, layoutBox(['info'])];
+  },
+  remote() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '다른 기기에서 보기'), el('p', 'note', '같은 공유기(와이파이)에 있는 휴대폰·태블릿·다른 PC의 브라우저에서 아래 주소를 열면 오버레이를 볼 수 있습니다. 방송용 PC의 OBS에는 "방송용" 주소를 브라우저 소스(1920×1080)로 넣으세요. 안 열리면 Windows 방화벽에서 이 앱의 접속을 허용해 주세요. 설정은 이 PC에서만 바꿀 수 있습니다.'));
+    const list = el('div'); box.append(list);
+    fetch('/api/network').then((r) => r.json()).then((n) => {
+      const hosts = ['localhost', ...n.addrs];
+      for (const h of hosts) {
+        for (const [path, what] of [['/broadcast/', '방송용 (투명 배경, OBS)'], ['/broadcast/?preview', '미리보기 (배경 있음)'], ['/debug/', '운영 화면 (모드·팀 라디오)']]) {
+          const u = `http://${h}:${n.port}${path}`;
+          const f = el('div', 'field'); const a = el('a', 'url', u); a.href = u; a.target = '_blank';
+          const cp = el('button', 'btn', '복사'); cp.onclick = () => navigator.clipboard.writeText(u).then(() => toast('복사했습니다.'));
+          f.append(el('label', null, h === 'localhost' ? `이 PC · ${what}` : `${h} · ${what}`), a, cp); list.append(f);
+        }
+      }
+      if (!n.addrs.length) list.append(el('p', 'note', '공유기에 연결된 네트워크를 찾지 못했습니다.'));
+    });
+    return [box];
+  },
+  diag() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '진단 정보 (버그 리포트용)'), el('p', 'note', '문제가 생기면 아래 내용을 복사해서 보내 주세요. 게임 데이터가 들어오고 있는지(받은 패킷 수, 마지막 패킷), 에셋이 몇 개 들어가 있는지 볼 수 있습니다.'));
+    const pre = el('pre', 'diag', '불러오는 중…');
+    const refresh = el('button', 'btn', '새로 고침'), copy = el('button', 'btn primary', '복사');
+    const get = () => fetch('/api/diag').then((r) => r.json()).then(async (d) => {
+      if (app) d.app = await app.version().catch(() => null);
+      d.userAgent = navigator.userAgent;
+      pre.textContent = JSON.stringify(d, null, 2);
+    }).catch(() => (pre.textContent = '서버에 연결하지 못했습니다.'));
+    refresh.onclick = get; copy.onclick = () => navigator.clipboard.writeText(pre.textContent).then(() => toast('복사했습니다.'));
+    const r = el('div', 'field'); r.append(copy, refresh);
+    box.append(r, pre); get();
+    return [box];
   },
   preview() {
     const box = el('section', 'box');
     box.append(el('h3', null, '오버레이 미리보기'), el('p', 'note', '지금 서버가 그리는 화면입니다. 게임이나 가짜 레이스(npm run mock)가 돌고 있어야 그래픽이 보입니다.'));
-    const pv = el('div', 'preview'); const f = el('iframe'); f.src = '/broadcast/?preview'; pv.append(f); box.append(pv);
-    const fit = () => { f.style.transform = `scale(${pv.clientWidth / 1920})`; };
-    new ResizeObserver(fit).observe(pv);
+    box.append(previewFrame());
     return [box];
   },
 };
 
 function render() {
   const m = $('main'); m.textContent = '';
-  const title = PAGES.find(([id]) => id === current)[1];
+  const title = PAGES.find((p) => Array.isArray(p) && p[0] === current)[1];
   m.append(el('h2', null, title), ...pages[current]());
 }
 

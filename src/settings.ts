@@ -30,18 +30,55 @@ export interface OverlaySettings {
   };
   /** 팀 색 덮어쓰기 (teamKey → #RRGGBB). 비우면 기본 색 */
   teamColors: Record<string, string>;
+  /** 그래픽 묶음별 표시·위치·크기 (1920×1080 기준 px) */
+  layout: Record<string, LayoutItem>;
+  /** 그래픽별 모양 선택 */
+  options: OverlayOptions;
 }
+
+export interface LayoutItem { on: boolean; x: number; y: number; scale: number }
+
+export interface OverlayOptions {
+  /** 연습 주행 랩 타이머: 예선처럼 가운데 칸들 / 오른쪽 붙임 (브라질 FP2) */
+  practiceLapTimer: 'columns' | 'right';
+  /** 온보드 켤 때 기본 계기 */
+  onboardStyle: 'halo' | 'halo2' | 'box';
+  /** 배틀 아래쪽 그래픽: 배터리 막대 / 중국 GP 카드 / 예전 배틀 카드 */
+  duelStyle: 'battery' | 'china' | 'classic';
+  /** 리더·카드 사진을 얼마나 위쪽(상반신)으로 자를지. 1 = 그대로 */
+  photoBust: number;
+}
+
+/** 설정 창 '배치'에서 옮길 수 있는 그래픽 묶음. sel = 렌더러의 요소 id */
+export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [number, number, number, number] }[] = [
+  { id: 'tower', label: '순위표', sel: ['tower'], box: [92, 44, 245, 990] },
+  { id: 'lapTimer', label: '랩 타이머·결과 카드', sel: ['lapTimers', 'resultCard'], box: [388, 880, 1144, 150] },
+  { id: 'banners', label: '알림 배너 (리더·페널티·패스티스트 랩·섹터)', sel: ['topBanner', 'sectorFlag'], box: [380, 30, 1160, 110] },
+  { id: 'lapsToGo', label: 'LAPS TO GO', sel: ['lapsToGo'], box: [1540, 40, 330, 90] },
+  { id: 'pitTimer', label: '피트박스 타이머·SC 피트 손실', sel: ['pitStopTimer', 'scPitLoss'], box: [1583, 749, 247, 284] },
+  { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', sel: ['halo', 'liveSpeed'], box: [700, 300, 780, 460] },
+  { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
+  { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1480, 560, 400, 300] },
+  { id: 'teamRadio', label: '팀 라디오', sel: ['teamRadio'], box: [1300, 700, 560, 200] },
+  { id: 'info', label: '정보 카드 (피트 창·섹터 최고·스피드 트랩·세션 정보)', sel: ['pitWindow', 'fastestSectors', 'speedTrap', 'sessionInfo'], box: [560, 260, 800, 500] },
+];
+
+/** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9 };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
+  layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
+  options: { ...OVERLAY_OPTIONS },
 };
 
 const DEFAULT_TEAM_COLORS: Record<string, string> = Object.fromEntries(Object.values(TEAMS).map((t) => [t.key, t.color]));
 
 const str = (v: unknown, def: string, max = 40) => (typeof v === 'string' ? v.slice(0, max) : def);
 const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
+const pick = <T extends string>(v: unknown, def: T, ok: readonly T[]): T => (ok.includes(v as T) ? (v as T) : def);
 const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
 
 /** 아무 JSON이나 받아 형식에 맞는 설정으로 고친다 (모르는 값은 버리고, 빠진 값은 기본값) */
@@ -49,6 +86,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, any>;
   const t = (r.text ?? {}) as Record<string, unknown>;
   const g = (r.graphics ?? {}) as Record<string, unknown>;
+  const o = (r.options ?? {}) as Record<string, unknown>;
   const d = DEFAULT_SETTINGS;
   const teamColors: Record<string, string> = {};
   if (typeof r.teamColors === 'object' && r.teamColors !== null) {
@@ -71,6 +109,16 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       scPitLoss: bool(g.scPitLoss, d.graphics.scPitLoss),
     },
     teamColors,
+    layout: Object.fromEntries(LAYOUT_GROUPS.map((gr) => {
+      const it = ((r.layout ?? {}) as Record<string, any>)[gr.id] ?? {};
+      return [gr.id, { on: bool(it.on, true), x: Math.round(num(it.x, 0, -1920, 1920)), y: Math.round(num(it.y, 0, -1080, 1080)), scale: Math.round(num(it.scale, 1, 0.4, 2) * 100) / 100 }];
+    })),
+    options: {
+      practiceLapTimer: pick(o.practiceLapTimer, d.options.practiceLapTimer, ['columns', 'right'] as const),
+      onboardStyle: pick(o.onboardStyle, d.options.onboardStyle, ['halo', 'halo2', 'box'] as const),
+      duelStyle: pick(o.duelStyle, d.options.duelStyle, ['battery', 'china', 'classic'] as const),
+      photoBust: Math.round(num(o.photoBust, d.options.photoBust, 0.5, 1.2) * 100) / 100,
+    },
   };
 }
 
@@ -97,6 +145,7 @@ export function applySettings(s: OverlaySettings): void {
   STEWARDS.verdictMs = s.graphics.verdictSec * 1000;
   STEWARDS.collisionPenaltyWindowMs = s.graphics.collisionWindowSec * 1000;
   SC_PIT_LOSS_OPTS.enabled = s.graphics.scPitLoss;
+  Object.assign(OVERLAY_OPTIONS, s.options);
   for (const [key, def] of Object.entries(DEFAULT_TEAM_COLORS)) {
     const t = TEAMS[key];
     if (t) t.color = s.teamColors[key] ?? def;

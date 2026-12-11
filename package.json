@@ -48,7 +48,8 @@
     ],
     "win": {
       "target": "portable",
-      "signAndEditExecutable": false
+      "icon": "desktop/icon.png",
+      "signExecutable": false
     },
     "portable": {
       "artifactName": "MINION-Overlay-${version}.exe"

@@ -1,11 +1,12 @@
 import http from 'node:http';
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ControlMessage, OverlayEngine } from '../engine.ts';
 import type { TowerModeSetting } from '../viewmodel/types.ts';
-import { applySettings, defaultTeamColors, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
+import { applySettings, defaultTeamColors, LAYOUT_GROUPS, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
 import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
 import { importAssets } from '../../scripts/import-assets.ts';
 
@@ -91,6 +92,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   let settings: OverlaySettings = loadSettings(assetsRoot);
   applySettings(settings);
   let broadcast: (msg: unknown) => void = () => {};
+  let wssClients = () => 0;
 
   /**
    * 설정 창 API. 읽기는 누구나, 쓰기는 이 PC에서만 (다른 기기 미리보기에서는 못 바꾼다).
@@ -110,7 +112,28 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       }));
       return json(res, 200, { assetsDir: assetsRoot, categories: cats });
     }
-    if (route === 'settings' && req.method === 'GET') return json(res, 200, { settings, defaultTeamColors: defaultTeamColors() });
+    if (route === 'settings' && req.method === 'GET') return json(res, 200, { settings, defaultTeamColors: defaultTeamColors(), layoutGroups: LAYOUT_GROUPS });
+    if (route === 'settings.js' && req.method === 'GET') {
+      // 오버레이가 처음 읽을 때 바로 쓰도록 스크립트로도 준다 (모양 선택은 페이지를 처음 그릴 때 정해진다)
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(`window.MINION_SETTINGS=${JSON.stringify(settings).replace(/</g, '\\u003c')};window.MINION_LAYOUT=${JSON.stringify(LAYOUT_GROUPS)};`);
+      return;
+    }
+    if (route === 'network' && req.method === 'GET') {
+      // 다른 기기에서 보기: 이 PC의 내부망 주소들
+      const addrs: string[] = [];
+      for (const list of Object.values(os.networkInterfaces())) for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) addrs.push(a.address);
+      return json(res, 200, { port, addrs });
+    }
+    if (route === 'diag' && req.method === 'GET') {
+      const st = engine.stats();
+      return json(res, 200, {
+        time: new Date().toISOString(), platform: `${process.platform} ${os.release()} ${process.arch}`, node: process.version,
+        uptimeSec: Math.round(process.uptime()), viewers: wssClients(), assetsDir: assetsRoot,
+        assets: catalog(assetsRoot).map((c) => `${c.id} ${c.slots.filter((sl) => existingFile(assetsRoot, sl.slot)).length}/${c.slots.length}`),
+        ...st, settings,
+      });
+    }
     if (route === 'settings' && req.method === 'PUT') {
       let raw: unknown;
       try { raw = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8')); } catch { return json(res, 400, { error: '잘못된 설정' }); }
@@ -183,6 +206,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   const send = (ws: WebSocket, data: string) => {
     if (ws.readyState === ws.OPEN) ws.send(data);
   };
+  wssClients = () => wss.clients.size;
   broadcast = (msg) => { const data = JSON.stringify(msg); for (const ws of wss.clients) send(ws, data); };
   engine.on('vm', (vm) => broadcast({ type: 'vm', vm }));
   wss.on('connection', (ws) => {

@@ -25,7 +25,7 @@ let settingsWin = null;
 let overlayWin = null;
 let overlayVisible = true;
 let tray = null;
-const state = { towerOn: true, onboard: false, onboardStyle: 'halo', trackMap: false };
+const state = { towerOn: true, onboard: false, onboardStyle: null, trackMap: false };
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (settingsWin) { if (settingsWin.isMinimized()) settingsWin.restore(); settingsWin.show(); settingsWin.focus(); } });
@@ -65,6 +65,7 @@ function control(msg) {
 
 function createSettings() {
   settingsWin = new BrowserWindow({
+    icon: path.join(__dirname, 'icon.png'),
     width: 1500, height: 980, minWidth: 980, minHeight: 640, backgroundColor: '#121212', title: 'MINION Overlay',
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true },
@@ -119,8 +120,11 @@ function registerShortcuts() {
   const reg = (k, f) => { try { globalShortcut.register(k, f); } catch { /* 다른 앱이 쓰는 중 */ } };
   reg('Control+Alt+O', toggleOverlay);
   reg('Control+Alt+T', () => { state.towerOn = !state.towerOn; control({ type: 'towerVisible', on: state.towerOn }); });
-  reg('Control+Alt+H', () => { state.onboard = !state.onboard; control({ type: 'onboard', on: state.onboard, style: state.onboardStyle }); });
-  reg('Control+Alt+B', () => { state.onboardStyle = state.onboardStyle === 'halo' ? 'halo2' : state.onboardStyle === 'halo2' ? 'box' : 'halo'; state.onboard = true; control({ type: 'onboard', on: true, style: state.onboardStyle }); });
+  reg('Control+Alt+H', () => { state.onboard = !state.onboard; control({ type: 'onboard', on: state.onboard, ...(state.onboardStyle ? { style: state.onboardStyle } : {}) }); });
+  reg('Control+Alt+B', async () => {
+    // 처음 누를 때는 설정 창의 '온보드 기본 계기'에서 시작한다
+    if (!state.onboardStyle) state.onboardStyle = await fetch(`${base}/api/settings`).then((r) => r.json()).then((j) => j.settings.options.onboardStyle).catch(() => 'halo');
+    state.onboardStyle = state.onboardStyle === 'halo' ? 'halo2' : state.onboardStyle === 'halo2' ? 'box' : 'halo'; state.onboard = true; control({ type: 'onboard', on: true, style: state.onboardStyle }); });
   reg('Control+Alt+P', () => control({ type: 'pitWindow', on: true }));
   reg('Control+Alt+M', () => { state.trackMap = !state.trackMap; control({ type: 'trackMap', on: state.trackMap }); });
   reg('Control+Alt+S', () => control({ type: 'fastestSectors', on: true }));
@@ -154,7 +158,7 @@ app.whenReady().then(async () => {
   await ensureServer();
   createSettings();
   // 트레이 아이콘 (빨간 평행사변형). 설정 창을 닫아도 여기서 다시 연다
-  const icon = nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAcElEQVR4nO3QwRGAIAxE0cDBNui/LNvgogUAkjjZHRjy78rbiETR6SXrB/clj9fjpUrKXj/7mwngvd4MQKQGINabAKj2AKDOrwYgmwKQ61UAdGsD0OefAhgNAYz1nwBWawJY5x8CmDUA5vouIIqO6wWUIRsqlSRXswAAAABJRU5ErkJggg==');
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 32, height: 32 });
   tray = new Tray(icon);
   tray.setToolTip('MINION Overlay');
   tray.on('click', showSettings);
@@ -166,7 +170,7 @@ app.whenReady().then(async () => {
     setTimeout(async () => {
       console.log('[selftest] capture');
       fs.writeFileSync(path.join(st, 'app-settings.png'), (await settingsWin.webContents.capturePage()).toPNG());
-      await settingsWin.webContents.executeJavaScript("document.querySelector('#nav button:nth-child(1)').click(); new Promise(r => setTimeout(r, 300)).then(() => document.querySelector('.box .btn.primary').click())");
+      await settingsWin.webContents.executeJavaScript("document.querySelector('#nav button').click(); new Promise(r => setTimeout(r, 300)).then(() => document.querySelector('.box .btn.primary').click())");
       setTimeout(async () => {
         fs.writeFileSync(path.join(st, 'app-settings2.png'), (await settingsWin.webContents.capturePage()).toPNG());
         if (overlayWin) fs.writeFileSync(path.join(st, 'app-overlay.png'), (await overlayWin.webContents.capturePage()).toPNG());

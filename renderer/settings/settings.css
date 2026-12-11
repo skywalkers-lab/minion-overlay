@@ -52,3 +52,18 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.
 .addrow input { background: #121214; border: 1px solid #3a3a40; color: #fff; border-radius: 6px; padding: 7px 10px; font: inherit; width: 200px; text-transform: uppercase; }
 kbd { background: #2a2a2e; border: 1px solid #3a3a40; border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font-size: 12.5px; }
 table.keys td { padding: 3px 14px 3px 0; }
+.navh { margin: 14px 0 4px 16px; font-size: 12px; letter-spacing: .08em; color: #6f6f78; font-weight: 700; }
+.navh:first-child { margin-top: 0; }
+.nav button { padding: 8px 16px; }
+.field select { background: #121214; border: 1px solid #3a3a40; color: #fff; border-radius: 6px; padding: 7px 10px; font: inherit; }
+.field.lay > label:first-child { min-width: 300px; }
+.field.lay input[type=number] { width: 80px; }
+.preview .mark { position: absolute; border: 1px dashed rgba(255, 210, 0, .45); background: none; cursor: move; touch-action: none; }
+.preview .mark span { position: absolute; left: 0; top: 0; background: rgba(0, 0, 0, .7); color: #ffd200; font-size: 12px; padding: 1px 6px; white-space: nowrap; pointer-events: none; }
+.preview .mark.off { border-color: rgba(160, 160, 160, .5); background: none; }
+.preview .mark.off span { color: #999; text-decoration: line-through; }
+a.url { color: #8ab4ff; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+pre.diag { background: #121214; border: 1px solid var(--line); border-radius: 6px; padding: 12px; font-size: 12.5px; max-height: 520px; overflow: auto; white-space: pre-wrap; }
+.preview .mark.live { border: 2px solid rgba(255, 210, 0, .9); background: rgba(255, 210, 0, .06); z-index: 2; }
+.preview .mark:hover { border-color: #fff; z-index: 3; }
+.preview .mark:not(.live) span { opacity: .7; }

@@ -30,3 +30,18 @@ test('asset slots: only known paths, no traversal; PNG / font sniffing', () => {
   assert.equal(sniff('fonts/display-bold', Buffer.from('OTTO....')), '.otf');
   assert.equal(sniff('fonts/display-bold', Buffer.from([0, 1, 0, 0, 0, 0])), '.ttf');
 });
+
+test('settings: layout per group and display options are sanitized', async () => {
+  const { LAYOUT_GROUPS, OVERLAY_OPTIONS } = await import('../src/settings.ts');
+  const s = sanitizeSettings({ layout: { tower: { on: false, x: 5000, y: -12.6, scale: 9 }, evil: { on: false } }, options: { duelStyle: 'china', onboardStyle: 'nope', photoBust: 0.1 } });
+  assert.deepEqual(Object.keys(s.layout).sort(), LAYOUT_GROUPS.map((g) => g.id).sort());
+  assert.deepEqual(s.layout.tower, { on: false, x: 1920, y: -13, scale: 2 });
+  assert.deepEqual(s.layout.trackMap, { on: true, x: 0, y: 0, scale: 1 });
+  assert.equal(s.options.duelStyle, 'china');
+  assert.equal(s.options.onboardStyle, 'halo');
+  assert.equal(s.options.photoBust, 0.5);
+  applySettings(s);
+  assert.equal(OVERLAY_OPTIONS.duelStyle, 'china');
+  applySettings(sanitizeSettings({}));
+  assert.equal(OVERLAY_OPTIONS.duelStyle, 'battery');
+});

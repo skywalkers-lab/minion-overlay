@@ -1349,3 +1349,6 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .scpl-t1 { top: 128px; font-size: 20.5px; line-height: 1; }
 .scpl-t2 { top: 149.5px; font-size: 20.5px; line-height: 1; }
 .scpl-sc { top: 179px; color: #d6ec4a; font-weight: 700; font-size: 21px; line-height: 1; }
+
+/* 설정 창 '배치'에서 끈 그래픽 */
+.layout-off { display: none !important; }

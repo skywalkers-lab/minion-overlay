@@ -4,6 +4,7 @@ import { applyPacket, createRaceState, type RaceState } from './state/raceState.
 import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
+import { OVERLAY_OPTIONS } from './settings.ts';
 import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
 import type { OnboardStyle } from './viewmodel/types.ts';
 import { TeamRadioDirector } from './logic/teamRadio.ts';
@@ -39,7 +40,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly lapTimers = new LapTimerDirector();
   private readonly quali = new QualiGraphicsDirector();
   private readonly onboard = new OnboardDirector();
-  private onboardStyle: OnboardStyle = 'halo';
+  private onboardStyle: OnboardStyle | null = null;
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
   private readonly pitStopTimer = new PitStopTimerDirector();
@@ -69,7 +70,23 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     this.timer = null;
   }
 
+  private packets = 0;
+  private lastPacketAt = 0;
+
+  /** 진단용 (설정 창 '진단 정보') */
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown } {
+    const s = this.state as unknown as Record<string, any>;
+    return {
+      packets: this.packets,
+      parseErrors: this.parseErrors,
+      lastPacketAgoMs: this.lastPacketAt ? Date.now() - this.lastPacketAt : null,
+      session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
+    };
+  }
+
   ingest(buf: Buffer): void {
+    this.packets++;
+    this.lastPacketAt = Date.now();
     try {
       const parsed = parsePacket(buf);
       if (!parsed) return;
@@ -113,7 +130,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       tower,
       lapTimers: this.lapTimers.build(this.state, hl),
       ...this.quali.build(this.state, hl),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, this.onboardStyle, () => this.trackMap.outlinePath(this.state)),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle, () => this.trackMap.outlinePath(this.state)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
