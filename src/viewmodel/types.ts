@@ -412,6 +412,12 @@ export interface PitWindowVM {
 }
 
 /** 피트 스톱 타이머 (오른쪽 아래, 멕시코 실측) */
+/** 'PIT STOPS +12s TIME LOST UNDER SC / VSC' 박스 */
+export interface ScPitLossVM {
+  id: string;
+  value: string;
+}
+
 export interface PitStopTimerVM {
   id: string;
   position: number;
@@ -471,5 +477,6 @@ export interface OverlayVM {
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
   pitStopTimer: PitStopTimerVM | null;
+  scPitLoss: ScPitLossVM | null;
   fastestSectors: FastestSectorsVM | null;
 }

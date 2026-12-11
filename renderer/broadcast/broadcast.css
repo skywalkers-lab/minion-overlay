@@ -1332,3 +1332,16 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk-time s { text-decoration: none; margin: 0 -3.5px; }
 .hk-time { letter-spacing: 1.5px; }
 .hk-mark { left: 0; top: 0; width: 28px; height: 17px; margin: -8.5px 0 0 -14px; background: #fdd601; transform-origin: 14px 8.5px; }
+
+/* ───────── PIT STOPS +12s TIME LOST UNDER SC / VSC (멕시코 1050초 실측, 1080p 1585–1830 × 749–946) ─────────
+   어두운 판, 머리줄 42px + 가는 선, 빨간 +12s, 흰 두 줄, 연두 SC / VSC. 등장·퇴장은 피트 스톱 타이머와 같게 */
+.scpl-layer { position: absolute; left: 1585px; top: 749px; }
+.scpl { position: relative; width: 245px; height: 197px; background: rgba(22, 21, 29, .94); color: #f2f2f6; text-align: center; transform-origin: 50% 100%; animation: pst-in 217ms var(--out) both; }
+.scpl.leaving { animation: fade-out 167ms linear both; }
+.scpl > div { position: absolute; left: 0; right: 0; transform: translateY(-50%); white-space: nowrap; }
+.scpl-h { top: 21.5px; height: 42px; line-height: 44px; transform: none !important; top: 0 !important; font-weight: 700; font-size: 21.5px; border-bottom: 1px solid rgba(255,255,255,.28); box-sizing: border-box; }
+.scpl-v { top: 85px; color: #e8101e; font-weight: 700; font-size: 55px; line-height: 1; letter-spacing: -.01em; }
+.scpl-v small { font-size: 38px; }
+.scpl-t1 { top: 128px; font-size: 20.5px; line-height: 1; }
+.scpl-t2 { top: 149.5px; font-size: 20.5px; line-height: 1; }
+.scpl-sc { top: 179px; color: #d6ec4a; font-weight: 700; font-size: 21px; line-height: 1; }

@@ -443,6 +443,7 @@ function renderOthers(vm) {
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderPitStopTimer(vm.pitStopTimer ?? null);
+  renderScPitLoss(vm.scPitLoss ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
 }
 
@@ -1527,6 +1528,26 @@ function renderPitStopTimer(p) {
   }
   if (pstCur.time.textContent !== p.time) { pstCur.time.textContent = p.time; pstCur.el.classList.toggle('final', /\.\d{3}$/.test(p.time)); }
   const pos = String(p.position); if (pstCur.pos.textContent !== pos) pstCur.pos.textContent = pos;
+}
+
+// ───────── PIT STOPS +12s TIME LOST UNDER SC / VSC (멕시코 7랩 실측, 피트 스톱 타이머 자리) ─────────
+let scplCur = null;
+function renderScPitLoss(v) {
+  const layer = $('scPitLoss');
+  if (scplCur && (!v || v.id !== scplCur.id)) { const old = scplCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); scplCur = null; }
+  if (!v) return;
+  if (!scplCur) {
+    const root = el('div', 'scpl');
+    const val = el('div', 'scpl-v');
+    root.append(el('div', 'scpl-h', 'PIT STOPS'), val, el('div', 'scpl-t1', 'TIME LOST'), el('div', 'scpl-t2', 'UNDER'), el('div', 'scpl-sc', 'SC / VSC'));
+    layer.append(root);
+    scplCur = { id: v.id, el: root, val };
+  }
+  if (scplCur.val.dataset.v !== v.value) {
+    scplCur.val.dataset.v = v.value;
+    const m = /^(.*?)(s?)$/.exec(v.value);
+    scplCur.val.replaceChildren(document.createTextNode(m[1]), el('small', null, m[2]));
+  }
 }
 
 // ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────

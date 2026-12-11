@@ -9,6 +9,7 @@ import type { OnboardStyle } from './viewmodel/types.ts';
 import { TeamRadioDirector } from './logic/teamRadio.ts';
 import { PitWindowDirector } from './logic/pitWindow.ts';
 import { PitStopTimerDirector } from './logic/pitStopTimer.ts';
+import { ScPitLossDirector } from './logic/scPitLoss.ts';
 import { FastestSectorsDirector } from './logic/fastestSectors.ts';
 import { SpeedTrapDirector } from './logic/speedTrap.ts';
 import { SessionInfoDirector } from './logic/sessionInfo.ts';
@@ -42,6 +43,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
   private readonly pitStopTimer = new PitStopTimerDirector();
+  private readonly scPitLoss = new ScPitLossDirector();
   private readonly warnings = new WarningTracker();
   private readonly pitPhase = new PitPhaseTracker();
   private readonly speedTrap = new SpeedTrapDirector();
@@ -105,6 +107,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       if (battle.from === 0) tower.modeTitle = battle.title; // 중간 배틀은 타워 안에 제목 줄
       tower.feature = null; // 선두 배틀 칸과 겹치지 않게
     }
+    const pitStopTimer = this.pitStopTimer.build(this.state);
     return {
       sessionTime: this.state.sessionTime,
       tower,
@@ -114,7 +117,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
-      pitStopTimer: this.pitStopTimer.build(this.state),
+      pitStopTimer,
+      scPitLoss: this.scPitLoss.build(this.state, !!pitStopTimer),
       fastestSectors: this.sectors.build(this.state),
       speedTrap: this.speedTrap.build(this.state),
       sessionInfo: this.sessionInfo.build(this.state),
