@@ -237,7 +237,7 @@ function setTowerVisible(on, rowCount) {
 
 // 선두 배틀 단계 (08_battle_tower, 진입·해제 각 72f)
 // 진입: 흰 와이프 12f → (15f 뒤) 헤더가 내려오고 간격이 벌어짐 → 갭 칸 채움. 해제: 갭 칸 접힘·헤더 제거 → 흰 행이 붙은 채 32f → 사선으로 걷힘 15f
-const BATTLE_OPEN_AFTER = 250, BATTLE_UNWIPE_AT = 870, BATTLE_DONE_AT = 1120;
+const BATTLE_OPEN_AFTER = 330, BATTLE_UNWIPE_AT = 870, BATTLE_DONE_AT = 1120; // 08 enter 실측(25fps 녹화 비교): 갭 칸은 와이프 뒤 ≈0.33s에 열림
 let battleSince = 0, battleEndedAt = 0, lastBattle = null;
 function battlePhase(bt, now) {
   if (bt) {

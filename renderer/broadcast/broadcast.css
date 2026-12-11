@@ -642,8 +642,8 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .battle-gap .v { position: relative; top: 3px; left: -2px; z-index: 2; font-weight: 700; font-size: 41px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; transform: scaleX(.85); } /* 실측 +0.998 = 139×31 */
 .battle-gap .sweep { position: absolute; inset: 0; z-index: 1; background-color: var(--accent); background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px; opacity: 0; }
 /* 갭 칸: 열린 뒤(12f) 앞차 팀 색 하프톤이 왼→오로 채워지며 숫자 스크램블 18f → 확정되고 검정으로 식음 6f */
-.battle-gap.enter .sweep { animation: bg-sweep 500ms linear both; animation-delay: 200ms; }
-.battle-gap.enter .v { animation: bg-roll 300ms steps(6) both; animation-delay: 250ms; }
+.battle-gap.enter .sweep { animation: bg-sweep 500ms linear both; animation-delay: 340ms; } /* 08 실측: 갭이 열리고 ≈0.4s 빈 검정으로 있다가 채움 */
+.battle-gap.enter .v { animation: bg-roll 350ms steps(7) both; animation-delay: 440ms; }
 @keyframes bg-sweep { 0% { opacity: 1; clip-path: inset(0 100% 0 0); } 60% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
 @keyframes bg-roll { 0% { transform: translateY(40%) scaleX(.85); opacity: 0; filter: blur(3px); } 50% { opacity: .7; } 100% { transform: scaleX(.85); opacity: 1; filter: none; } }
 
