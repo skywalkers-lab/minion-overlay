@@ -213,7 +213,7 @@ function renderStatus(s) {
 }
 
 // 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
-let towerShown = false, towerTimer = 0;
+let towerShown = false, towerTimer = 0, lastTowerClock = null;
 function setTowerVisible(on, rowCount) {
   const tower = $('tower');
   if (on === towerShown) return;
@@ -227,8 +227,11 @@ function setTowerVisible(on, rowCount) {
     // 패널 높이: 빨간 띠가 끝까지 내려가는 거리, 행 내용이 아래에서 올라오는 거리
     const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
     tower.style.setProperty('--rows-h', `${h}px`);
+    // 퀄리·연습(시계가 있는 타워)은 카타르 실제 순서: 패널 드롭 → 빨간 줄 → 이름이 아래에서 섞인 채 올라와 제자리 → 순위 열 (140f)
+    const q = !!lastTowerClock;
+    tower.classList.toggle('q-intro', q);
     tower.classList.add('intro');
-    towerTimer = setTimeout(() => tower.classList.remove('intro'), 1800); // 마지막 순위 열이 102f에 자리잡음
+    towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro'), q ? 2500 : 1800); // 레이스: 마지막 순위 열이 102f에 자리잡음
   } else {
     tower.classList.add('outro');
     towerTimer = setTimeout(() => { tower.hidden = true; tower.classList.remove('outro'); }, 1470);
@@ -255,6 +258,7 @@ function battlePhase(bt, now) {
 function render(vm) {
   const t = vm.tower;
   const tower = $('tower');
+  lastTowerClock = t.clock;
   setTowerVisible(!!t.visible, t.rows.length);
   if (!t.visible) {
     // 퇴장 중에도 나머지 그래픽은 그린다

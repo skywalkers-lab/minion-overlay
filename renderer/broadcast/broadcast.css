@@ -233,6 +233,24 @@ body.has-brand-logo .brand-fallback { display: none; }
 .tower.intro .row > .pos { animation-duration: calc(35 * var(--f)); animation-delay: calc(67 * var(--f)); }
 @keyframes tw-reel { from { transform: translateY(var(--rows-h, 880px)); } to { transform: none; } }
 .tower.intro .row.p1 > .pos { animation: tw-reel calc(35 * var(--f)) var(--reel) both, p1-fill calc(102 * var(--f)) linear both; animation-delay: calc(67 * var(--f)), 0ms; }
+/* 퀄리 타워 등장 (04_tower_quali enter, 사용자 선택 2026-12-11: 실제 카타르 순서). 레이스는 위 AE 데모 방식 그대로.
+   f52 패널이 위에서 내려옴(16f) → f64 빨간 두 줄(20f) → f84 이름이 아래에서 섞인 순서로 올라옴 → f100–124 제자리로 재정렬 → f116 순위 열 → f128–140 1위 빨강 */
+.tower.intro.q-intro .rows { animation-duration: calc(16 * var(--f)); animation-delay: calc(52 * var(--f)); }
+.tower.intro.q-intro .rows::before { animation-duration: calc(20 * var(--f)); animation-delay: calc(64 * var(--f)); }
+.tower.intro.q-intro .row > *, .tower.intro.q-intro .row > .val, .tower.intro.q-intro .row > .tyre, .tower.intro.q-intro .row > .team, .tower.intro.q-intro .row > .code,
+.tower.intro.q-intro .row.battle::before, .tower.intro.q-intro .row.hl::after { animation: q-reel calc(40 * var(--f)) linear both; animation-delay: calc(84 * var(--f)); }
+.tower.intro.q-intro .row > .pos { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(116 * var(--f)); }
+.tower.intro.q-intro .row > .bdg { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(116 * var(--f)); } /* 실측: 오른쪽 P 열 f116 */
+.tower.intro.q-intro .elim-label:not([hidden]) { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(124 * var(--f)); }
+.tower.intro.q-intro .row.p1 > .pos { animation: fade-in calc(8 * var(--f)) linear both, p1-fill calc(140 * var(--f)) linear both; animation-delay: calc(116 * var(--f)), 0ms; }
+.tower.intro.q-intro .row:nth-child(4n+1) { --shuf: calc(var(--row-h, 39px) * 3); }
+.tower.intro.q-intro .row:nth-child(4n+2) { --shuf: calc(var(--row-h, 39px) * -2); }
+.tower.intro.q-intro .row:nth-child(4n+3) { --shuf: calc(var(--row-h, 39px) * 1); }
+.tower.intro.q-intro .row:nth-child(4n) { --shuf: calc(var(--row-h, 39px) * -3); }
+@keyframes q-reel {
+  0%   { transform: translateY(var(--rows-h, 880px)); opacity: .45; animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
+  40%  { transform: translateY(var(--shuf, 0px)); opacity: .75; animation-timing-function: cubic-bezier(.45, 0, .3, 1); }
+  100% { transform: none; opacity: 1; } }
 /* 타워 퇴장 (88f): 행 내용이 위로 스크롤되며 빠짐 → 빈 패널이 위로 말려 올라감 → 헤더가 사선으로 잘려 사라짐 */
 .tower.outro .row > * { animation: tw-scroll-out 400ms ease-in both; animation-delay: calc(var(--n, 20) * 10ms - var(--i, 0) * 10ms); }
 @keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
