@@ -131,7 +131,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const lapTimers = this.lapTimers.build(this.state, hl);
     // 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
     const bottomBusy = !!(race.battleCard || race.batteryDuel || (lapTimers && lapTimers.slots.length > 0));
-    const driverId = this.driverId.build(this.state, hl, !!this.controls.onboard && style !== 'box');
+    const driverId = this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box');
     return {
       sessionTime: this.state.sessionTime,
       tower,
