@@ -436,9 +436,11 @@ function render(vm) {
   if (feat) feat.el.style.height = `${featH(t)}px`;
   let y = 0;
   const keep = new Set();
-  const moved = t.rows.filter((r) => { const v = rowEls.get(r.carIndex); return v && v.prevPos !== null && v.prevPos !== r.position; }).length;
+  // 한꺼번에 바뀌는 순간(세션 전환·재정렬)만 거른다. 한 대가 크게 올라가면 그 사이 차들이 모두 한 칸씩 밀리므로
+  // (FP3 hd_1040: 4–20위가 전부 ▼) 내려간 차 수가 아니라 올라간 차 수로 판단한다 (2026-12-12 연습에서 화살표가 안 뜨던 것)
+  const gainers = t.rows.filter((r) => { const v = rowEls.get(r.carIndex); return v && v.prevPos !== null && r.position < v.prevPos && !r.noTime; }).length;
   const quali = /^S?Q/.test(t.clock?.label ?? '');
-  towerFxOk = !quali && moved < 6;
+  towerFxOk = !quali && gainers <= 2;
   t.rows.forEach((r, i) => {
     const inBattle = !!bt && i >= bFrom && i < bFrom + bt.count;
     if (elimAt && r.position === elimAt) y += ELIM_H;
