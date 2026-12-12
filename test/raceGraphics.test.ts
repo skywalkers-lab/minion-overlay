@@ -76,7 +76,18 @@ test('FASTEST LAP: FTLP 이벤트마다 상단 배너, 랩타임 형식', () => 
   assert.ok(first.at(-1)!.t - first[0]!.t <= 6.6);
 });
 
-test('배틀 카드: 배틀이 켜질 때 앞차·뒤차 두 장, 8초', () => {
+test('배틀 카드 (고전 모드): 배틀이 켜질 때 앞차·뒤차 두 장, 8초', async () => {
+  const { OVERLAY_OPTIONS } = await import('../src/settings.ts');
+  const frames: { t: number; vm: OverlayVM }[] = [];
+  OVERLAY_OPTIONS.duelStyle = 'classic';
+  try {
+    const e = new OverlayEngine();
+    for (const p of generateMockRace()) {
+      e.ingest(p.data);
+      if (p.t % 500 === 0) frames.push({ t: p.t / 1000, vm: e.viewModel() });
+    }
+  } finally { OVERLAY_OPTIONS.duelStyle = 'battery'; }
+  assert.ok(frames.every((f) => !f.vm.batteryDuel));
   const bc = frames.filter((f) => f.vm.battleCard);
   assert.ok(bc.length > 0);
   const firstOn = frames.find((f) => f.vm.tower.battle)!;
@@ -250,4 +261,45 @@ test('배틀 예고 (VymaxCore Battle Forecast): 랩마다 줄어드는 간격�
   assert.deepEqual(f.cars.map((c: any) => c.lastName), ['HAMILTON', 'ANTONELLI']);
   assert.equal(f.cars[0].firstName, 'Lewis');
   assert.ok(f.last - f.t <= 10);
+});
+
+test('하단 배틀 그래픽이 깜빡이지 않는다: 배터리 모드에서 고전 카드 없음, 한 번에 하나, 내려간 뒤 8초 비움', () => {
+  const bottom = (vm: OverlayVM) => vm.batteryDuel?.id ?? vm.battleCard?.id ?? vm.battleForecast?.id ?? null;
+  assert.ok(frames.every((f) => !f.vm.battleCard));
+  assert.ok(frames.every((f) => [f.vm.batteryDuel, f.vm.battleCard, f.vm.battleForecast].filter(Boolean).length <= 1));
+  const runs: { id: string; from: number; to: number }[] = [];
+  for (const f of frames) {
+    const id = bottom(f.vm);
+    const last = runs.at(-1);
+    if (id && last?.id === id && f.t - last.to <= 0.6) last.to = f.t;
+    else if (id) runs.push({ id, from: f.t, to: f.t });
+  }
+  for (let i = 1; i < runs.length; i++) assert.ok(runs[i]!.from - runs[i - 1]!.to >= 7.9, `${runs[i - 1]!.id} → ${runs[i]!.id}`);
+  for (const r of runs.filter((x) => x.id.startsWith('duel:'))) assert.ok(r.to - r.from >= 9.4 || r === runs.at(-1), `${r.id} ${r.to - r.from}`);
+});
+
+test('배터리 카드: 간격이 잠깐 벌어져도(1.5초 넘김 2초) 그대로, 추월해도 같은 카드', async () => {
+  const { RaceGraphicsDirector } = await import('../src/logic/raceGraphics.ts');
+  const d = new RaceGraphicsDirector();
+  const mk = (i: number, name: string, team: number) => ({
+    index: i, participant: { name, teamId: team, raceNumber: 10 + i }, status: null, telemetry: null, telemetry2: null,
+    lap: { carPosition: i + 1, resultStatus: 2, currentLapNum: 3, deltaToCarInFrontInMS: 0, pitStatus: 0 },
+  });
+  const cars = [mk(0, 'VERSTAPPEN', 2), mk(1, 'HAMILTON', 1), mk(2, 'ANTONELLI', 0)];
+  cars[2]!.lap.deltaToCarInFrontInMS = 20000;
+  const state: any = { sessionUID: 1n, sessionTime: 0, session: { sessionType: 15, safetyCarStatus: 0, totalLaps: 30 }, cars, events: [], redFlag: { active: false } };
+  const ids: (string | null)[] = [];
+  for (let k = 0; k < 400; k++) {
+    state.sessionTime += 0.1;
+    const t = state.sessionTime;
+    // 0.8초 → 6~8초 사이 2초 벌어짐 → 12초에 추월 (순위 맞바꿈) → 25초부터 3초 넘게 벌어짐
+    cars[1]!.lap.deltaToCarInFrontInMS = t >= 6 && t < 8 ? 2000 : t >= 25 ? 3000 : 800;
+    if (t >= 12) { cars[0]!.lap.carPosition = 2; cars[1]!.lap.carPosition = 1; }
+    ids.push(d.build(state).batteryDuel?.id ?? null);
+  }
+  const shown = ids.filter(Boolean);
+  assert.equal(new Set(shown).size, 1);
+  const firstOn = ids.findIndex(Boolean), lastOn = ids.length - 1 - [...ids].reverse().findIndex(Boolean);
+  assert.ok(ids.slice(firstOn, lastOn + 1).every(Boolean), '중간에 끊기지 않음');
+  assert.ok(lastOn * 0.1 >= 27.5 && lastOn * 0.1 < 29, `${lastOn * 0.1}`);
 });
