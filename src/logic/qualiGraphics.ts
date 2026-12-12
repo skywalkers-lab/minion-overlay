@@ -19,7 +19,7 @@ import { isTimedSession, LAP_TIMER } from './lapTimer.ts';
 import { bestLapRanking, eliminationCutoff, ordinal, qualiStage } from './quali.ts';
 
 export const QUALI_GRAPHICS = {
-  sectorExpandAfterMs: 2000,
+  sectorExpandAfterMs: 1200, // 카타르 04b(enter 1293.1 → expand 1294.3)·AE 데모 모두 약 1.1~1.2초
   sectorHoldMs: 6000,
   /** 플래그 사이 쉬는 시간: 떠 있는 동안 나온 새 최고는 기다렸다가 (FP1 게임 녹화: 바로 바뀌어 깜빡임) */
   sectorGapMs: 1500,

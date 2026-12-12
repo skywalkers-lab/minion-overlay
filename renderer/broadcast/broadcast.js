@@ -678,12 +678,14 @@ function renderSectorFlag(f) {
     const lbl = el('div', 'lbl', `SECTOR ${f.sector}`);
     const t = el('div', 't', f.time);
     sec.append(lbl, t, el('div', 'sf-led'));
-    const name = el('div', 'sf-name');
-    const nm = el('span', 'n', f.name); nm.style.color = f.teamColor;
+    const name = el('div', 'sf-name'); name.style.setProperty('--team', f.teamColor);
+    const nm = el('span', 'n'); const nb = el('b', null, f.name); nm.append(nb); nm.style.color = f.teamColor;
     const num = el('i', 'num', String(f.raceNumber)); num.style.webkitTextStrokeColor = f.teamColor;
     name.append(num, nm);
     root.append(name, sec);
     layer.append(root);
+    // 긴 이름(VERSTAPPEN·HULKENBERG)은 칸 폭(양옆 6px 여백)에 맞춰 가로로 누른다
+    requestAnimationFrame(() => { const w = nb.offsetWidth, max = 240; if (w > max) nb.style.transform = `scaleX(${(max / w).toFixed(4)})`; });
     sfCur = { id: f.id, el: root };
   }
   sfCur.el.classList.toggle('expanded', f.expanded);
