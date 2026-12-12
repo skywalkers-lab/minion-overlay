@@ -319,10 +319,20 @@ export type TopBannerVM =
       time: string;
     };
 
+/** 드라이버 소개 자막 오른쪽 칸 (사용자 AE 드라이버 카드 Export.mp4) */
+export type DriverIdInfo =
+  | { kind: 'leader' }
+  | { kind: 'gap'; value: string; label: string; name: string | null; nameColor: string | null; tyre: string | null }
+  | { kind: 'story'; started: string; now: string }
+  | { kind: 'tyre'; compound: string; ageLaps: number | null }
+  | { kind: 'number'; raceNumber: number };
+
 /** 드라이버 소개 하단 자막 (멕시코 f_00405) */
 export interface DriverIdVM {
   id: string;
   position: number;
+  /** 오른쪽 칸 (없으면 이름 판만) */
+  info: DriverIdInfo | null;
   firstName: string;
   lastName: string;
   teamName: string;

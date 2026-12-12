@@ -1612,12 +1612,36 @@ function renderScPitLoss(v) {
 
 // ───────── 드라이버 소개 하단 자막 (멕시코 f_00405) ─────────
 let didCur = null;
+const DID_TYRE = { SOFT: 'soft', MEDIUM: 'medium', HARD: 'hard', INTER: 'inter', INTERMEDIATE: 'inter', WET: 'wet' };
+const ordSplit = (o) => { const m = /^(\d+)(\D*)$/.exec(o) ?? [o, o, '']; return [el('b', null, m[1]), el('sup', null, m[2])]; };
+function didInfo(info) {
+  const box = el('div', `did-info k-${info.kind}${info.kind === 'gap' && info.tyre ? ' with-tyre' : ''}`);
+  if (info.kind === 'leader') box.append(el('b', 'w', 'RACE'), el('b', 'g', 'LEADER'));
+  else if (info.kind === 'gap') {
+    const v = el('div', 'did-val'); const big = el('div', 'big'); big.append(info.value, el('small', null, 's'));
+    const lab = el('div', 'lab', info.label + ' '); if (info.name) { const n = el('b', null, info.name); if (info.nameColor) n.style.color = info.nameColor; lab.append(n); }
+    v.append(big, lab); box.append(v);
+    if (info.tyre) { const t = el('div', 'did-tyre'); t.append(el('div', `c t-${DID_TYRE[info.tyre] ?? 'hard'}`, info.tyre), el('div', 'lab', 'TYRE')); box.append(t); }
+  } else if (info.kind === 'story') {
+    box.append(el('div', 'hd', 'RACE STORY'));
+    const row = el('div', 'did-st'); row.append(el('span', 'lab', 'STARTED:'), ...ordSplit(info.started), el('span', 'lab gap', 'NOW:'), ...ordSplit(info.now)); box.append(row);
+  } else if (info.kind === 'tyre') {
+    const a = el('div', 'did-cell'); a.append(el('div', `c t-${DID_TYRE[info.compound] ?? 'hard'}`, info.compound), el('div', 'lab', 'CURRENT TYRE'));
+    box.append(a);
+    if (info.ageLaps !== null) { const b = el('div', 'did-cell age'); const n = el('div', 'n'); n.append(el('b', null, String(info.ageLaps)), el('span', null, info.ageLaps === 1 ? ' LAP' : ' LAPS')); b.append(n, el('div', 'lab', 'TYRE AGE')); box.append(b); }
+  } else if (info.kind === 'number') { box.append(el('div', 'ghost', String(info.raceNumber)), el('div', 'num', String(info.raceNumber))); }
+  return box;
+}
 function renderDriverId(v) {
   const layer = $('driverId');
   if (didCur && (!v || v.id !== didCur.id)) { const old = didCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); didCur = null; }
   if (!v) return;
-  if (didCur) return;
-  const root = el('div', 'did');
+  const key = JSON.stringify(v.info);
+  if (didCur) {
+    if (didCur.key !== key && v.info) { const n = didInfo(v.info); didCur.info.replaceWith(n); didCur.info = n; didCur.key = key; }
+    return;
+  }
+  const root = el('div', `did${v.position === 1 ? ' p1' : ''}${v.info ? ` has-${v.info.kind}${v.info.kind === 'gap' && v.info.tyre ? '-tyre' : ''}` : ''}`);
   root.style.setProperty('--team', v.teamColor);
   const tag = el('div', 'did-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
   const team = el('div', 'did-team', v.teamName);
@@ -1625,9 +1649,11 @@ function renderDriverId(v) {
   const txt = el('div', 'did-txt');
   txt.append(el('div', 'did-first', v.firstName), el('div', 'did-last', v.lastName), team);
   const plate = el('div', 'did-plate'); plate.append(el('div', 'did-pos', String(v.position)), txt);
+  const info = v.info ? didInfo(v.info) : el('div', 'did-info');
+  plate.append(info);
   root.append(tag, plate);
   layer.append(root);
-  didCur = { id: v.id, el: root };
+  didCur = { id: v.id, el: root, info, key };
 }
 
 // ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────

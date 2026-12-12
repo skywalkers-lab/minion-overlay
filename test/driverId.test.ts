@@ -20,3 +20,15 @@ test('driver ID: shows for showMs whenever the focused car changes (highlight, s
   assert.notEqual(w?.id, v?.id);
   assert.equal(d.build(state(20.5), 1, true), null);
 });
+
+test('driver ID info: leader / race story / gap to car ahead / number outside races', async () => {
+  const { driverIdInfo } = await import('../src/logic/driverId.ts');
+  const car = (i: number, pos: number, grid: number, gap: number) => ({ participant: { name: ['OCON', 'SAINZ', 'NORRIS', 'LECLERC'][i], teamId: i, raceNumber: 10 + i }, lap: { carPosition: pos, gridPosition: grid, currentLapNum: 5, deltaToCarInFrontInMS: gap }, status: { visualTyreCompound: 18, tyresAgeLaps: 7 } });
+  const st: any = { session: { sessionType: 15 }, cars: [car(0, 1, 1, 0), car(1, 3, 3, 129), car(2, 2, 2, 900), car(3, 4, 8, 400)] };
+  assert.deepEqual(driverIdInfo(st, 0), { kind: 'leader' });
+  const g = driverIdInfo(st, 1) as any;
+  assert.equal(g.kind, 'gap'); assert.equal(g.value, '+0.129'); assert.equal(g.name, 'NORRIS');
+  assert.deepEqual(driverIdInfo(st, 3), { kind: 'story', started: '8TH', now: '4TH' });
+  st.session.sessionType = 13;
+  assert.deepEqual(driverIdInfo(st, 1), { kind: 'number', raceNumber: 11 });
+});

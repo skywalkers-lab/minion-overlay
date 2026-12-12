@@ -1358,23 +1358,57 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .row .val .mode-lbl { display: inline-block; transform: scaleX(.85); transform-origin: 100% 50%; margin-left: -24px; /* 실제 폭보다 넓게 잡혀 칸 밖으로 넘치지 않게 */ }
 .row .val .mode-lbl.ml-Interval { transform: scaleX(.82); } .row .val .mode-lbl.ml-Leader { transform: scaleX(.9); } /* f_00098 Interval 71px, f_00065 Leader 73px */
 
-/* 드라이버 소개 하단 자막 (멕시코 f_00405, 1280px 프레임 ×1.5): 탭 587–791 × 901–942, 판 587–990 × 946–1034,
-   빨간 순위 칸 77px, 글자 왼쪽 675: 이름 대문자 15px / 성 팀 색 굵게 23px / 팀 줄 13px + 로고 */
+/* 드라이버 소개 하단 자막 (멕시코 f_00405, 1280px 프레임 ×1.5 + 사용자 AE 드라이버 카드 Export.mp4 1920 원본):
+   탭 587–791 × 901–942, 판 높이 86~88, 순위 칸 77px(1위만 빨강), 글자 왼쪽 +88: 이름 / 성 팀 색 굵게 / 팀 줄 + 로고.
+   판 폭은 오른쪽 칸 종류로 정해진다 (AE: 이름만 403, 차 번호 478, RACE LEADER 638, 간격 646, 간격+타이어 653, 타이어 672, RACE STORY 793) */
 .did-layer { position: absolute; left: 587px; top: 901px; }
-.did { position: relative; width: 403px; height: 133px; }
+.did { position: relative; --w: 403px; width: var(--w); height: 133px; }
+.did.has-number { --w: 478px; } .did.has-leader { --w: 638px; } .did.has-gap { --w: 646px; } .did.has-gap-tyre { --w: 653px; } .did.has-tyre { --w: 672px; } .did.has-story { --w: 793px; }
 .did-tag { position: absolute; left: 0; top: 0; width: 204px; height: 41px; background: rgba(22, 18, 21, .96); display: none; align-items: center; justify-content: center;
   animation: did-tag 250ms linear 380ms both; }
 .did-tag img { height: 20px; }
 body.has-timing-sponsor .did-tag { display: flex; }
 @keyframes did-tag { from { opacity: 0; } }
-.did-plate { position: absolute; left: 0; top: 45px; width: 403px; height: 88px; display: flex; background: linear-gradient(90deg, rgba(30, 31, 37, .96) 70%, rgba(30, 31, 37, .82));
-  animation: did-in 330ms var(--out) both; }
-@keyframes did-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-.did-pos { flex: none; width: 77px; background: #e10600; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 40px; padding-top: 3px; box-sizing: border-box; }
-.did-txt { padding: 10px 0 0 11px; animation: did-txt 200ms linear 160ms both; }
-@keyframes did-txt { from { opacity: 0; transform: translateX(-12px); } }
+/* AE 등장 20f@50fps: 기운 판이 오른쪽에서 흐리게 나타나 펴지며 진해지고(0–400ms), 글자는 뒤따라 밝아짐, 순위 칸은 사선으로 닦임 */
+.did-plate { position: absolute; left: 0; top: 45px; width: var(--w); height: 88px; display: flex; overflow: hidden;
+  background: linear-gradient(90deg, rgba(30, 31, 37, .96) 70%, rgba(24, 25, 31, .9)); animation: did-in 400ms var(--out) both; }
+@keyframes did-in { 0% { opacity: 0; clip-path: polygon(calc(30% + 88px) 0, 82% 0, calc(82% - 88px) 100%, 30% 100%); } 45% { opacity: .8; } 100% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+.did-pos { flex: none; width: 77px; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 40px; padding-top: 3px; box-sizing: border-box; }
+.did.p1 .did-pos { background: #e10600; animation: did-pos 260ms var(--out) 160ms both; }
+@keyframes did-pos { from { clip-path: polygon(0 40%, 40% 0, 40% 0, 0 40%); } to { clip-path: polygon(0 0, 200% 0, 0 200%, 0 200%); } }
+.did-txt { flex: none; padding: 10px 0 0 11px; animation: did-txt 220ms linear 180ms both; }
+@keyframes did-txt { from { opacity: 0; } }
 .did-first { font-size: 21.5px; line-height: 22px; color: #f2f2f6; }
-.did-last { font-weight: 700; font-size: 32px; line-height: 32px; color: var(--team); letter-spacing: -.005em; }
-.did-team { display: flex; align-items: center; gap: 10px; font-size: 17.5px; line-height: 22px; color: #e8e8ee; margin-top: 0; }
-.did-team img { height: 22px; filter: brightness(0) invert(1); }
-.did.leaving { animation: fade-out 167ms linear both; }
+.did-last { font-weight: 700; font-size: 32px; line-height: 32px; color: var(--team); letter-spacing: -.005em; white-space: nowrap; }
+.did-team { display: flex; align-items: center; gap: 10px; font-size: 17.5px; line-height: 22px; color: #e8e8ee; white-space: nowrap; }
+.did-team img { height: 22px; } /* AE·중계 모두 팀 로고 원래 색 */
+.did.leaving { animation: did-out 200ms linear both; } /* AE 퇴장: 흐려지며 10f */
+@keyframes did-out { to { opacity: 0; filter: blur(2px); } }
+/* 오른쪽 칸 */
+.did-info { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end; color: #f2f2f6; animation: did-txt 220ms linear 220ms both; }
+.did-info .lab { font-size: 18px; line-height: 20px; color: #e8e8ee; white-space: nowrap; }
+.did-info.k-leader { padding-right: 34px; font-weight: 700; font-size: 38px; letter-spacing: -.01em; }
+.did-info.k-leader .g { color: #c3c3ca; margin-left: .25em; }
+.did-info.k-gap { width: 250px; justify-content: center; }
+.did-info.k-gap.with-tyre { width: 367px; justify-content: flex-start; }
+.did-val { text-align: center; width: 238px; }
+.did-val .big { font-weight: 700; font-size: 39px; line-height: 38px; letter-spacing: -.01em; }
+.did-val .big small { font-size: 26px; margin-left: 1px; }
+.did-val .lab b { font-weight: 700; }
+.did-tyre { width: 129px; height: 100%; text-align: center; display: flex; flex-direction: column; justify-content: center; border-left: 2px solid rgba(0, 0, 0, .35); box-sizing: border-box; }
+.did-tyre .c { font-size: 22px; line-height: 24px; }
+.did-info .t-soft { color: #e43a58; } .did-info .t-medium { color: #ecdf8c; } .did-info .t-hard { color: #f2f2f6; } .did-info .t-inter { color: #43b02a; } .did-info .t-wet { color: #2f7fd6; }
+.did-info.k-tyre { width: 385px; justify-content: flex-start; }
+.did-cell { text-align: center; width: 230px; }
+.did-cell .c { font-weight: 700; font-size: 25px; line-height: 26px; }
+.did-cell.age { width: 155px; }
+.did-cell .n b { font-weight: 700; font-size: 25px; } .did-cell .n span { font-size: 19px; }
+.did-info.k-story { width: 330px; padding-right: 30px; box-sizing: content-box; flex-direction: column; justify-content: center; align-items: center; }
+.did-info.k-story .hd { color: #f0e04a; font-size: 19px; line-height: 20px; }
+.did-info.k-story .did-st { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.did-info.k-story .did-st b { font-weight: 700; font-size: 38px; line-height: 40px; }
+.did-info.k-story .did-st sup { font-weight: 700; font-size: 20px; position: relative; top: -14px; margin-left: -4px; }
+.did-info.k-story .did-st .gap { margin-left: 26px; }
+.did-info.k-number { width: 150px; overflow: hidden; }
+.did-info.k-number .num { position: relative; font-family: 'Number', 'Display'; font-weight: 700; font-size: 64px; color: var(--team); padding-right: 16px; }
+.did-info.k-number .ghost { position: absolute; right: -14px; top: 50%; transform: translateY(-50%); font-family: 'Number', 'Display'; font-weight: 700; font-size: 128px; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--team) 35%, transparent); }

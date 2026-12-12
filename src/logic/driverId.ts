@@ -8,8 +8,37 @@
 import type { RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
-import type { DriverIdVM } from '../viewmodel/types.ts';
-import { displaySurname } from './format.ts';
+import type { DriverIdInfo, DriverIdVM } from '../viewmodel/types.ts';
+import { displaySurname, tyreLabel, tyreLetter } from './format.ts';
+import { ordinal } from './quali.ts';
+
+const TYRE_NAME: Record<string, string> = { S: 'SOFT', M: 'MEDIUM', H: 'HARD', I: 'INTERMEDIATE', W: 'WET' };
+
+function isRace(state: RaceState): boolean {
+  const t = state.session?.sessionType;
+  return t === 15 || t === 16 || t === 17;
+}
+
+/**
+ * 오른쪽 칸 고르기 (AE 드라이버 카드 묶음): 1위 RACE LEADER, 그리드보다 3계단 이상 바뀌면 RACE STORY,
+ * 레이스 중엔 앞차와 간격(+타이어), 그 밖(예선·연습·출발 전)은 차 번호.
+ */
+export function driverIdInfo(state: RaceState, carIndex: number): DriverIdInfo | null {
+  const car = state.cars[carIndex];
+  const lap = car?.lap;
+  if (!car?.participant || !lap) return null;
+  const letter = car.status ? tyreLetter(car.status.visualTyreCompound) : '?';
+  if (isRace(state) && lap.currentLapNum >= 2) {
+    if (lap.carPosition === 1) return { kind: 'leader' };
+    if (lap.gridPosition > 0 && Math.abs(lap.gridPosition - lap.carPosition) >= 3) return { kind: 'story', started: ordinal(lap.gridPosition), now: ordinal(lap.carPosition) };
+    const ahead = state.cars.find((c) => c.lap?.carPosition === lap.carPosition - 1 && c.participant);
+    if (ahead && lap.deltaToCarInFrontInMS > 0 && lap.deltaToCarInFrontInMS < 60_000) {
+      return { kind: 'gap', value: `+${(lap.deltaToCarInFrontInMS / 1000).toFixed(3)}`, label: 'GAP TO', name: displaySurname(ahead.participant!.name), nameColor: teamInfo(ahead.participant!.teamId).color, tyre: letter === '?' ? null : tyreLabel(letter) };
+    }
+    if (letter !== '?') return { kind: 'tyre', compound: TYRE_NAME[letter] ?? tyreLabel(letter), ageLaps: car.status?.tyresAgeLaps ?? null };
+  }
+  return car.participant.raceNumber > 0 ? { kind: 'number', raceNumber: car.participant.raceNumber } : null;
+}
 
 export const DRIVER_ID = { showMs: 7000 };
 
@@ -18,12 +47,14 @@ export class DriverIdDirector {
   private car: number | null = null;
   private since = 0;
   private seq = 0;
+  private infoKind: string | null = null;
+  private lastInfo: DriverIdInfo | null = null;
 
   build(state: RaceState, focus: number | null, haloOn: boolean): DriverIdVM | null {
     const now = state.sessionTime * 1000;
     if (focus !== this.lastHl) {
       this.lastHl = focus;
-      if (focus !== null) { this.car = focus; this.since = now; this.seq++; }
+      if (focus !== null) { this.car = focus; this.since = now; this.seq++; this.infoKind = null; this.lastInfo = null; }
       else this.car = null;
     }
     if (this.car === null || haloOn) return null;
@@ -33,9 +64,15 @@ export class DriverIdDirector {
     if (!car?.participant || !car.lap) return null;
     const team = teamInfo(car.participant.teamId);
     const last = displaySurname(car.participant.name);
+    // 보여 주는 동안 칸 종류는 처음 고른 것으로 고정하고 값만 갱신한다
+    let info = driverIdInfo(state, this.car);
+    if (this.infoKind === null) this.infoKind = info?.kind ?? 'none';
+    if ((info?.kind ?? 'none') !== this.infoKind) info = this.lastInfo;
+    this.lastInfo = info;
     return {
       id: `${this.car}:${this.seq}`,
       position: car.lap.carPosition,
+      info,
       firstName: firstName(car.participant.name, last),
       lastName: last,
       teamName: (team.cardName ?? team.name).toUpperCase(),
