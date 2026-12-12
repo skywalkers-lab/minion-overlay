@@ -460,7 +460,7 @@ body.has-timing-sponsor .lt-tag { display: block; }
 }
 .sf-led { position: absolute; inset: 0; mix-blend-mode: normal; background-color: rgba(200,140,222,.42); background-image: radial-gradient(circle, rgba(255,255,255,.3) 36%, transparent 42%); background-size: 5px 5px; animation: led-cool 100ms linear both; animation-delay: 250ms; } /* 04b f66–69 실측: 하프톤 동안 연보라 (175,92,195) */
 .sf-sec .lbl { position: absolute; left: 0; right: 0; top: 0; line-height: 53px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: .08em; /* 실측 SECTOR 1 = 184×23 */ transition: top 260ms, line-height 260ms, font-size 260ms, text-align 0s 130ms, padding 260ms; }
-.sf-sec .t { position: absolute; left: 0; right: 0; top: 32px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-size: 36px; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(10px); transition: opacity 180ms 120ms, transform 220ms 120ms cubic-bezier(.2,.8,.2,1); }
+.sf-sec .t { position: absolute; left: 0; right: 0; top: 32px; text-align: center; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 36px; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(10px); transition: opacity 180ms 120ms, transform 220ms 120ms cubic-bezier(.2,.8,.2,1); }
 .sf.expanded .sf-sec { width: 142px; height: 68px; top: 0; }
 .sf.expanded .sf-sec .lbl { top: 10px; line-height: 24px; font-size: 24px; letter-spacing: -.025em; } /* 실측: SECTOR 1 글자 높이 17px(KH), 기록 25px, 둘 다 가운데 */
 .sf.expanded .sf-sec .t { opacity: 1; transform: none; }

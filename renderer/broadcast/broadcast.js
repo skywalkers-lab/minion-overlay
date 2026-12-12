@@ -13,7 +13,10 @@ const LAYOUT_GROUPS = window.MINION_LAYOUT ?? [];
 // 16:9가 아닌 화면(울트라와이드 모니터 위 인게임 오버레이 등)에서는 가운데에 둔다
 /** 긴 글자를 칸 폭에 맞춰 가로로만 줄인다 (긴 이름이 칸 밖으로 잘리던 것, 사용자 2026-12-12 전체 점검) */
 function squeeze(node, max, origin = '0 50%') {
+  let tries = 0;
   const run = () => {
+    // 아직 화면에 안 붙었거나(display:none 포함) 폭이 0이면 다음 프레임에 다시
+    if (!node.isConnected || node.getClientRects().length === 0) { if (tries++ < 120) requestAnimationFrame(run); return; }
     node.style.transform = ''; node.style.transformOrigin = origin; node.style.marginLeft = node.style.marginRight = '';
     const w = node.scrollWidth;
     if (w <= max) return;
@@ -25,7 +28,8 @@ function squeeze(node, max, origin = '0 50%') {
     else { node.style.marginLeft = node.style.marginRight = `${d / 2}px`; }
   };
   // 글꼴이 늦게 붙으면 처음 잰 폭이 작다 → 글꼴 준비 뒤에 한 번 더
-  requestAnimationFrame(run); document.fonts?.ready.then(() => requestAnimationFrame(run));
+  // 글꼴은 처음 쓰일 때 받기 시작해서 fonts.ready가 먼저 끝나기도 한다 → 조금 뒤에도 다시 잰다
+  requestAnimationFrame(run); document.fonts?.ready.then(() => requestAnimationFrame(run)); setTimeout(run, 400); setTimeout(run, 1500);
 }
 function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -754,7 +758,8 @@ function renderSectorFlag(f) {
     root.append(name, sec);
     layer.append(root);
     // 긴 이름(VERSTAPPEN·HULKENBERG)은 칸 폭(양옆 6px 여백)에 맞춰 가로로 누른다
-    requestAnimationFrame(() => { const w = nb.offsetWidth, max = 240; if (w > max) nb.style.transform = `scaleX(${(max / w).toFixed(4)})`; });
+    squeeze(nb, 240, '50% 50%');
+    if (f.time.length > 6) { t.style.fontSize = '29px'; } // 1분 넘는 구간 시간: 보라 칸(142px) 밖으로 잘리던 것
     sfCur = { id: f.id, el: root };
   }
   sfCur.el.classList.toggle('expanded', f.expanded);
@@ -850,7 +855,7 @@ function renderLiveSpeed(v) {
     // (캔버스 글꼴 측정은 글꼴이 늦게 붙으면 작게 재서 VERSTAPPEN이 양쪽으로 잘렸다 → 실제 폭으로 줄임)
     const hn = lsCur.hn; Object.assign(hn.style, { left: '50%', right: 'auto', width: 'max-content', transform: 'translateX(-50%)' });
     const fitHn = () => { const w = hn.offsetWidth; hn.style.transform = `translateX(-50%)${w > 214 ? ` scaleX(${(214 / w).toFixed(4)})` : ''}`; };
-    requestAnimationFrame(fitHn); document.fonts?.ready.then(() => requestAnimationFrame(fitHn));
+    requestAnimationFrame(fitHn); document.fonts?.ready.then(() => requestAnimationFrame(fitHn)); setTimeout(fitHn, 400); setTimeout(fitHn, 1500);
   }
   lsCur.hn.style.color = v.gauge.teamColor;
   setText(lsCur.kv, String(v.gauge.speedKmh));
@@ -1534,7 +1539,8 @@ function renderSessionInfo(s) {
   img.onload = () => { const u = `url(/assets/flags/${s.flag}.png) center / cover no-repeat`; bg.style.background = u; flag.style.background = u; root.classList.remove('no-flag'); };
   img.src = `/assets/flags/${s.flag}.png`;
   const ev = el('div', 'si-ev');
-  ev.append(el('div', 'l1', `${s.series} · ${s.place.split(',')[0].toUpperCase()}`), el('div', 'l2', s.event), el('div', 'l3', s.year));
+  const l1 = el('div', 'l1', `${s.series} · ${s.place.split(',')[0].toUpperCase()}`); l1.style.cssText = 'width:max-content;overflow:visible'; squeeze(l1, 800);
+  ev.append(l1, el('div', 'l2', s.event), el('div', 'l3', s.year));
   const ses = el('div', 'si-ses');
   ses.append(el('div', 'nm', s.session), el('div', 'pl', s.place));
   root.append(bg, el('i', 'si-fade'), el('div', 'bf-stripes si-stripes'), flag, ev, el('i', 'si-sep'), ses);
@@ -1609,7 +1615,7 @@ function renderTeamRadio(r) {
     root.style.setProperty('--accent', r.teamColor);
     const body = el('div', 'tr-body');
     const head = el('div', 'tr-head');
-    const name = el('div', 'tr-name', r.lastName); name.style.color = r.teamColor;
+    const name = el('div', 'tr-name', r.lastName); name.style.color = r.teamColor; name.style.whiteSpace = 'nowrap'; squeeze(name, 238, '100% 50%');
     const wave = el('div', 'tr-wave');
     for (let i = 0; i < 26; i++) {
       const b = el('i');
@@ -1901,10 +1907,12 @@ function renderFastestSectors(v) {
     const rows = v.rows.map((r) => {
       const row = el('div', 'fs-row');
       const tag = el('div', 'fs-tag');
-      tag.append(el('span', 'big', `SECTOR ${r.sector}`), el('span', 'small', `SECTOR ${r.sector}`), el('b', 'time', r.time ?? '—'));
+      const tm = el('b', 'time', r.time ?? '—'); if ((r.time ?? '').length > 6) tm.style.fontSize = '24px';
+      tag.append(el('span', 'big', `SECTOR ${r.sector}`), el('span', 'small', `SECTOR ${r.sector}`), tm);
       const who = el('div', 'fs-who');
       if (r.teamColor) who.style.setProperty('--team', r.teamColor);
-      who.append(el('span', 'nm', r.lastName ?? ''), el('i', 'num', r.raceNumber != null ? String(r.raceNumber) : ''));
+      const nmEl = el('span', 'nm', r.lastName ?? ''); nmEl.style.whiteSpace = 'nowrap'; squeeze(nmEl, 250, '100% 50%');
+      who.append(nmEl, el('i', 'num', r.raceNumber != null ? String(r.raceNumber) : ''));
       row.append(who, tag, el('i', 'fs-led'));
       root.append(row);
       return { row, time: tag.querySelector('.time'), nm: who.querySelector('.nm'), num: who.querySelector('.num'), who };
@@ -1915,8 +1923,8 @@ function renderFastestSectors(v) {
   fsCur.el.classList.toggle('expanded', v.expanded);
   v.rows.forEach((r, i) => {
     const d = fsCur.rows[i]; if (!d) return;
-    const t = r.time ?? '—'; if (d.time.textContent !== t) d.time.textContent = t;
-    const n = r.lastName ?? ''; if (d.nm.textContent !== n) d.nm.textContent = n;
+    const t = r.time ?? '—'; if (d.time.textContent !== t) { d.time.textContent = t; d.time.style.fontSize = t.length > 6 ? '24px' : ''; }
+    const n = r.lastName ?? ''; if (d.nm.textContent !== n) { d.nm.textContent = n; squeeze(d.nm, 250, '100% 50%'); }
     const num = r.raceNumber != null ? String(r.raceNumber) : ''; if (d.num.textContent !== num) d.num.textContent = num;
     if (r.teamColor) d.who.style.setProperty('--team', r.teamColor);
   });
