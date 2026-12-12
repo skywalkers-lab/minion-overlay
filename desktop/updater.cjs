@@ -60,7 +60,11 @@ function createUpdater({ app, version, onChange = () => {} }) {
   // electron-builder 포터블은 바깥 exe 경로를 이 환경 변수로 알려 준다
   const target = process.env.PORTABLE_EXECUTABLE_FILE || null;
   const canApply = app.isPackaged && !!target && process.platform === 'win32';
-  const state = { current, status: 'idle', latest: null, progress: 0, error: null, canApply, releaseUrl: null, notes: null };
+  // 포터블이 아닌 실행(dist\win-unpacked 등): 새 포터블 exe를 '다운로드' 폴더에 받아 두고, 지금 업데이트를 누르면 그 exe를 띄운다
+  const canLaunch = !canApply && app.isPackaged && process.platform === 'win32';
+  /** portable: 바꿔 끼움 / launch: 새 exe를 받아서 실행 / source: npm run app (git pull로 받는다) */
+  const mode = canApply ? 'portable' : canLaunch ? 'launch' : 'source';
+  const state = { current, status: 'idle', latest: null, progress: 0, error: null, canApply, mode, file: null, releaseUrl: null, notes: null };
   let file = null;
   let busy = false;
   let timer = null;
@@ -78,16 +82,17 @@ function createUpdater({ app, version, onChange = () => {} }) {
       const ver = rel.tag_name.replace(/^v/i, '');
       set({ latest: ver, releaseUrl: rel.html_url, notes: (rel.body || '').slice(0, 2000) });
       if (!newer(ver, current) || !asset) { set({ status: 'latest' }); return { ...state }; }
-      if (!canApply) { set({ status: 'available' }); return { ...state }; }
+      if (mode === 'source') { set({ status: 'available' }); return { ...state }; }
       if (file && state.status === 'ready' && state.latest === ver) return { ...state };
-      const dir = path.join(os.tmpdir(), 'minion-overlay-update');
+      let dir = path.join(os.tmpdir(), 'minion-overlay-update');
+      if (mode === 'launch') { try { dir = app.getPath('downloads'); } catch { /* 임시 폴더 */ } }
       fs.mkdirSync(dir, { recursive: true });
       const dest = path.join(dir, asset.name);
       set({ status: 'downloading', progress: 0 });
       const got = await download(asset.browser_download_url, dest, (p) => set({ progress: Math.round(p * 100) }));
       if (asset.size && got !== asset.size) throw new Error(`받은 크기가 다름 (${got} / ${asset.size})`);
       file = dest;
-      set({ status: 'ready', progress: 100 });
+      set({ status: 'ready', progress: 100, file: dest });
     } catch (e) {
       set({ status: 'error', error: String(e && e.message || e) });
     } finally {
@@ -98,6 +103,13 @@ function createUpdater({ app, version, onChange = () => {} }) {
 
   /** 받아 둔 exe로 바꿔 끼우는 스크립트를 띄운다. relaunch면 끝난 뒤 새 버전을 실행한다 */
   function apply(relaunch) {
+    if (mode === 'launch' && file && state.status === 'ready') {
+      // 닫을 때는 아무것도 안 한다 (받은 exe는 다운로드 폴더에 남는다). 지금 업데이트면 새 exe를 띄우고 이 앱은 닫는다
+      if (!relaunch) return false;
+      spawn(file, [], { detached: true, stdio: 'ignore', cwd: path.dirname(file) }).unref();
+      set({ status: 'applying' });
+      return true;
+    }
     if (!canApply || !file || state.status !== 'ready') return false;
     const cmd = path.join(path.dirname(file), 'apply-update.cmd');
     const q = (s) => s.replace(/"/g, '');

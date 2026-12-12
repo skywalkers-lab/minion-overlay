@@ -151,8 +151,9 @@ function updateBox() {
     if (!u) return;
     const map = {
       idle: `v${u.current}`, checking: '확인 중…', latest: `v${u.current} · 최신 버전입니다`,
-      available: `새 버전 v${u.latest} (이 실행 방식에서는 자동 적용이 안 됩니다. 릴리즈 페이지에서 받으세요)`,
-      downloading: `v${u.latest} 받는 중… ${u.progress}%`, ready: `v${u.latest} 준비됨 · 앱을 닫으면 적용됩니다`,
+      available: `새 버전 v${u.latest} · 소스로 실행 중이라 자동 적용이 안 됩니다 (git pull 뒤 npm run app, 또는 릴리즈의 exe 실행)`,
+      downloading: `v${u.latest} 받는 중… ${u.progress}%`,
+      ready: u.mode === 'launch' ? `v${u.latest} 받음 (${u.file}) · "지금 업데이트"를 누르면 새 exe로 다시 엽니다` : `v${u.latest} 준비됨 · 앱을 닫으면 적용됩니다`,
       applying: '업데이트 적용 중… 잠시 뒤 다시 열립니다', error: `확인 실패: ${u.error}`,
     };
     st.textContent = map[u.status] ?? u.status;
