@@ -41,9 +41,11 @@ export class QualiGraphicsDirector {
   private flagPending: SectorEvent | null = null;
   private flagFreeAt = -Infinity;
   private cards: CardEvent[] = [];
+  private focusOnly = false;
   private card: CardEvent | null = null;
 
-  build(state: RaceState, highlight: number | null): { sectorFlag: SectorFlagVM | null; resultCard: ResultCardVM | null } {
+  build(state: RaceState, highlight: number | null, focusOnly = false): { sectorFlag: SectorFlagVM | null; resultCard: ResultCardVM | null } {
+    this.focusOnly = focusOnly;
     if (state.sessionUID !== this.sessionUID) this.reset(state.sessionUID);
     if (!isTimedSession(state.session?.sessionType)) {
       this.reset(state.sessionUID);
@@ -141,6 +143,8 @@ export class QualiGraphicsDirector {
     const pos = this.positionOf(state, carIndex);
     if (pos === null) return false;
     if (pos === 1) return true;
+    // 비추는 차 위주: 그 밖의 차는 1위가 될 때만 (탈락선 근처 카드는 띄우지 않는다)
+    if (this.focusOnly && highlight !== null) return false;
     const stage = qualiStage(state.session?.sessionType);
     if (stage === 3) return pos <= 3;
     const cutoff = eliminationCutoff(stage, state.cars.filter((c) => c.participant && c.lap && c.lap.carPosition > 0).length);

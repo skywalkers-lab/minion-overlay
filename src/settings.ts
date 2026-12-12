@@ -85,6 +85,8 @@ export interface OverlayOptions {
   duelStyle: 'battery' | 'china' | 'classic';
   /** 리더·카드 사진을 얼마나 위쪽(상반신)으로 자를지. 1 = 그대로 */
   photoBust: number;
+  /** 아래쪽 그래픽은 비추는 차(관전 차·플레이어 차) 위주: 배틀은 그 차가 낀 것만, 피트 타이머는 그 차만, 랩 타이머는 그 차가 플라잉 랩이면 다른 차를 새로 띄우지 않음 */
+  focusOnly: boolean;
 }
 
 /** 설정 창 '배치'에서 옮길 수 있는 그래픽 묶음. sel = 렌더러의 요소 id */
@@ -105,7 +107,7 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9 };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
@@ -160,6 +162,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       onboardStyle: pick(o.onboardStyle, d.options.onboardStyle, ['halo', 'halo2', 'box'] as const),
       duelStyle: pick(o.duelStyle, d.options.duelStyle, ['battery', 'china', 'classic'] as const),
       photoBust: Math.round(num(o.photoBust, d.options.photoBust, 0.5, 1.2) * 100) / 100,
+      focusOnly: bool(o.focusOnly, d.options.focusOnly),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};

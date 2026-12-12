@@ -95,7 +95,7 @@ export class LapTimerDirector {
   private slots: Slot[] = [];
   private sessionUID: bigint | null = null;
 
-  build(state: RaceState, highlightCarIndex: number | null): LapTimersVM {
+  build(state: RaceState, highlightCarIndex: number | null, focusOnly: number | null = null): LapTimersVM {
     if (state.sessionUID !== this.sessionUID) {
       this.slots = [];
       this.sessionUID = state.sessionUID;
@@ -107,7 +107,7 @@ export class LapTimerDirector {
     const practice = isPracticeSession(state.session?.sessionType);
     const now = state.sessionTime;
     this.expire(state, now);
-    this.admit(state, highlightCarIndex, practice);
+    this.admit(state, highlightCarIndex ?? focusOnly, practice, focusOnly);
 
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
@@ -134,8 +134,22 @@ export class LapTimerDirector {
     });
   }
 
-  private admit(state: RaceState, highlight: number | null, practice = false): void {
+  private admit(state: RaceState, highlight: number | null, practice = false, focus: number | null = null): void {
     const max = practice ? LAP_TIMER.practiceMaxSlots : LAP_TIMER.maxSlots;
+    // 비추는 차 위주: 그 차가 플라잉 랩이면 칸이 차 있어도 그 차를 넣고 (끝난 칸부터 비움), 그동안 다른 차는 새로 띄우지 않는다
+    const fc = focus !== null ? state.cars[focus] : undefined;
+    const focusFlying = !!fc?.lap && !!fc.participant && fc.lap.driverStatus === DriverStatus.FlyingLap && fc.lap.currentLapTimeInMS >= LAP_TIMER.appearAfterMs;
+    if (focusFlying && !this.slots.some((s) => s.carIndex === focus)) {
+      if (this.slots.length >= max) {
+        const drop = this.slots.findIndex((s) => s.finishedAt !== null);
+        this.slots.splice(drop >= 0 ? drop : 0, 1);
+      }
+      if (!practice) this.slots.forEach((s, i) => (s.column = i));
+      const used = new Set(this.slots.map((x) => x.column));
+      let col = practice ? 0 : this.slots.length; if (practice) while (used.has(col)) col++;
+      this.slots.push({ carIndex: focus!, lapNum: fc!.lap!.currentLapNum, column: col, finishedAt: null });
+    }
+    if (focusFlying) return;
     if (this.slots.length >= max) return;
     const shown = new Set(this.slots.map((s) => s.carIndex));
     const candidates = state.cars.filter(

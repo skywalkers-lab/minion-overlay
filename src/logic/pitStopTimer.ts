@@ -43,7 +43,8 @@ export class PitStopTimerDirector {
   /** 레인 안에서 차가 멈춘 시각 (게임이 pitStatus 2·pitStopTimerInMS를 안 줄 때 대비) */
   private stillSince: number | null = null;
 
-  build(state: RaceState): PitStopTimerVM | null {
+  /** focus: 비추는 차만 (설정 focusOnly). null이면 레인에 있는 가장 앞선 차 */
+  build(state: RaceState, focus: number | null = null): PitStopTimerVM | null {
     if (!isRace(state)) { this.reset(); return null; }
     const now = state.sessionTime;
     let car = this.carIndex !== null ? state.cars[this.carIndex] : undefined;
@@ -51,7 +52,7 @@ export class PitStopTimerDirector {
     if (!inLane(car)) {
       // 지금 레인에 있는 차 중 가장 앞선 차
       const next = state.cars
-        .filter((c) => inLane(c) && c.participant && (c.lap?.carPosition ?? 0) > 0)
+        .filter((c) => inLane(c) && c.participant && (c.lap?.carPosition ?? 0) > 0 && (focus === null || c.index === focus))
         .sort((a, b) => a.lap!.carPosition - b.lap!.carPosition)[0];
       const holding = this.leftAt !== null && now >= this.leftAt && (now - this.leftAt) * 1000 < PIT_STOP_TIMER.holdMs;
       if (car && this.last && this.leftAt === null) this.leftAt = now; // 방금 나감

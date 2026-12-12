@@ -201,7 +201,7 @@ export class RaceGraphicsDirector {
   private invs: Investigation[] = [];
   private invSeq = 0;
 
-  build(state: RaceState, focus: number | null = null, duelMode = true): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
+  build(state: RaceState, focus: number | null = null, duelMode = true, focusOnly = false): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.leader = null;
@@ -362,9 +362,12 @@ export class RaceGraphicsDirector {
 
     const battle = this.battle(state, order, now, focus);
     // 하단 가운데는 한 번에 하나: 배터리 카드 모드에서는 고전 두 카드·속도 카드를 띄우지 않는다
-    const battleCard = duelMode ? this.battleCard(state, order, false, now) : this.battleCard(state, order, !!battle, now);
-    const batteryDuel = duelMode ? this.batteryDuel(state, order, focus, now, !!this.forecast) : null;
-    const battleForecast = this.battleForecast(state, order, focus, now, !!(battleCard || batteryDuel || this.cardDue));
+    // focusOnly: 아래쪽 배틀 그래픽은 비추는 차가 낀 쌍만 (선두 쌍 대신 띄우지 않는다)
+    const only = focusOnly && focus !== null ? focus : null;
+    const leadPairHasFocus = only === null || (order[0]?.index === only || order[1]?.index === only);
+    const battleCard = duelMode ? this.battleCard(state, order, false, now) : this.battleCard(state, order, !!battle && leadPairHasFocus, now);
+    const batteryDuel = duelMode ? this.batteryDuel(state, order, focus, now, !!this.forecast, only !== null) : null;
+    const battleForecast = this.battleForecast(state, order, focus, now, !!(battleCard || batteryDuel || this.cardDue), only !== null);
     return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle, battleCard, batteryDuel, battleForecast };
   }
 
@@ -373,7 +376,7 @@ export class RaceGraphicsDirector {
    * 같은 앞차 기준 최근 forecastWindowLaps 랩 동안 줄어든 평균 속도로 1초 안까지 남은 랩을 낸다.
    * 기준 차가 낀 쌍을 먼저, 없으면 가장 빨리 붙는 쌍. 하단 배틀 카드가 떠 있으면 기다린다.
    */
-  private battleForecast(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, bottomBusy: boolean): BattleForecastVM | null {
+  private battleForecast(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, bottomBusy: boolean, focusOnly = false): BattleForecastVM | null {
     const G = RACE_GRAPHICS;
     for (let i = 1; i < order.length; i++) {
       const car = order[i]!, ahead = order[i - 1]!;
@@ -423,7 +426,9 @@ export class RaceGraphicsDirector {
       const laps = Math.ceil((gapMs / 1000 - G.battleOnMs / 1000) / rate);
       const remaining = total - b.lap!.currentLapNum;
       if (laps < 1 || laps > G.forecastMaxLaps || laps > remaining) continue;
-      cands.push({ a, b, laps, focus: focus !== null && (a.index === focus || b.index === focus) });
+      const hasFocus = focus !== null && (a.index === focus || b.index === focus);
+      if (focusOnly && !hasFocus) continue;
+      cands.push({ a, b, laps, focus: hasFocus });
     }
     if (!cands.length) return null;
     cands.sort((x, y) => Number(y.focus) - Number(x.focus) || x.laps - y.laps || x.a.lap!.carPosition - y.a.lap!.carPosition);
@@ -610,7 +615,7 @@ export class RaceGraphicsDirector {
    * 기준 차(강조·관전·플레이어)가 앞차(없으면 뒤차)와 1초 안이면 그 쌍, 아니면 선두 쌍.
    * duelArmMs 동안 이어지면 뜨고, 간격이 벌어지거나 duelMaxMs가 지나면 내려간다. 앞차가 왼쪽.
    */
-  private batteryDuel(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, forecastOn: boolean): BatteryDuelVM | null {
+  private batteryDuel(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, forecastOn: boolean, focusOnly = false): BatteryDuelVM | null {
     const G = RACE_GRAPHICS;
     const sc = state.session?.safetyCarStatus ?? 0;
     const usable = sc === SafetyCarStatus.None && !!order[0] && order[0].lap!.currentLapNum >= 2 && !state.redFlag.active;
@@ -652,7 +657,7 @@ export class RaceGraphicsDirector {
     const fpos = focus !== null ? order.findIndex((c) => c.index === focus) + 1 : 0;
     if (fpos > 1 && ok(fpos - 1)) from = fpos - 1;
     else if (fpos >= 1 && ok(fpos)) from = fpos;
-    else if (ok(1)) from = 1;
+    else if (!focusOnly && ok(1)) from = 1;
     if (from === null) { this.duel = null; return null; }
     const a = order[from - 1]!, b = order[from]!;
     const key = pairKey(a.index, b.index);

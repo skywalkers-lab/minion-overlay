@@ -119,7 +119,10 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
 
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
-    const { battle, ...race } = this.race.build(this.state, focusCarIndex(this.state, hl), OVERLAY_OPTIONS.duelStyle !== 'classic');
+    const focus = focusCarIndex(this.state, hl);
+    // 비추는 차 위주 (사용자 2026-12-12: 관전·1인칭 모두 관련 없는 정보가 아래에 뜨면 정신없다)
+    const only = OVERLAY_OPTIONS.focusOnly ? focus : null;
+    const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null);
     const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
@@ -131,9 +134,9 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
       tower,
-      lapTimers: this.lapTimers.build(this.state, hl),
+      lapTimers: this.lapTimers.build(this.state, hl, only),
       driverId: this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box'),
-      ...this.quali.build(this.state, hl),
+      ...this.quali.build(this.state, hl ?? focus, only !== null),
       ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state)),
       ...race,
       teamRadio: this.radio.build(this.state),
@@ -145,7 +148,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       sessionInfo: this.sessionInfo.build(this.state),
       trackMap: this.trackMap.build(this.state, hl),
     };
-    vm.pitStopTimer = this.pitStopTimer.build(this.state);
+    vm.pitStopTimer = this.pitStopTimer.build(this.state, only);
     vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer);
     // 세션별 표시 설정 (설정 앱 '세션별 그래픽'): 꺼진 세션에서는 그 그래픽을 비운다
     const kind = sessionKind(this.state.session?.sessionType);

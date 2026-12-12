@@ -233,6 +233,10 @@ const pages = {
     }
     out.push(run);
     if (app && app.updateState) out.push(updateBox());
+    const focus = el('section', 'box');
+    focus.append(el('h3', null, '비추는 차 위주'), el('p', 'note', '관전 중인 차(1인칭이면 내 차)와 관련된 것만 아래쪽에 띄웁니다: 배틀은 그 차가 낀 쌍만, 피트 타이머는 그 차만, 랩 타이머는 그 차가 플라잉 랩이면 다른 차를 새로 띄우지 않고, 퀄리 결과 카드는 그 차와 1위만.'));
+    focus.append(field('켜기', checkInput(settings.options, 'focusOnly')));
+    out.push(focus);
     const keys = el('section', 'box');
     keys.append(el('h3', null, '단축키 (오버레이 창이 켜져 있을 때, 게임 중에도 동작)'));
     const t = el('table', 'keys');

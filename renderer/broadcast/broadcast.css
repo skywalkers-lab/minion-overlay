@@ -1289,7 +1289,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .bb-layer { position: absolute; left: 457px; top: 945px; }
 .bb { position: absolute; left: 0; top: 0; width: 1006px; height: 88px; color: #fff; }
 .bb.leaving { animation: fade-out 200ms linear both; }
-.bb-tag { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; width: 203px; height: 44px; box-sizing: border-box; padding: 11px 0 0 9px; background: #000; display: none; }
+.bb-tag { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; width: 220px; height: 44px; box-sizing: border-box; padding: 11px 0 0 10px; /* 로고 22px 높이 = 200px 폭: 203px 칸에서 오른쪽이 삐져나왔다 (사용자 지적) */ background: #000; display: none; }
 .bb-tag img { height: 22px; }
 body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
 .bb-body { position: relative; height: 100%; background: #113745; overflow: hidden; transform-origin: 50% 100%; animation: flip-in 250ms var(--out) both; }
