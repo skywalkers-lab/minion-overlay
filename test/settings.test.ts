@@ -45,3 +45,22 @@ test('settings: layout per group and display options are sanitized', async () =>
   applySettings(sanitizeSettings({}));
   assert.equal(OVERLAY_OPTIONS.duelStyle, 'battery');
 });
+
+test('세션별 그래픽: 기본은 랩 타이머 연습·예선, 배틀은 레이스만; 끄면 엔진이 비운다', async () => {
+  const { sanitizeSettings, applySettings, SESSION_SHOW } = await import('../src/settings.ts');
+  const s = sanitizeSettings({ sessions: { driverId: { race: false }, bogus: { race: true } } });
+  assert.deepEqual(s.sessions.lapTimer, { practice: true, quali: true, race: false });
+  assert.deepEqual(s.sessions.battle, { practice: false, quali: false, race: true });
+  assert.deepEqual(s.sessions.driverId, { practice: true, quali: true, race: false });
+  assert.ok(!('bogus' in s.sessions));
+  const { OverlayEngine } = await import('../src/engine.ts');
+  const { generateMockRace } = await import('../src/mock/scenario.ts');
+  applySettings(sanitizeSettings({ sessions: { battle: { race: false } } }));
+  try {
+    const e = new OverlayEngine();
+    let any = false;
+    for (const p of generateMockRace()) { e.ingest(p.data); if (p.t % 1000 === 0) { const vm = e.viewModel(); if (vm.batteryDuel || vm.battleCard || vm.battleForecast) any = true; } }
+    assert.equal(any, false);
+  } finally { applySettings(sanitizeSettings({})); }
+  assert.equal(SESSION_SHOW.battle!.race, true);
+});

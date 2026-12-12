@@ -38,3 +38,20 @@ test('pit stop timer: picks the highest-placed car in the lane and sticks with i
   vm = d.build(state(11, [{ pos: 5, pit: 1, lane: 2000, stop: 0 }, { pos: 2, pit: 1, lane: 100, stop: 0 }]))!;
   assert.equal(vm.position, 5);
 });
+
+test('pit stop timer: game leaves pitStatus at 1 and pitStopTimerInMS at 0 → stop measured from speed', () => {
+  const d = new PitStopTimerDirector();
+  const at = (t: number, lane: number, speed: number) => {
+    const s = state(t, [{ pos: 3, pit: 1, lane, stop: 0 }]);
+    s.cars[0].telemetry = { speed };
+    return d.build(s)!;
+  };
+  at(10, 5000, 80);
+  at(11, 6000, 0);
+  at(12, 7000, 0);
+  at(13.3, 8300, 0);
+  let vm = at(13.4, 8400, 15);
+  assert.deepEqual([vm.label, vm.time], ['STOP TIME', '2.3']);
+  vm = at(15, 10000, 70);
+  assert.equal(vm.label, 'STOP TIME');
+});

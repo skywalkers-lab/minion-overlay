@@ -4,7 +4,7 @@ import { applyPacket, createRaceState, type RaceState } from './state/raceState.
 import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
-import { OVERLAY_OPTIONS } from './settings.ts';
+import { OVERLAY_OPTIONS, SESSION_GRAPHICS, SESSION_SHOW, sessionKind } from './settings.ts';
 import { DriverIdDirector } from './logic/driverId.ts';
 import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
 import type { OnboardStyle } from './viewmodel/types.ts';
@@ -126,29 +126,38 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       if (battle.from === 0) tower.modeTitle = battle.title; // 중간 배틀은 타워 안에 제목 줄
       tower.feature = null; // 선두 배틀 칸과 겹치지 않게
     }
-    const pitStopTimer = this.pitStopTimer.build(this.state);
     const style = this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle;
-    const lapTimers = this.lapTimers.build(this.state, hl);
-    // 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
-    const bottomBusy = !!(race.battleCard || race.batteryDuel || (lapTimers && lapTimers.slots.length > 0));
-    const driverId = this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box');
-    return {
+    const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
       tower,
-      lapTimers,
-      driverId: bottomBusy ? null : driverId,
+      lapTimers: this.lapTimers.build(this.state, hl),
+      driverId: this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box'),
       ...this.quali.build(this.state, hl),
       ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
-      pitStopTimer,
-      scPitLoss: this.scPitLoss.build(this.state, !!pitStopTimer),
+      pitStopTimer: null,
+      scPitLoss: null,
       fastestSectors: this.sectors.build(this.state),
       speedTrap: this.speedTrap.build(this.state),
       sessionInfo: this.sessionInfo.build(this.state),
       trackMap: this.trackMap.build(this.state, hl),
     };
+    vm.pitStopTimer = this.pitStopTimer.build(this.state);
+    vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer);
+    // 세션별 표시 설정 (설정 앱 '세션별 그래픽'): 꺼진 세션에서는 그 그래픽을 비운다
+    const kind = sessionKind(this.state.session?.sessionType);
+    if (kind) {
+      const out = vm as unknown as Record<string, unknown>;
+      for (const g of SESSION_GRAPHICS) {
+        if (SESSION_SHOW[g.id]?.[kind] !== false) continue;
+        for (const f of g.fields) out[f] = f === 'lapTimers' ? { ...vm.lapTimers, slots: [] } : null;
+      }
+    }
+    // 드라이버 소개 자막은 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
+    if (vm.battleCard || vm.batteryDuel || vm.lapTimers.slots.length > 0) vm.driverId = null;
+    return vm;
   }
 
   flush(): void {

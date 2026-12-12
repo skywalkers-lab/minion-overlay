@@ -40,6 +40,8 @@ export class PitStopTimerDirector {
   private laneMs = 0;
   private last: Omit<PitStopTimerVM, 'id'> | null = null;
   private leftAt: number | null = null;
+  /** 레인 안에서 차가 멈춘 시각 (게임이 pitStatus 2·pitStopTimerInMS를 안 줄 때 대비) */
+  private stillSince: number | null = null;
 
   build(state: RaceState): PitStopTimerVM | null {
     if (!isRace(state)) { this.reset(); return null; }
@@ -54,7 +56,7 @@ export class PitStopTimerDirector {
       const holding = this.leftAt !== null && now >= this.leftAt && (now - this.leftAt) * 1000 < PIT_STOP_TIMER.holdMs;
       if (car && this.last && this.leftAt === null) this.leftAt = now; // 방금 나감
       if (next && !(holding && this.last)) {
-        this.carIndex = next.index; this.seq++; this.stopped = false; this.stopEndedAt = null; this.stopMs = 0; this.leftAt = null; this.last = null;
+        this.carIndex = next.index; this.seq++; this.stillSince = null; this.stopped = false; this.stopEndedAt = null; this.stopMs = 0; this.leftAt = null; this.last = null;
         car = next;
       } else if (this.last && this.leftAt !== null && now >= this.leftAt && (now - this.leftAt) * 1000 < PIT_STOP_TIMER.holdMs) {
         return { id: `pst:${this.seq}`, ...this.last, ...(this.last.label === 'IN PIT' ? { time: (this.laneMs / 1000).toFixed(3) } : {}) };
@@ -65,9 +67,16 @@ export class PitStopTimerDirector {
     }
 
     const lap = car!.lap!;
-    const inBox = lap.pitStatus === PitStatus.InPitArea;
-    if (inBox) { this.stopped = true; this.stopMs = lap.pitStopTimerInMS; }
-    else if (this.stopped && this.stopEndedAt === null) { this.stopEndedAt = now; if (lap.pitStopTimerInMS > 0) this.stopMs = lap.pitStopTimerInMS; }
+    // 정차 판정: 게임의 pitStatus 2(박스) 또는 레인 안에서 속도 2km/h 미만. F1 25는 차에 따라 pitStatus가
+    // 1에 머물거나 pitStopTimerInMS가 0으로 남는 일이 있어, 멈춘 시간을 직접 잰 값도 같이 쓴다.
+    const speed = car!.telemetry?.speed;
+    const still = speed !== undefined && speed < 2 && lap.pitLaneTimeInLaneInMS > 0;
+    if (still) { if (this.stillSince === null) this.stillSince = now; }
+    const measured = this.stillSince !== null ? (now - this.stillSince) * 1000 : 0;
+    if (!still && this.stillSince !== null && !this.stopped) this.stillSince = null;
+    const inBox = lap.pitStatus === PitStatus.InPitArea || (still && measured >= 500);
+    if (inBox) { this.stopped = true; this.stopMs = Math.max(lap.pitStopTimerInMS, measured); }
+    else if (this.stopped && this.stopEndedAt === null) { this.stopEndedAt = now; if (lap.pitStopTimerInMS > 0) this.stopMs = lap.pitStopTimerInMS; this.stillSince = null; }
     const showStop = this.stopEndedAt !== null && now >= this.stopEndedAt && (now - this.stopEndedAt) * 1000 < PIT_STOP_TIMER.stopShowMs;
     const team = teamInfo(car!.participant?.teamId);
     const vm: Omit<PitStopTimerVM, 'id'> = {
@@ -84,6 +93,6 @@ export class PitStopTimerDirector {
   }
 
   private reset(): void {
-    this.carIndex = null; this.last = null; this.leftAt = null; this.stopped = false; this.stopEndedAt = null; this.stopMs = 0;
+    this.carIndex = null; this.last = null; this.leftAt = null; this.stopped = false; this.stopEndedAt = null; this.stopMs = 0; this.stillSince = null;
   }
 }

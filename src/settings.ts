@@ -34,6 +34,44 @@ export interface OverlaySettings {
   layout: Record<string, LayoutItem>;
   /** 그래픽별 모양 선택 */
   options: OverlayOptions;
+  /** 그래픽별로 어느 세션에서 띄울지 (SESSION_GRAPHICS id → 연습·예선·레이스) */
+  sessions: Record<string, SessionShow>;
+}
+
+export type SessionKind = 'practice' | 'quali' | 'race';
+export type SessionShow = Record<SessionKind, boolean>;
+
+/**
+ * 세션별로 띄울 그래픽. fields = OverlayVM 키. 기본값은 실제 중계 기준:
+ * 랩 타이머·결과 카드·베스트 섹터는 연습·예선(카타르 퀄리, 브라질 FP2·FP3), 배틀·피트·LAPS TO GO는 레이스(라스베이거스·멕시코·중국).
+ */
+export const SESSION_GRAPHICS: { id: string; label: string; fields: string[]; def: SessionShow }[] = [
+  { id: 'lapTimer', label: '랩 타이머', fields: ['lapTimers'], def: { practice: true, quali: true, race: false } },
+  { id: 'resultCard', label: '랩 결과 카드', fields: ['resultCard'], def: { practice: true, quali: true, race: false } },
+  { id: 'sectorFlag', label: '베스트 섹터 플래그', fields: ['sectorFlag'], def: { practice: true, quali: true, race: false } },
+  { id: 'fastestSectors', label: 'FASTEST SECTORS', fields: ['fastestSectors'], def: { practice: true, quali: true, race: false } },
+  { id: 'battle', label: '배틀 카드·배터리 막대·배틀 예고', fields: ['battleCard', 'batteryDuel', 'battleForecast'], def: { practice: false, quali: false, race: true } },
+  { id: 'pitStopTimer', label: '피트박스 타이머·SC 피트 손실', fields: ['pitStopTimer', 'scPitLoss'], def: { practice: false, quali: false, race: true } },
+  { id: 'pitWindow', label: 'PIT WINDOW', fields: ['pitWindow'], def: { practice: false, quali: false, race: true } },
+  { id: 'lapsToGo', label: 'LAPS TO GO', fields: ['lapsToGo'], def: { practice: false, quali: false, race: true } },
+  { id: 'driverId', label: '드라이버 소개 자막', fields: ['driverId'], def: { practice: true, quali: true, race: true } },
+  { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', fields: ['halo', 'liveSpeed'], def: { practice: true, quali: true, race: true } },
+  { id: 'topBanner', label: '상단 알림 배너', fields: ['topBanner'], def: { practice: true, quali: true, race: true } },
+  { id: 'teamRadio', label: '팀 라디오', fields: ['teamRadio'], def: { practice: true, quali: true, race: true } },
+  { id: 'trackMap', label: '트랙맵', fields: ['trackMap'], def: { practice: true, quali: true, race: true } },
+  { id: 'speedTrap', label: '스피드 트랩', fields: ['speedTrap'], def: { practice: true, quali: true, race: true } },
+  { id: 'sessionInfo', label: '세션 정보', fields: ['sessionInfo'], def: { practice: true, quali: true, race: true } },
+];
+
+/** 엔진이 읽는 세션별 표시 (applySettings 가 바꾼다) */
+export const SESSION_SHOW: Record<string, SessionShow> = Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }]));
+
+/** 게임 sessionType → 연습·예선·레이스 (0 = 모름 → null) */
+export function sessionKind(t: number | undefined): SessionKind | null {
+  if (t === undefined || t === 0) return null;
+  if (t >= 1 && t <= 4) return 'practice';
+  if (t >= 15 && t <= 17) return 'race';
+  return 'quali';
 }
 
 export interface LayoutItem { on: boolean; x: number; y: number; scale: number }
@@ -73,6 +111,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   teamColors: {},
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
   options: { ...OVERLAY_OPTIONS },
+  sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
 };
 
 const DEFAULT_TEAM_COLORS: Record<string, string> = Object.fromEntries(Object.values(TEAMS).map((t) => [t.key, t.color]));
@@ -120,6 +159,10 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       duelStyle: pick(o.duelStyle, d.options.duelStyle, ['battery', 'china', 'classic'] as const),
       photoBust: Math.round(num(o.photoBust, d.options.photoBust, 0.5, 1.2) * 100) / 100,
     },
+    sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
+      const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};
+      return [gr.id, { practice: bool(it.practice, gr.def.practice), quali: bool(it.quali, gr.def.quali), race: bool(it.race, gr.def.race) }];
+    })),
   };
 }
 
@@ -147,6 +190,7 @@ export function applySettings(s: OverlaySettings): void {
   STEWARDS.collisionPenaltyWindowMs = s.graphics.collisionWindowSec * 1000;
   SC_PIT_LOSS_OPTS.enabled = s.graphics.scPitLoss;
   Object.assign(OVERLAY_OPTIONS, s.options);
+  for (const g of SESSION_GRAPHICS) SESSION_SHOW[g.id] = { ...(s.sessions[g.id] ?? g.def) };
   for (const [key, def] of Object.entries(DEFAULT_TEAM_COLORS)) {
     const t = TEAMS[key];
     if (t) t.color = s.teamColors[key] ?? def;

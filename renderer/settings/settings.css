@@ -67,3 +67,7 @@ pre.diag { background: #121214; border: 1px solid var(--line); border-radius: 6p
 .preview .mark.live { border: 2px solid rgba(255, 210, 0, .9); background: rgba(255, 210, 0, .06); z-index: 2; }
 .preview .mark:hover { border-color: #fff; z-index: 3; }
 .preview .mark:not(.live) span { opacity: .7; }
+table.sess { border-collapse: collapse; }
+table.sess th { text-align: left; font-weight: 600; color: #9aa3b5; padding: 4px 18px 6px 0; }
+table.sess td { padding: 4px 18px 4px 0; border-top: 1px solid rgba(255,255,255,.06); }
+table.sess td:nth-child(2), table.sess td:nth-child(3), table.sess td:nth-child(4), table.sess th:nth-child(n+2) { text-align: center; }

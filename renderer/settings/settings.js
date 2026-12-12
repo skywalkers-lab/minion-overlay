@@ -11,12 +11,14 @@ let defaultTeamColors = {};
 let current = 'general';
 
 let layoutGroups = [];
+let sessionGraphics = [];
 
 // [id, 제목] 또는 구분 제목 문자열
 const PAGES = [
   '기본',
   ['general', '일반'],
   ['layout', '배치'],
+  ['sessions', '세션별 그래픽'],
   '그래픽',
   ['tower', '순위표'],
   ['lapTimer', '랩 타이머'],
@@ -46,7 +48,7 @@ function toast(msg, err = false) {
 
 async function load() {
   const [c, s] = await Promise.all([fetch('/api/catalog').then((r) => r.json()), fetch('/api/settings').then((r) => r.json())]);
-  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? [];
+  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? []; sessionGraphics = s.sessionGraphics ?? [];
 }
 
 function nav() {
@@ -162,6 +164,22 @@ function previewFrame(onFit) {
 
 // ───── 페이지 ─────
 const pages = {
+  sessions() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '어느 세션에서 띄울지'), el('p', 'note', '체크한 세션에서만 그 그래픽이 나옵니다. 기본값은 실제 중계 기준입니다: 랩 타이머·결과 카드·섹터 그래픽은 연습·예선, 배틀 카드·피트 타이머·LAPS TO GO는 레이스. 바꾸면 바로 적용됩니다.'));
+    const t = el('table', 'sess');
+    const hd = el('tr'); for (const h of ['그래픽', '연습', '예선', '레이스', '']) hd.append(el('th', null, h)); t.append(hd);
+    for (const g of sessionGraphics) {
+      const it = settings.sessions[g.id] ??= { ...g.def };
+      const tr = el('tr'); tr.append(el('td', null, g.label));
+      for (const k of ['practice', 'quali', 'race']) { const td = el('td'); td.append(checkInput(it, k)); tr.append(td); }
+      const reset = el('button', 'btn', '기본값'); reset.onclick = () => { Object.assign(it, g.def); saveSettings(); render(); };
+      const td = el('td'); td.append(reset); tr.append(td);
+      t.append(tr);
+    }
+    box.append(t);
+    return [box];
+  },
   general() {
     const out = [];
     const run = el('section', 'box');
