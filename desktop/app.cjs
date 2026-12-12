@@ -85,13 +85,21 @@ async function startOverlay() {
   overlayWin = new BrowserWindow({
     x, y, width, height, transparent: true, backgroundColor: '#00000000', frame: false, resizable: false, movable: false,
     focusable: false, skipTaskbar: true, hasShadow: false, fullscreenable: false, alwaysOnTop: true, show: false,
+    enableLargerThanScreen: true,
     webPreferences: { backgroundThrottling: false },
   });
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
+  // Windows는 작업 표시줄을 뺀 작업 영역(예: 1920×1032)으로 창을 줄이는 일이 있다. 그러면 1920×1080 캔버스가 0.956배로 줄고
+  // 가운데로 밀려 모든 그래픽이 실제 중계 좌표에서 어긋난다 (2026-12-12 FP1·퀄리 녹화: 순위표 +48px, 랩 타이머 -52px).
+  // 만든 뒤와 보인 뒤에 화면 전체 크기로 다시 맞춘다.
+  const fullBounds = () => { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setBounds({ x, y, width, height }); };
+  fullBounds();
   overlayWin.setIgnoreMouseEvents(true);
   overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   await overlayWin.loadURL(`${base}/broadcast/`);
   overlayWin.showInactive();
+  fullBounds();
+  setTimeout(fullBounds, 500);
   overlayVisible = true;
   overlayWin.on('closed', () => { overlayWin = null; });
   overlayWin._top = setInterval(() => { if (overlayWin && overlayVisible && !overlayWin.isDestroyed()) overlayWin.moveTop(); }, 2000);

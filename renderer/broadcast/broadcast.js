@@ -104,7 +104,7 @@ function connect() {
   ws.onclose = () => { $('conn').hidden = false; setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === 'vm') render(m.vm);
+    if (m.type === 'vm') { lastVm = m.vm; lastVmAt = performance.now(); staleShown = false; render(m.vm); }
     else if (m.type === 'settings') applyOverlaySettings(m.settings);
     // 설정 창에서 그림·글꼴을 바꾸면 다시 읽는다 (로고 유무·글꼴은 처음 읽을 때 정해지므로 새로 고침)
     else if (m.type === 'assetsChanged') setTimeout(() => location.reload(), 150);
@@ -146,6 +146,7 @@ function renderValue(node, v, hide) {
 }
 
 const NAME_MAX_W = 143; // offsetWidth 143 → 잉크 폭 141
+let towerFxOk = true;
 class Row {
   constructor(carIndex) {
     this.carIndex = carIndex;
@@ -181,7 +182,8 @@ class Row {
       probeTeamLogo(r.teamKey);
     }
     const now = performance.now();
-    if (this.prevPos !== null && this.prevPos !== r.position && !r.out) {
+    // ▲▼: 레이스(06_tower_swap)·연습(FP3)만. 퀄리 중계에는 없음. 기록 없는 차, 세션 전환처럼 한꺼번에 바뀔 때는 생략
+    if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk) {
       this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
       this.fxUntil = now + 3000; // ▲▼ 약 3초 유지 (06_tower_swap)
     }
@@ -193,9 +195,9 @@ class Row {
       this.mode = t.mode;
     }
     const mswap = this.mswapUntil > now ? ' mswap' : '';
-    setClass(this.li, `row${mswap} mode-${t.mode}${r.position === 1 ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
+    setClass(this.li, `row${mswap} mode-${t.mode}${r.position === 1 && !r.noTime ? ' p1' : ''}${r.highlighted ? ' hl' : ''}${r.out ? ' out' : ''}${r.eliminated ? ' elim' : ''}${battle === true ? ' battle' : battle === 'unwipe' ? ' unwipe' : ''}${r.penalty ? ' has-pen' : ''}${teamLogoOk.get(r.teamKey) ? ' has-logo' : ''}${fx}`);
     // 퀄리·연습에서 기록이 없는 차는 순위 대신 '–' (카타르 Q1 BEA No Time)
-    setText(this.pos, t.mode === 'qualifying' && r.value?.kind === 'text' && r.value.text === 'No Time' ? '–' : String(r.position));
+    setText(this.pos, t.mode === 'qualifying' && (r.noTime || (r.value?.kind === 'text' && r.value.text === 'No Time')) ? '–' : String(r.position));
     const full = t.mode === 'names' || r.highlighted || battle === true;
     const nm = full ? r.displayName.toUpperCase() : r.code;
     setText(this.name, nm);
@@ -332,6 +334,18 @@ function battlePhase(bt, now) {
   return { bt: lastBattle, open: false, rowsState: dt >= BATTLE_UNWIPE_AT ? 'unwipe' : true };
 }
 
+// 게임이 패킷을 멈추면(세션 결과 화면·메뉴) 마지막 화면이 그대로 굳는다 (2026-12-12 퀄리 녹화: Q1 끝난 뒤 랩 타이머 0.0·섹터 플래그·
+// LIVE SPEED가 20초 멈춰 있음). 3초 동안 새 데이터가 없으면 순간 그래픽은 내리고 순위표만 남긴다.
+let lastVm = null, lastVmAt = 0, staleShown = false;
+const STALE_MS = 3000;
+setInterval(() => {
+  if (!lastVm || staleShown || performance.now() - lastVmAt < STALE_MS) return;
+  staleShown = true;
+  const v = { ...lastVm, lapTimers: { ...lastVm.lapTimers, slots: [] } };
+  for (const k of ['sectorFlag', 'resultCard', 'liveSpeed', 'halo', 'topBanner', 'lapsToGo', 'battleCard', 'batteryDuel', 'battleForecast', 'pitStopTimer', 'scPitLoss', 'driverId', 'teamRadio']) v[k] = null;
+  render(v);
+}, 500);
+
 function render(vm) {
   const t = vm.tower;
   const tower = $('tower');
@@ -402,6 +416,9 @@ function render(vm) {
   if (feat) feat.el.style.height = `${featH(t)}px`;
   let y = 0;
   const keep = new Set();
+  const moved = t.rows.filter((r) => { const v = rowEls.get(r.carIndex); return v && v.prevPos !== null && v.prevPos !== r.position; }).length;
+  const quali = /^S?Q/.test(t.clock?.label ?? '');
+  towerFxOk = !quali && moved < 6;
   t.rows.forEach((r, i) => {
     const inBattle = !!bt && i >= bFrom && i < bFrom + bt.count;
     if (elimAt && r.position === elimAt) y += ELIM_H;

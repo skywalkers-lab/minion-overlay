@@ -332,6 +332,7 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
 
   const timed = isTimedSession(state.session?.sessionType);
   const cutoff = timed ? eliminationCutoff(qualiStage(state.session?.sessionType), listed.length) : null;
+  const timedSet = timed ? new Set(bestLapRanking(state).map((r) => r.carIndex)) : null;
   const feat = featuredCar(state, controls);
   const featCar = feat ? listed.find((c) => c.index === feat.carIndex && !OUT_STATUSES.has(c.lap.resultStatus)) : undefined;
   const rows: TowerRowVM[] = [...running, ...out].map((car, i) => {
@@ -347,6 +348,7 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
     return {
       carIndex: car.index,
       position: i + 1,
+      ...(timedSet && !isOut && !timedSet.has(car.index) ? { noTime: true } : {}),
       code: driverCode(car.participant.name),
       displayName: displaySurname(car.participant.name),
       teamName: team.name,
@@ -365,6 +367,9 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
     };
   });
 
+  // 탈락 구역은 그 안에 기록을 낸 차가 생긴 뒤부터 (카타르 Q1 시작 직후 14:14에는 없음; 2026-12-12 게임 녹화에서 시작부터 떠 있던 것)
+  const elimLive = cutoff !== null && rows.slice(cutoff).some((r) => !r.noTime && !r.out);
+  if (!elimLive) for (const r of rows) r.eliminated = false;
   const total = state.session?.totalLaps ?? 0;
   const lapNum = leader ? Math.min(leader.lap.currentLapNum, total || leader.lap.currentLapNum) : 0;
 
@@ -384,7 +389,7 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
       reason: feat.reason,
     } : null,
     clock: timed && state.session ? clockOf(state.session.sessionType, state.session.sessionTimeLeft) : null,
-    eliminationFrom: cutoff !== null && rows.length > cutoff ? cutoff + 1 : null,
+    eliminationFrom: elimLive && rows.length > cutoff! ? cutoff! + 1 : null,
     battle: null,
   };
 }

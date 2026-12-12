@@ -47,6 +47,8 @@ export type TowerBadge =
 export interface TowerRowVM {
   carIndex: number;
   position: number;
+  /** 퀄리·연습에서 이번 세션 기록이 아직 없음 (순위 칸 '–', 1위 빨강·▲▼ 없음) */
+  noTime?: boolean;
   code: string;
   displayName: string;
   teamName: string;
