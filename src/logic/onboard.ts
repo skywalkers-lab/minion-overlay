@@ -65,6 +65,8 @@ export function gaugeOf(car: CarState): CarGaugeVM | null {
 export function haloOf(state: RaceState, car: CarState, gauge: CarGaugeVM): HaloVM {
   const pos = car.lap?.carPosition ?? 0;
   const ahead = pos > 1 ? state.cars.find((c) => c.participant && c.lap?.carPosition === pos - 1) : undefined;
+  const behind = pos > 0 ? state.cars.find((c) => c.participant && c.lap?.carPosition === pos + 1 && (c.lap.resultStatus ?? 2) <= 3) : undefined;
+  const bGap = behind?.lap?.deltaToCarInFrontInMS ?? 0;
   return {
     id: `halo:${gauge.carIndex}`,
     gauge,
@@ -74,6 +76,8 @@ export function haloOf(state: RaceState, car: CarState, gauge: CarGaugeVM): Halo
       ahead: ahead ? pairDriver(ahead) : null,
       me: pairDriver(car),
       gap: ahead && (car.lap?.deltaToCarInFrontInMS ?? 0) > 0 ? `-${(car.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}` : null,
+      behind: behind ? pairDriver(behind) : null,
+      behindGap: behind && bGap > 0 ? `+${(bGap / 1000).toFixed(3)}` : null,
     },
   };
 }
@@ -160,6 +164,10 @@ export class OnboardDirector {
       const halo = gauge && onboard && car ? haloOf(state, car, gauge) : null;
       if (halo && car?.lap && turnAt) halo.turn = turnAt(car.lap.lapDistance);
       if (halo && car?.lap) halo.pair.gapTrend = halo.pair.gap ? this.trend(`a:${car.index}`, car.lap.deltaToCarInFrontInMS) : null;
+      if (halo && car?.lap) {
+        const pos = car.lap.carPosition; const b = state.cars.find((c) => c.participant && c.lap?.carPosition === pos + 1);
+        halo.pair.behindTrend = halo.pair.behindGap && b?.lap ? this.trend(`b:${car.index}`, b.lap.deltaToCarInFrontInMS) : null;
+      }
       if (halo && car && gauge && style === 'halo2') {
         halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null); halo.lower.mini = mini?.(car.index) ?? null;
         halo.lower.gapTrend = car.lap && car.lap.carPosition > 1 ? this.trend(`l:${car.index}`, car.lap.deltaToRaceLeaderInMS) : null;

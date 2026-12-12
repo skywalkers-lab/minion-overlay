@@ -908,13 +908,13 @@ function buildHaloKit(h, kit) {
   const pair = el('div', 'hk-pair');
   const pairRow = (cls) => { const r = el('div', `r ${cls}`); const p = el('b', 'p'); const lg = el('span', 'lg'); const cd = el('span', 'cd'); r.append(p, lg, cd); pair.append(r); return { r, p, lg, cd, key: '' }; };
   const ahead = pairRow('ahead'), me = pairRow('me');
-  const gap = el('div', 'hk-gap');
+  const gap = el('div', 'hk-gap'); const gap2 = el('div', 'hk-gap b');
   // TURN 칸 (그림 2: 흰 'TURN', 위에 휘어진 화살표, 아래 큰 번호). 번호는 배운 트랙 윤곽에서 찾은 추정값
   const turn = el('div', 'hk-turn');
   turn.innerHTML = '<svg class="ar" viewBox="0 0 40 36"><path d="M32 34 V19 C32 10 27 7 20 7 H13" /><path class="hd" d="M16 -2 L1 7.5 L16 17 Z"/></svg><b class="lb">TURN</b><b class="n"></b>';
-  hk.append(plate, ...slatL, ...slatR, capL, capR, batt, rpm, boost, ot, ...gears, spd, mph, pair, gap, turn);
+  hk.append(plate, ...slatL, ...slatR, capL, capR, batt, rpm, boost, ot, ...gears, spd, mph, pair, gap, gap2, turn);
   root.append(hk);
-  const c = { id: h.id, el: root, kit: true, turn, turnN: turn.querySelector('.n'), turnKey: '', spd, mph, boost, ot, battEmpty, slatL, slatR, capL, capR, rpm, gears, ahead, me, gapEl: gap, lit: { br: -1, th: -1 }, gear: null, low: null };
+  const c = { id: h.id, el: root, kit: true, turn, turnN: turn.querySelector('.n'), turnKey: '', spd, mph, boost, ot, battEmpty, slatL, slatR, capL, capR, rpm, gears, ahead, me, gapEl: gap, gap2El: gap2, lit: { br: -1, th: -1 }, gear: null, low: null };
   if (kit.lower) c.low = buildHaloLower(kit.lower, hk, plate);
   return c;
 }
@@ -1025,7 +1025,16 @@ function updateHaloKit(h, c) {
     if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
     else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
   };
-  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); c.gapEl.classList.toggle('tr-closing', h.pair.gapTrend === 'closing'); c.gapEl.classList.toggle('tr-growing', h.pair.gapTrend === 'growing'); }
+  if (h.pair) fillPairs(c, h.pair, fillPair);
+}
+// 헤일로 1 왼쪽 두 줄 (사용자 2026-12-12): 위 = 앞차와 간격(-), 아래 = 뒷차와 간격(+).
+// 1위면 위 줄이 나, 꼴찌면 아래 줄이 나. 색: 앞차 간격은 줄면 초록·벌어지면 노랑, 뒷차 간격은 반대 (줄면 노랑)
+function fillPairs(c, pr, fillPair) {
+  const top = pr.ahead ?? pr.me, bottom = pr.ahead ? (pr.behind ?? pr.me) : (pr.behind ?? null);
+  fillPair(c.ahead, top); fillPair(c.me, bottom);
+  const tr = (n, t, rev) => { const good = t === (rev ? 'growing' : 'closing'); n.classList.toggle('tr-closing', !!t && good); n.classList.toggle('tr-growing', !!t && !good); };
+  setText(c.gapEl, pr.ahead ? (pr.gap ?? '') : ''); tr(c.gapEl, pr.ahead ? pr.gapTrend : null, false);
+  if (c.gap2El) { const show = !!pr.behind; setText(c.gap2El, show ? (pr.behindGap ?? '') : ''); tr(c.gap2El, show ? pr.behindTrend : null, true); }
 }
 function renderHalo(h) {
   const layer = $('halo');
@@ -1116,7 +1125,7 @@ function renderHalo(h) {
     if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
     else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
   };
-  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); c.gapEl.classList.toggle('tr-closing', h.pair.gapTrend === 'closing'); c.gapEl.classList.toggle('tr-growing', h.pair.gapTrend === 'growing'); }
+  if (h.pair) fillPairs(c, h.pair, fillPair);
   if (c.gear !== g.gear) { c.gear = g.gear; c.gList.forEach((n, i) => n.classList.toggle('on', i === Math.max(0, g.gear))); }
   c.rpm.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, (g.rpm ?? 0) / 15000)));
 }

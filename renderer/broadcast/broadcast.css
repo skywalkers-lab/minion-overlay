@@ -1397,6 +1397,8 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 /* 끝낸 구간 = 랩 타이머 색 (사용자 2026-12-12) */
 .hk-lab.overall { background: #b23cff; } .hk-lab.pb { background: #2fd36b; } .hk-lab.slower { background: #ffd600; }
 /* 간격 색: 줄면 초록, 벌어지면 노랑 (헤일로 1 앞차 간격, 헤일로 2 선두와 간격) */
+/* 뒷차 간격: 아래 줄 높이 (줄 간격 60px을 -33° 돌린 만큼) */
+.hk-gap.b { left: 472px; top: 559px; }
 .hk-lgap.tr-closing, .hk-gap.tr-closing, .h-gap.tr-closing { color: #3fd34a; }
 .hk-lgap.tr-growing, .hk-gap.tr-growing, .h-gap.tr-growing { color: #f2cf1d; }
 .hk-time { left: 1599px; top: 773.6px; transform: translate(-50%, -50%) rotate(22deg) translate(0, 3px); font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 43.5px; color: #fad301; line-height: 1; white-space: nowrap; }

@@ -242,7 +242,9 @@ export interface HaloVM {
   position: number | null;
   aheadName: string | null;
   /** 왼쪽 두 줄 (사용자 참고 디자인): 앞차와 내 차 '순위 로고 약자' + 앞차와 간격(-0.750, 노랑) */
-  pair: { ahead: HaloPairDriverVM | null; me: HaloPairDriverVM; gap: string | null; /** 앞차와 간격 변화: 줄면 초록, 벌어지면 노랑 (사용자 2026-12-12) */ gapTrend?: 'closing' | 'growing' | null };
+  pair: { ahead: HaloPairDriverVM | null; me: HaloPairDriverVM; gap: string | null; /** 앞차와 간격 변화: 줄면 초록, 벌어지면 노랑 (사용자 2026-12-12) */ gapTrend?: 'closing' | 'growing' | null;
+    /** 뒷차 (사용자 2026-12-12: 헤일로 1 두 줄 = 앞차·뒷차). 뒷차 간격 '+0.512', 줄면 노랑·벌어지면 초록 (앞차와 반대) */
+    behind?: HaloPairDriverVM | null; behindGap?: string | null; behindTrend?: 'closing' | 'growing' | null };
   /** 아래쪽 호 (사용자 디자인 그림 2, 온보드 스타일 'halo2'일 때만) */
   lower?: HaloLowerVM;
   /** TURN 칸: 지금(또는 곧) 코너 번호와 방향. 배운 트랙 윤곽에서 찾은 추정 번호, 모르면 null */
