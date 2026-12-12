@@ -11,6 +11,22 @@ const LAYOUT_GROUPS = window.MINION_LAYOUT ?? [];
 
 // 창 크기에 맞춰 1920x1080 캔버스를 확대/축소 (OBS에서 1280x720 소스로 넣어도 동작).
 // 16:9가 아닌 화면(울트라와이드 모니터 위 인게임 오버레이 등)에서는 가운데에 둔다
+/** 긴 글자를 칸 폭에 맞춰 가로로만 줄인다 (긴 이름이 칸 밖으로 잘리던 것, 사용자 2026-12-12 전체 점검) */
+function squeeze(node, max, origin = '0 50%') {
+  const run = () => {
+    node.style.transform = ''; node.style.transformOrigin = origin; node.style.marginLeft = node.style.marginRight = '';
+    const w = node.scrollWidth;
+    if (w <= max) return;
+    node.style.transform = `scaleX(${(max / w).toFixed(4)})`;
+    // 레이아웃 폭도 줄여서 옆 칸을 밀어내지 않게 (transform은 자리 계산에 안 들어간다)
+    const d = max - w, o = origin.split(' ')[0];
+    if (o === '0' || o === '0%') node.style.marginRight = `${d}px`;
+    else if (o === '100%') node.style.marginLeft = `${d}px`;
+    else { node.style.marginLeft = node.style.marginRight = `${d / 2}px`; }
+  };
+  // 글꼴이 늦게 붙으면 처음 잰 폭이 작다 → 글꼴 준비 뒤에 한 번 더
+  requestAnimationFrame(run); document.fonts?.ready.then(() => requestAnimationFrame(run));
+}
 function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
   const dx = Math.max(0, (innerWidth - 1920 * s) / 2);
@@ -126,7 +142,9 @@ function renderValue(node, v, hide) {
       if (!v.tone && /^(No Time|Out Lap|In Lap|In Pit|Out)$/.test(v.text)) { key = `w:${v.text}`; build = () => node.append(el('span', 'tv', v.text)); break; }
     // fallthrough
     case 'gap': case 'lapped': case 'count':
-      key = `t:${v.text}:${v.tone ?? ''}`; build = () => { if (v.tone) node.append(el('span', `tone-${v.tone}`, v.text)); else node.append(v.text); }; break;
+      key = `t:${v.text}:${v.tone ?? ''}`;
+      // 긴 값(+1:02.345, +12 Laps)은 칸 폭에 맞춰 좁힌다: 타이어 글자를 밀어내던 것 (사용자 2026-12-12 전체 점검)
+      build = () => { const sp = el('span', `vt${v.tone ? ` tone-${v.tone}` : ''}`, v.text); node.append(sp); if (v.text.length >= 8) squeeze(sp, 82, '100% 50%'); }; break;
     case 'pit': // 레이스 피트 레인: 팀 색 IN PIT (VymaxCore)
       key = `p:${v.text}`; build = () => node.append(el('span', 'inpit', v.text)); break;
     case 'tyre':
@@ -685,7 +703,7 @@ function renderLapTimers(lt) {
     if (refKey !== slot.refKey) {
       slot.refKey = refKey;
       p.ref.innerHTML = '';
-      if (s.reference) p.ref.append(el('div', 't', s.reference.time), el('div', 'n', s.reference.name));
+      if (s.reference) { const rn = el('span', 'n', s.reference.name); p.ref.append(el('div', 't', s.reference.time), rn); squeeze(rn, 112, '50% 50%'); }
     }
     s.sectors.forEach((sec, i) => {
       const d = p.secEls[i];
@@ -829,9 +847,10 @@ function renderLiveSpeed(v) {
   if (lsCur.hn.textContent !== v.gauge.name) {
     setText(lsCur.hn, v.gauge.name);
     // 실측: 이름은 가운데 32px(대문자 23px). 긴 이름은 판 안(214px)에 들어오게 줄인다
-    const hn = lsCur.hn; hn.style.fontSize = '';
-    const w = textWidth(v.gauge.name, `700 32px Display`) * 1.02; // letter-spacing .02em
-    if (w > 214) hn.style.fontSize = `${(32 * 214 / w).toFixed(1)}px`;
+    // (캔버스 글꼴 측정은 글꼴이 늦게 붙으면 작게 재서 VERSTAPPEN이 양쪽으로 잘렸다 → 실제 폭으로 줄임)
+    const hn = lsCur.hn; Object.assign(hn.style, { left: '50%', right: 'auto', width: 'max-content', transform: 'translateX(-50%)' });
+    const fitHn = () => { const w = hn.offsetWidth; hn.style.transform = `translateX(-50%)${w > 214 ? ` scaleX(${(214 / w).toFixed(4)})` : ''}`; };
+    requestAnimationFrame(fitHn); document.fonts?.ready.then(() => requestAnimationFrame(fitHn));
   }
   lsCur.hn.style.color = v.gauge.teamColor;
   setText(lsCur.kv, String(v.gauge.speedKmh));
@@ -1325,7 +1344,7 @@ function duelSide(d, side) {
   const pills = el('div', `du-pills ${side}`);
   const boost = el('i', 'pill', 'BOOST'); const ot = el('i', 'pill', 'OVERTAKE');
   pills.append(boost, ot);
-  const bat = el('div', `du-bat ${side}`); const fill = el('i'); bat.append(fill, boltEl('bb'));
+  const bat = el('div', `du-bat ${side}`); const fill = el('i', 'f'); bat.append(fill, boltEl('du-bolt'));
   return { head, pills, bat, fill, pos, boost, ot };
 }
 // ───────── BATTERY POWER 바 (사용자 참고 디자인, 2026-12-10) ─────────
@@ -1370,7 +1389,7 @@ function renderBatteryBar(c) {
   c.cars.forEach((d, i) => {
     setText(bbCur.pos[i], String(d.position));
     const pct = d.battery;
-    bbCur.vals[i].innerHTML = pct == null ? '–' : `${pct}<small>%</small>`;
+    bbCur.vals[i].innerHTML = pct == null ? '–' : `${pct}<small>%</small>`; bbCur.vals[i].classList.toggle('w3', pct != null && pct >= 100);
     bbCur.empty[i].style.height = `${pct == null ? 100 : 100 - Math.max(0, Math.min(100, pct))}%`;
   });
 }
@@ -1398,7 +1417,7 @@ function renderBatteryDuel(c) {
     const s = duelCur.sides[i];
     setText(s.pos, String(d.position));
     const pct = d.battery;
-    duelCur.vals[i].innerHTML = pct == null ? '–' : `${pct}<small>%</small>`;
+    duelCur.vals[i].innerHTML = pct == null ? '–' : `${pct}<small>%</small>`; duelCur.vals[i].classList.toggle('w3', pct != null && pct >= 100);
     s.fill.style.transform = `scaleY(${pct == null ? 0 : Math.max(0, Math.min(1, pct / 100))})`;
     s.boost.classList.toggle('on', !!d.boost);
     setClass(s.ot, `pill ${d.overtake === 'active' ? 'active' : d.overtake === 'available' ? 'avail' : ''}`);
@@ -1665,7 +1684,7 @@ function pstMake(p) {
   const head = el('div', 'pst-head');
   const logo = el('span', 'pst-logo');
   if (teamLogoOk.get(p.teamKey)) { const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); } else logo.append(el('i', 'chip'));
-  head.append(el('b', 'pst-pos', String(p.position)), logo, el('span', 'pst-name', p.lastName));
+  const nm = el('span', 'pst-name', p.lastName); head.append(el('b', 'pst-pos', String(p.position)), logo, nm); squeeze(nm, 170);
   const body = el('div', 'pst-body');
   body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));
   root.append(head, body);
@@ -1746,7 +1765,7 @@ function didInfo(info) {
     if (info.tyre) { const t = el('div', 'did-tyre'); t.append(el('div', `c t-${DID_TYRE[info.tyre] ?? 'hard'}`, info.tyre), el('div', 'lab', 'TYRE')); box.append(t); }
   } else if (info.kind === 'story') {
     box.append(el('div', 'hd', 'RACE STORY'));
-    const row = el('div', 'did-st'); row.append(el('span', 'lab', 'STARTED:'), ...ordSplit(info.started), el('span', 'lab gap', 'NOW:'), ...ordSplit(info.now)); box.append(row);
+    const row = el('div', 'did-st'); const now = el('span', 'st-now'); now.append(...ordSplit(info.now)); row.append(el('span', 'lab', 'STARTED:'), ...ordSplit(info.started), el('span', 'lab gap', 'NOW:'), now); box.append(row);
   } else if (info.kind === 'tyre') {
     const a = el('div', 'did-cell'); a.append(el('div', `c t-${DID_TYRE[info.compound] ?? 'hard'}`, info.compound), el('div', 'lab', 'CURRENT TYRE'));
     box.append(a);
@@ -1759,7 +1778,8 @@ function gbSide(d, side) {
   const s = el('div', `gb-side ${side}`); s.style.setProperty('--team', d.teamColor);
   const team = el('div', 'did-team', d.teamName);
   { const img = el('img'); img.onerror = () => img.remove(); img.src = `/assets/teams/${d.teamKey}.png`; if (side === 'b') team.prepend(img); else team.append(img); }
-  const txt = el('div', 'did-txt'); txt.append(el('div', 'did-first', d.firstName.toUpperCase()), el('div', 'did-last', d.lastName), team);
+  const last = el('div', 'did-last', d.lastName); const txt = el('div', 'did-txt'); txt.append(el('div', 'did-first', d.firstName.toUpperCase()), last, team);
+  last.style.whiteSpace = 'nowrap'; last.style.width = 'max-content'; if (side === 'b') last.style.marginLeft = 'auto'; squeeze(last, 236, side === 'b' ? '100% 50%' : '0 50%');
   const pos = el('div', `did-pos${d.position === 1 ? ' red' : ''}`, String(d.position));
   if (side === 'a') s.append(pos, txt); else s.append(txt, pos);
   return s;
@@ -1778,6 +1798,16 @@ function gbBuild(v, layer, key) {
   const cur = { id: v.id, el: root, info: mid, key, gb: { mid, val } };
   return cur;
 }
+// 순위 숫자 갱신: 기존 숫자는 위로 나가고 새 숫자가 아래에서 올라온다 (랩 타이머 순위와 같은 움직임)
+function didRoll(box, text) {
+  if (box.dataset.v === text) return;
+  box.dataset.v = text;
+  const old = el('span', 'roll-out'); old.append(...[...box.childNodes]);
+  const nu = el('span', 'roll-in'); nu.append(...(box.classList.contains('st-now') ? ordSplit(text) : [text]));
+  box.append(old, nu); setTimeout(() => old.remove(), 200);
+  nu.addEventListener('animationend', () => { nu.replaceWith(...nu.childNodes); }, { once: true });
+}
+function didSetPos(box, text) { if (box) { if (!box.dataset.v) box.dataset.v = box.textContent; didRoll(box, text); } }
 function renderDriverId(v) {
   const layer = $('driverId');
   if (didCur && (!v || v.id !== didCur.id)) { const old = didCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); didCur = null; }
@@ -1786,7 +1816,16 @@ function renderDriverId(v) {
   if (didCur) {
     didCur.lastV = v;
     if (didCur.gb && v.info?.kind === 'duel') { if (didCur.key !== key) { const n = gbVal(v.info); didCur.gb.val.replaceWith(n); didCur.gb.val = n; didCur.key = key; } return; }
-    if (didCur.key !== '' && didCur.key !== key && v.info) { const n = didInfo(v.info); didCur.info.replaceWith(n); didCur.info = n; didCur.key = key; }
+    didSetPos(didCur.el.querySelector('.did-plate > .did-pos'), String(v.position));
+    didCur.el.classList.toggle('p1', v.position === 1);
+    if (didCur.key !== '' && didCur.key !== key && v.info) {
+      const old = didCur.key ? JSON.parse(didCur.key) : null;
+      const nowEl = didCur.info.querySelector('.st-now');
+      // 스토리에서 NOW 순위만 바뀌면 랩 타이머 순위처럼 숫자를 위로 넘긴다
+      if (nowEl && old?.kind === 'story' && v.info.kind === 'story' && old.started === v.info.started) didRoll(nowEl, v.info.now);
+      else { const n = didInfo(v.info); n.style.animation = 'none'; didCur.info.replaceWith(n); didCur.info = n; }
+      didCur.key = key;
+    }
     return;
   }
   if (v.info?.kind === 'duel') { didCur = gbBuild(v, layer, key); return; }

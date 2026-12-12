@@ -377,7 +377,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-ref { margin-left: auto; padding-right: 21px; text-align: center; line-height: 1.1; animation: lt-fade 200ms both; }
 .lt-ref:empty { display: none; }
 .lt-ref .t { display: inline-block; font-size: 20.6px; font-weight: 700; letter-spacing: 0; } /* FP3 실측: 56.255 = 80×14, VERSTAPPEN 위 가운데 */
-.lt-ref .n { font-size: 17.6px; color: rgba(255,255,255,.72); font-weight: 700; letter-spacing: .01em; }
+.lt-ref .n { display: inline-block; white-space: nowrap; font-size: 17.6px; color: rgba(255,255,255,.72); font-weight: 700; letter-spacing: .01em; }
 /* 연습: 섹터 통과 때 큰 숫자 자리에 차이 (FP2 실측: 앞서면 초록 #3fd34a, 뒤지면 노랑 #f5c400) */
 .lt-slot.big-delta.faster .lt-time span:last-child { color: #3fd34a !important; }
 .lt-slot.big-delta.slower .lt-time span:last-child { color: #f5c400 !important; }
@@ -1099,7 +1099,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .du-h .lg { width: 30px; height: 22px; display: grid; place-items: center; }
 .du-h .lg img { max-width: 30px; max-height: 22px; }
 .du-h.a .lg:not(:has(img)), .du-h.b .lg:not(:has(img)) { width: 8px; height: 22px; }
-.du-body { height: 88px; background: #24222e; display: grid; grid-template-columns: 150px 32px 1fr 32px 150px; align-items: center; column-gap: 24px; padding: 0 19px; box-sizing: border-box; }
+.du-body { height: 88px; background: #24222e; display: grid; grid-template-columns: 150px 32px minmax(0, 1fr) 32px 150px; align-items: center; column-gap: 24px; padding: 0 19px; box-sizing: border-box; }
 .du-pills { display: flex; flex-direction: column; gap: 5px; }
 .du-pills .pill { display: block; height: 17px; line-height: 18px; text-align: center; font-style: normal; font-size: 12px; letter-spacing: .14em; color: #8b8a93; background: #37363f; border-radius: 3px; box-sizing: border-box; }
 .du-pills .pill.on { color: #fff; background: rgba(60,140,255,.55); }
@@ -1107,12 +1107,14 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .du-pills .pill.active { color: #5df06a; background: #12341a; border: 2px solid #3ecf4a; line-height: 14px; }
 .du-bat { position: relative; width: 32px; height: 64px; margin-top: 6px; border: 2px solid #9fdcec; border-radius: 4px; box-sizing: border-box; overflow: hidden; }
 .du-bat::before { content: ''; position: absolute; left: 9px; top: -8px; width: 10px; height: 5px; background: #9fdcec; border-radius: 2px 2px 0 0; }
-.du-bat i { position: absolute; left: 2px; right: 2px; bottom: 2px; top: 2px; background: linear-gradient(#5dc6e2, #2f9fc2); transform-origin: 50% 100%; transition: transform .3s; }
-.du-bat .bb { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #e8fbff; line-height: 0; }
+/* 채움 칸만 (번개 아이콘 <i>까지 꽉 찬 색으로 덮어서 잔량이 늘 100%로 보였다, 사용자 2026-12-12) */
+.du-bat i.f { position: absolute; left: 2px; right: 2px; bottom: 2px; top: 2px; background: linear-gradient(#5dc6e2, #2f9fc2); transform-origin: 50% 100%; transition: transform .3s; }
+.du-bat .du-bolt { z-index: 1; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #e8fbff; line-height: 0; }
 .du-mid { text-align: center; }
 .du-mid .lbl { font-weight: 400; font-size: 17px; letter-spacing: .02em; margin-bottom: 2px; }
 .du-nums { display: flex; justify-content: center; align-items: baseline; gap: 14px; }
-.du-nums .v { font-size: 33px; line-height: 36px; min-width: 70px; font-variant-numeric: tabular-nums; }
+.du-nums .v { font-size: 33px; line-height: 36px; min-width: 70px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.du-nums .v.w3 { font-size: 27px; letter-spacing: -.03em; min-width: 0; }
 .du-nums .v:first-child { text-align: right; } .du-nums .v:last-child { text-align: left; }
 .du-nums .v small { font-size: 20px; margin-left: 1px; }
 .du-nums .bolt { color: #7fd8f0; line-height: 0; } .du-nums .bolt svg { width: 13px; height: 24px; }
@@ -1275,7 +1277,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .pst-logo { display: grid; place-items: center; }
 .pst-logo img { max-width: 26px; max-height: 22px; object-fit: contain; }
 .pst-logo .chip { width: 6px; height: 22px; background: var(--team, #888); }
-.pst-name { padding-left: 2px; font-weight: 700; font-size: 22px; letter-spacing: .01em; }
+.pst-name { justify-self: start; white-space: nowrap; padding-left: 2px; font-weight: 700; font-size: 22px; letter-spacing: .01em; }
 .pst-body { height: 86px; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 0 18px 0 30px; }
 .pst-label { font-weight: 400; font-size: 21px; line-height: 24px; color: #e9e9ee; white-space: nowrap; }
 .pst-time { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 42px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -1284,6 +1286,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 /* 레이스 간격·리더 차이 값: 라스베이거스 1080p 실측 "+0.4" 폭 46px — 퀄리 랩타임처럼 좁히지 않는다 */
 .row.mode-interval .val, .row.mode-leader .val { transform: none; letter-spacing: 0; margin-left: 0; padding-right: 1px; }
 /* 방금 마친 개인 최고 랩(초록)·전체 최고(보라): 브라질 FP3 1390s 실측 글자 색 #b1deba */
+.row .val .vt { display: inline-block; }
 .row .val .tone-pb { color: #b1deba; } .row .val .tone-ob { color: #c77dff; }
 .row.mode-qualifying .val { padding-right: 0; margin-right: -2px; } /* 실측: 랩타임·갭 오른쪽 끝 305–306 (카타르·FP3) */
 /* 연습 랩 타이머 (브라질 FP3 1392s 실측): 큰 숫자는 칸 왼쪽에서 90px을 중심으로, 높이 28px, 좁히지 않음.
@@ -1328,7 +1331,9 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .bb-bat .bolt svg, .bb-mid .bolt svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .bb-mid { position: absolute; left: 30px; right: 30px; top: 0; height: 100%; text-align: center; }
 .bb-mid .lbl { margin-top: 15px; font-size: 15.6px; font-weight: 400; letter-spacing: .01em; line-height: 1; }
-.bb-mid .nums { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 13px; padding-left: 11px; }
+.bb-mid .nums { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 13px; padding-left: 6px; white-space: nowrap; }
+/* 100%(세 자리)이면 양쪽 배터리 칸과 겹쳐서 줄인다 (사용자 2026-12-12) */
+.bb-mid .v.w3 { font-size: 30px; letter-spacing: -.03em; }
 .bb-mid .v { font-weight: 700; font-size: 37px; line-height: 1; letter-spacing: -.01em; }
 .bb-mid .v small { font-size: .5em; margin-left: 1px; }
 .bb-mid .bolt { width: 20px; height: 30px; color: #5fc4e2; transform: skewX(-12deg); }
@@ -1479,7 +1484,7 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .did { transition: transform 270ms cubic-bezier(.4,0,.2,1); }
 .did.morph-pre { transform: translateX(157px); } /* 차 번호 카드로 먼저 (가운데 맞춤), 약 2.8초 뒤 레이스 스토리로 넓어진다 */
 .did-info.gone { position: absolute; right: 0; top: 0; animation: did-out 220ms linear both; }
-.did-info.k-story { width: 330px; padding-right: 33px; box-sizing: content-box; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 2px; }
+.did-info.k-story { min-width: 330px; flex: none; padding-right: 33px; box-sizing: content-box; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 2px; }
 /* Race Story.mp4 (사용자 2026-12-12) 실측, 판 793×88 기준: RACE STORY 대문자 y7–19 / STARTED: y46–59 / 숫자 KH 굵게 높이 37 (y36–73), TH 17 (y39–56) */
 .did-info.k-story .hd { color: #e2dc3a; font-size: 18.5px; line-height: 20px; margin-top: 3px; transform: translateX(22px); }
 .did-info.k-story .did-st { display: flex; align-items: flex-start; white-space: nowrap; margin-top: 0; height: 60px; }
@@ -1528,3 +1533,13 @@ body.has-timing-sponsor .did-tag { display: flex; }
 /* 닦아내기 상자는 글자보다 넉넉히 (inset 0이면 줄 높이 밖으로 나온 큰 숫자 위아래가 잘렸다, 사용자 2026-12-12) */
 @keyframes cl-in { from { clip-path: inset(-40px 100% -40px -20px); opacity: .6; } to { clip-path: inset(-40px -40px -40px -20px); opacity: 1; } }
 @keyframes cl-out { from { clip-path: inset(-40px -40px -40px -20px); } to { clip-path: inset(-40px 100% -40px -20px); } }
+/* 드라이버 카드 순위·레이스 스토리 NOW 실시간 갱신: 숫자가 위로 넘어가고 새 숫자가 아래에서 올라옴 */
+.did-plate > .did-pos { overflow: hidden; }
+.did-plate > .did-pos > span { grid-area: 1 / 1; }
+.did-info.k-story .st-now { position: relative; display: flex; align-items: flex-start; overflow: hidden; height: 70px; margin-top: -10px; padding: 10px 8px 0 0; margin-right: -8px; box-sizing: border-box; }
+.did-info.k-story .st-now > .roll-in, .did-info.k-story .st-now > .roll-out { display: flex; align-items: flex-start; }
+.did-info.k-story .st-now > .roll-out { position: absolute; left: 0; top: 10px; }
+.did-plate .roll-in { animation: did-roll-in 160ms ease-out both; }
+.did-plate .roll-out { animation: did-roll-out 160ms ease-in both; }
+@keyframes did-roll-in { from { transform: translateY(72px); } to { transform: none; } }
+@keyframes did-roll-out { from { transform: none; } to { transform: translateY(-72px); } }

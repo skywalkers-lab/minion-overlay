@@ -65,10 +65,14 @@ test('pit stop timer: stacks up to 4, newest at the bottom; full stack waits for
   const go = (t: number, inLane: number[]) => d.build(state(t, cars.map((c, i) => inLane.includes(i) ? { ...c, pit: 1, lane: 1000 } : c)));
   assert.deepEqual(go(10, [0])!.map((v) => v.position), [9]);
   assert.deepEqual(go(11, [0, 1])!.map((v) => v.position), [9, 3]); // 새 차는 아래
-  assert.deepEqual(go(12, [0, 1, 2, 3])!.map((v) => v.position), [9, 3, 1, 7]); // 같은 순간이면 순위 순
+  // 같은 순간에 둘이 들어오면 순위 순으로, 한 번에 하나씩 (admitGapMs)
+  assert.deepEqual(go(12, [0, 1, 2, 3])!.map((v) => v.position), [9, 3, 1]);
+  assert.deepEqual(go(12.3, [0, 1, 2, 3])!.map((v) => v.position), [9, 3, 1]);
+  assert.deepEqual(go(12.8, [0, 1, 2, 3])!.map((v) => v.position), [9, 3, 1, 7]);
   assert.deepEqual(go(13, [0, 1, 2, 3, 4])!.map((v) => v.position), [9, 3, 1, 7]); // 5번째는 대기
-  // 첫 차가 레인을 나감 → 최종 값 표시 중이면 그 칸을 내준다
-  const v = go(14, [1, 2, 3, 4])!;
+  // 첫 차가 레인을 나감 → 최종 값을 잠깐(minHoldBeforeEvictMs) 보여 준 뒤 그 칸을 내준다
+  assert.deepEqual(go(14, [1, 2, 3, 4])!.map((x) => x.position), [9, 3, 1, 7]);
+  const v = go(14 + PIT_STOP_TIMER.minHoldBeforeEvictMs / 1000 + 0.1, [1, 2, 3, 4])!;
   assert.deepEqual(v.map((x) => x.position), [3, 1, 7, 5]);
 });
 

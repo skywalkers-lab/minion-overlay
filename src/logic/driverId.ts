@@ -86,7 +86,13 @@ export class DriverIdDirector {
     // 보여 주는 동안 칸 종류는 처음 고른 것으로 고정하고 값만 갱신한다
     let info = driverIdInfo(state, this.car);
     if (this.infoKind === null) this.infoKind = info?.kind ?? 'none';
-    if ((info?.kind ?? 'none') !== this.infoKind) info = this.lastInfo;
+    if ((info?.kind ?? 'none') !== this.infoKind) {
+      // 레이스 스토리는 순위가 바뀌어 조건(3계단)을 벗어나도 NOW를 실시간으로 갱신 (사용자 2026-12-12)
+      const lap = car.lap;
+      info = this.infoKind === 'story' && lap.gridPosition > 0 && lap.carPosition > 0
+        ? { kind: 'story', started: ordinal(lap.gridPosition), now: ordinal(lap.carPosition), raceNumber: car.participant.raceNumber || undefined }
+        : this.lastInfo;
+    }
     // AE Live Gap: 간격이 벌어지면 노랑, 줄면 초록 (값이 바뀐 뒤 계속 그 색)
     if (info?.kind === 'gap' || info?.kind === 'duel') {
       const v = parseFloat(info.value);

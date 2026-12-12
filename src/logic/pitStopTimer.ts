@@ -22,6 +22,10 @@ export const PIT_STOP_TIMER = {
   stopShowMs: 4000,
   /** 동시에 쌓는 최대 개수 */
   maxStack: 4,
+  /** 새 타이머끼리 최소 간격 (여러 대가 한꺼번에 들어와도 하나씩 차례로; 사용자 2026-12-12 '와다다다') */
+  admitGapMs: 700,
+  /** 꽉 찼을 때, 레인을 나가 마지막 값을 보여 주는 칸은 이만큼은 보여 준 뒤에야 비운다 */
+  minHoldBeforeEvictMs: 1500,
 } as const;
 
 function isRace(state: RaceState): boolean {
@@ -99,6 +103,7 @@ class PitEntry {
 export class PitStopTimerDirector {
   private entries: PitEntry[] = [];
   private seq = 0;
+  private lastAdmit = -Infinity;
 
   /**
    * 위에서 아래로 (먼저 들어온 차 → 새로 들어온 차). 없으면 null.
@@ -107,6 +112,7 @@ export class PitStopTimerDirector {
   build(state: RaceState, focus: number | null = null): PitStopTimerVM[] | null {
     if (!isRace(state)) { this.entries = []; return null; }
     const now = state.sessionTime;
+    if (now < this.lastAdmit) this.lastAdmit = -Infinity; // 리플레이 되감기
     const out: PitStopTimerVM[] = [];
     const keep: PitEntry[] = [];
     for (const e of this.entries) {
@@ -121,20 +127,24 @@ export class PitStopTimerDirector {
       .filter((c) => inLane(c) && !have.has(c.index) && (c.lap?.carPosition ?? 0) > 0)
       .sort((a, b) => (a.index === focus ? -1 : b.index === focus ? 1 : a.lap!.carPosition - b.lap!.carPosition));
     for (const c of fresh) {
+      if ((now - this.lastAdmit) * 1000 < PIT_STOP_TIMER.admitGapMs) break; // 다음 차는 조금 뒤에
       // 같은 차가 레인을 나간 뒤 보여주던 값이 남아 있으면 지우고 새로
       const old = this.entries.findIndex((e) => e.carIndex === c.index);
       if (old >= 0) { this.entries.splice(old, 1); out.splice(old, 1); }
       if (this.entries.length >= PIT_STOP_TIMER.maxStack) {
         // 이미 나간 차(마지막 값 표시 중) → 가장 오래된 차 순으로 비운다. 비추는 차는 남긴다.
-        let drop = this.entries.findIndex((e) => e.leftAt !== null && e.carIndex !== focus);
-        if (drop < 0) drop = this.entries.findIndex((e) => e.carIndex !== focus);
-        if (drop < 0 || c.index !== focus && this.entries.every((e) => e.leftAt === null)) continue; // 꽉 차면 새 차는 기다린다
+        // 마지막 값은 minHoldBeforeEvictMs 동안은 보여 준다 (곧바로 비우면 칸이 깜빡이며 바뀐다)
+        const evictable = (e: PitEntry) => e.leftAt !== null && (now - e.leftAt) * 1000 >= PIT_STOP_TIMER.minHoldBeforeEvictMs;
+        let drop = this.entries.findIndex((e) => evictable(e) && e.carIndex !== focus);
+        if (drop < 0 && c.index === focus) drop = this.entries.findIndex((e) => e.carIndex !== focus);
+        if (drop < 0) continue; // 꽉 차면 새 차는 기다린다
         this.entries.splice(drop, 1); out.splice(drop, 1);
       }
       const e = new PitEntry(c.index, `pst:${++this.seq}`, now);
       const vm = e.build(state);
       if (!vm) continue;
       this.entries.push(e); out.push(vm);
+      this.lastAdmit = now;
     }
     return out.length ? out : null;
   }
