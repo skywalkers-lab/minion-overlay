@@ -183,12 +183,13 @@ class Row {
     }
     const now = performance.now();
     // ▲▼: 레이스(06_tower_swap)·연습(FP3)만. 퀄리 중계에는 없음. 기록 없는 차, 세션 전환처럼 한꺼번에 바뀔 때는 생략
-    if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk) {
+    // 몬자 레이스 게임 녹화(f_00008·f_00094·f_00100): 풀네임 모드·배틀 행에서는 실제 중계처럼 순위 숫자를 그대로 둔다
+    if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk && t.mode !== 'names' && battle !== true) {
       this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
       this.fxUntil = now + 3000; // ▲▼ 약 3초 유지 (06_tower_swap)
     }
     this.prevPos = r.position;
-    const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
+    const fx = this.fxUntil > now && t.mode !== 'names' && battle !== true ? ` ${this.fxClass}` : '';
     if (this.mode !== t.mode) {
       // 모드 전환: 값·이름·타이어가 0.4초에 걸쳐 새로 떠오른다 (VymaxCore inertia 250/s, 처음 그릴 때는 생략)
       if (this.mode !== undefined) { this.li.classList.remove('mswap'); void this.li.offsetWidth; this.mswapUntil = now + 400; }
