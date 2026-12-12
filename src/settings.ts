@@ -94,16 +94,16 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
   { id: 'tower', label: '순위표', sel: ['tower'], box: [92, 44, 245, 990] },
   { id: 'lapTimer', label: '랩 타이머·결과 카드', sel: ['lapTimers', 'resultCard'], box: [388, 880, 1144, 150] },
   { id: 'banners', label: '알림 배너 (리더·페널티·패스티스트 랩·섹터)', sel: ['topBanner', 'sectorFlag'], box: [380, 30, 1160, 110] },
-  { id: 'lapsToGo', label: 'LAPS TO GO', sel: ['lapsToGo'], box: [1540, 40, 330, 90] },
+  { id: 'lapsToGo', label: 'LAPS TO GO', sel: ['lapsToGo'], box: [796, 45, 329, 63] }, // 실제 위치 (화면 가운데). 예전 값 1540은 오른쪽이라 배치 화면 표시가 실제와 달랐다
   { id: 'pitTimer', label: '피트박스 타이머·SC 피트 손실', sel: ['pitStopTimer', 'scPitLoss'], box: [1583, 495, 247, 538] },
   // 헤일로와 속도 상자는 따로 옮긴다: 한 묶음일 때 헤일로를 내리면 속도 상자도 같이 내려가 MPH 줄이 화면 밖으로 잘렸다 (게임 녹화 2건, 약 127px)
   { id: 'telemetry', label: '헤일로 HUD', sel: ['halo'], box: [700, 300, 780, 460] },
   { id: 'liveSpeed', label: 'LIVE SPEED 상자', sel: ['liveSpeed'], box: [1586, 752, 244, 214] },
   { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
   { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
-  { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1480, 560, 400, 300] },
+  { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1540, 300, 340, 340] },
   { id: 'corner', label: '코너 표시기 (TURN 번호)', sel: ['cornerLabel'], box: [1400, 984, 160, 46] },
-  { id: 'teamRadio', label: '팀 라디오', sel: ['teamRadio'], box: [1300, 700, 560, 200] },
+  { id: 'teamRadio', label: '팀 라디오', sel: ['teamRadio'], box: [1584, 464, 255, 336] },
   { id: 'info', label: '정보 카드 (피트 창·섹터 최고·스피드 트랩·세션 정보)', sel: ['pitWindow', 'fastestSectors', 'speedTrap', 'sessionInfo'], box: [560, 260, 800, 500] },
 ];
 
