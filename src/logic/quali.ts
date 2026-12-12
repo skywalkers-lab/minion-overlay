@@ -56,7 +56,7 @@ export interface RankedLap {
 export function bestLapRanking(state: RaceState): RankedLap[] {
   const out: RankedLap[] = [];
   for (const car of state.cars) {
-    if (!car.participant) continue;
+    if (!car.participant || !car.timing) continue;
     const b = bestLap(car.timing);
     if (b) out.push({ carIndex: car.index, lap: b });
   }

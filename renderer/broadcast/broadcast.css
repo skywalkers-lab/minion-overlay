@@ -1299,12 +1299,12 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
    바 1006×88 #113745, 위 TAG 탭 203×44 (2px 위). 왼쪽 순위 큰 숫자·이름 세 줄, 가운데 배터리 두 개(30×70) 사이 BATTERY POWER·두 %.
    등장·퇴장은 라스베이거스 배틀 카드와 같은 플립인·하프톤 식음 */
 .bb-layer { position: absolute; left: 457px; top: 945px; }
-.bb { position: absolute; left: 0; top: 0; width: 1006px; height: 88px; color: #fff; }
-.bb.leaving { animation: fade-out 200ms linear both; }
+.bb { position: absolute; left: 0; top: 0; width: 1006px; height: 88px; color: #fff; --team: #1b6d8a; }
+.bb.leaving { animation: did-out 230ms linear both; } /* Race Story 퇴장: 흐려지며 7f */
 .bb-tag { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; width: 220px; height: 44px; box-sizing: border-box; padding: 11px 0 0 10px; /* 로고 22px 높이 = 200px 폭: 203px 칸에서 오른쪽이 삐져나왔다 (사용자 지적) */ background: #000; display: none; }
 .bb-tag img { height: 22px; }
 body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
-.bb-body { position: relative; height: 100%; background: #113745; overflow: hidden; transform-origin: 50% 100%; animation: flip-in 250ms var(--out) both; }
+.bb-body { position: relative; height: 100%; background: #113745; overflow: hidden; animation: did-in 330ms var(--out) 40ms both; } /* Race Story 등장 (사용자 2026-12-12) */
 .bb-body .bb-led { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-color: #1b6d8a; background-image: radial-gradient(circle, rgba(0,0,0,.5) 38%, transparent 42%); background-size: 5px 5px;
   mix-blend-mode: screen; animation: led-cool 150ms linear both; animation-delay: 250ms; }
 .bb-side { position: absolute; top: 0; height: 100%; }
@@ -1428,7 +1428,12 @@ body.has-timing-sponsor .did-tag { display: flex; }
 @keyframes did-tag { from { opacity: 0; } }
 /* AE 등장 20f@50fps: 기운 판이 오른쪽에서 흐리게 나타나 펴지며 진해지고(0–400ms), 글자는 뒤따라 밝아짐, 순위 칸은 사선으로 닦임 */
 .did-plate { position: relative; min-width: var(--w); height: 88px; display: flex; overflow: hidden;
-  background: linear-gradient(90deg, rgba(30, 31, 37, .96) 70%, rgba(24, 25, 31, .9)); animation: did-in 400ms var(--out) both; }
+  background: linear-gradient(90deg, rgba(30, 31, 37, .96) 70%, rgba(24, 25, 31, .9)); animation: did-in 330ms var(--out) 40ms both;
+  transition: min-width 270ms cubic-bezier(.4,0,.2,1); }
+/* Race Story.mp4 (사용자 2026-12-12): 팀 색으로 물든 기울어진 판이 펴지며(약 10f) 들어오고, 약 0.3초 뒤 색이 빠진다. 배터리 비교에도 같은 등장·퇴장 */
+.did-plate::after, .bb-body::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: color-mix(in srgb, var(--team, #e8002d) 55%, #1e1f25);
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 2px, transparent 2px 9px); animation: did-tint 480ms linear 40ms both; }
+@keyframes did-tint { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes did-in { 0% { opacity: 0; clip-path: polygon(calc(30% + 88px) 0, 82% 0, calc(82% - 88px) 100%, 30% 100%); } 45% { opacity: .8; } 100% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
 .did-pos { flex: none; width: 77px; color: #fff; display: grid; place-items: center; font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 38px; /* AE 원본: 순위 = KH Interference Bold (사용자 2026-12-12) */ padding-top: 3px; box-sizing: border-box; }
 .did.p1 .did-pos { background: #e10600; animation: did-pos 260ms var(--out) 160ms both; }
@@ -1439,12 +1444,12 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .did-last { font-weight: 700; font-size: 32px; line-height: 32px; color: var(--team); letter-spacing: -.005em; white-space: nowrap; }
 .did-team { display: flex; align-items: center; gap: 10px; font-size: 17.5px; line-height: 22px; color: #e8e8ee; white-space: nowrap; }
 .did-team img { height: 22px; } /* AE·중계 모두 팀 로고 원래 색 */
-.did.leaving { animation: did-out 200ms linear both; } /* AE 퇴장: 흐려지며 10f */
+.did.leaving { animation: did-out 230ms linear both; } /* AE 퇴장: 흐려지며 10f */
 @keyframes did-out { to { opacity: 0; filter: blur(2px); } }
 /* 오른쪽 칸 */
 .did-info { position: relative; margin-left: auto; flex: none; height: 100%; display: flex; align-items: center; justify-content: flex-end; color: #f2f2f6; animation: did-txt 220ms linear 220ms both; }
 .did-info .lab { font-size: 18px; line-height: 20px; color: #e8e8ee; white-space: nowrap; }
-.did-info.k-leader { padding-right: 34px; font-weight: 700; font-size: 36px; letter-spacing: -.01em; }
+.did-info.k-leader { padding-right: 34px; font-weight: 400; font-size: 35px; letter-spacing: 0; -webkit-text-stroke: 1px currentColor; } /* AE 원본: Display Regular + 가짜 굵게 (Bold보다 획이 가늘다, 사용자 2026-12-12) */
 .did-info.k-leader .g { color: #c3c3ca; margin-left: .25em; }
 .did-info.k-gap { width: 250px; justify-content: center; }
 .did-info.k-gap.with-tyre { width: 367px; justify-content: flex-start; }
@@ -1471,12 +1476,33 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .did-cell .c { font-weight: 700; font-size: 25px; line-height: 26px; }
 .did-cell.age { width: 155px; }
 .did-cell .n b { font-weight: 700; font-size: 25px; } .did-cell .n span { font-size: 19px; }
-.did-info.k-story { width: 330px; padding-right: 30px; box-sizing: content-box; flex-direction: column; justify-content: center; align-items: center; }
-.did-info.k-story .hd { color: #f0e04a; font-size: 19px; line-height: 20px; }
-.did-info.k-story .did-st { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.did-info.k-story .did-st b { font-family: 'Position', 'Display'; font-weight: 700; font-size: 38px; line-height: 40px; } /* AE: 순위 숫자 KH Interference Bold */
-.did-info.k-story .did-st sup { font-family: 'Position', 'Display'; font-weight: 700; font-size: 20px; position: relative; top: -14px; margin-left: -4px; }
-.did-info.k-story .did-st .gap { margin-left: 26px; }
+.did { transition: transform 270ms cubic-bezier(.4,0,.2,1); }
+.did.morph-pre { transform: translateX(157px); } /* 차 번호 카드로 먼저 (가운데 맞춤), 약 2.8초 뒤 레이스 스토리로 넓어진다 */
+.did-info.gone { position: absolute; right: 0; top: 0; animation: did-out 220ms linear both; }
+.did-info.k-story { width: 330px; padding-right: 31px; box-sizing: content-box; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 2px; }
+/* Race Story.mp4 (사용자 2026-12-12) 실측, 판 793×88 기준: RACE STORY 대문자 y7–19 / STARTED: y46–59 / 숫자 KH 굵게 높이 37 (y36–73), TH 17 (y39–56) */
+.did-info.k-story .hd { color: #e2dc3a; font-size: 18.5px; line-height: 20px; margin-top: 3px; transform: translateX(22px); }
+.did-info.k-story .did-st { display: flex; align-items: flex-start; white-space: nowrap; margin-top: 0; height: 60px; }
+.did-info.k-story .did-st .lab { font-size: 19px; line-height: 20px; margin-top: 19px; margin-right: 7px; }
+.did-info.k-story .did-st b { font-family: 'Position', 'Display'; font-weight: 700; font-size: 56px; line-height: 52px; margin-top: 9px; transform: scaleX(.9) scaleY(.97); transform-origin: 0 50%; margin-right: -3px; } /* AE: 순위 숫자 KH Interference Bold */
+.did-info.k-story .did-st sup { font-family: 'Position', 'Display'; font-weight: 700; font-size: 26px; line-height: 20px; margin: 15px 0 0 1px; transform: scaleX(.85); transform-origin: 0 50%; }
+.did-info.k-story .did-st .gap { margin-left: 33px; }
+.did.gb { --w: 1002px; }
+.did.gb .did-plate { width: 1002px; height: 87px; }
+.gb-side { position: absolute; top: 0; height: 100%; display: flex; }
+.gb-side.a { left: 0; } .gb-side.b { right: 0; }
+.gb-side .did-pos { width: 77px; font-size: 44px; }
+.did.gb .did-team img { height: 16px; }
+.gb-side .did-pos.red { background: #e10600; }
+.gb-side.a .did-txt { padding-left: 12px; }
+.gb-side.b .did-txt { padding: 10px 12px 0 0; text-align: right; }
+.gb-side.b .did-team { justify-content: flex-end; }
+.gb-mid { position: absolute; left: 350px; width: 304px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  border-left: 2px solid rgba(0,0,0,.3); border-right: 2px solid rgba(0,0,0,.3); box-sizing: border-box; animation: did-txt 220ms linear 220ms both; }
+.gb-mid .big { font-weight: 700; font-size: 39px; line-height: 38px; letter-spacing: -.01em; color: #f0cf1a; }
+.gb-mid .big small { font-size: 26px; margin-left: 1px; }
+.gb-mid .big.tr-up { color: #edc703; } .gb-mid .big.tr-down { color: #33d129; }
+.gb-mid .lab { font-size: 18px; line-height: 20px; color: #e8e8ee; }
 .did-info.k-number { width: 150px; overflow: hidden; }
 .did-info.k-number .num { position: relative; font-family: 'Number', 'Display'; font-weight: 700; font-size: 64px; color: var(--team); padding-right: 16px; }
 .did-info.k-number .ghost { position: absolute; right: -14px; top: 50%; transform: translateY(-50%); font-family: 'Number', 'Display'; font-weight: 700; font-size: 128px; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--team) 35%, transparent); }

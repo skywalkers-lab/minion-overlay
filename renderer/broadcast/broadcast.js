@@ -1753,15 +1753,42 @@ function didInfo(info) {
   } else if (info.kind === 'number') { box.append(el('div', 'ghost', String(info.raceNumber)), el('div', 'num', String(info.raceNumber))); }
   return box;
 }
+// 앞차와 간격 두 드라이버 카드 (gap-battle.mp4 / AE Live Gap, 사용자 2026-12-12). 판 1002×87, 왼쪽 앞차 · 가운데 간격 · 오른쪽 비추는 차
+function gbSide(d, side) {
+  const s = el('div', `gb-side ${side}`); s.style.setProperty('--team', d.teamColor);
+  const team = el('div', 'did-team', d.teamName);
+  { const img = el('img'); img.onerror = () => img.remove(); img.src = `/assets/teams/${d.teamKey}.png`; if (side === 'b') team.prepend(img); else team.append(img); }
+  const txt = el('div', 'did-txt'); txt.append(el('div', 'did-first', d.firstName.toUpperCase()), el('div', 'did-last', d.lastName), team);
+  const pos = el('div', `did-pos${d.position === 1 ? ' red' : ''}`, String(d.position));
+  if (side === 'a') s.append(pos, txt); else s.append(txt, pos);
+  return s;
+}
+function gbVal(info) {
+  const big = el('div', `big${info.trend ? ` tr-${info.trend}` : ''}`); big.append(info.value, el('small', null, 's'));
+  return big;
+}
+function gbBuild(v, layer, key) {
+  const root = el('div', 'did gb');
+  const tag = el('div', 'did-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+  const plate = el('div', 'did-plate'); plate.style.setProperty('--team', v.info.ahead.teamColor);
+  const mid = el('div', 'gb-mid'); const val = gbVal(v.info); mid.append(val, el('div', 'lab', 'CURRENT GAP'));
+  plate.append(gbSide(v.info.ahead, 'a'), mid, gbSide({ position: v.position, firstName: v.firstName, lastName: v.lastName, teamName: v.teamName, teamKey: v.teamKey, teamColor: v.teamColor }, 'b'));
+  root.append(tag, plate); layer.append(root);
+  const cur = { id: v.id, el: root, info: mid, key, gb: { mid, val } };
+  return cur;
+}
 function renderDriverId(v) {
   const layer = $('driverId');
   if (didCur && (!v || v.id !== didCur.id)) { const old = didCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); didCur = null; }
   if (!v) return;
   const key = JSON.stringify(v.info);
   if (didCur) {
-    if (didCur.key !== key && v.info) { const n = didInfo(v.info); didCur.info.replaceWith(n); didCur.info = n; didCur.key = key; }
+    didCur.lastV = v;
+    if (didCur.gb && v.info?.kind === 'duel') { if (didCur.key !== key) { const n = gbVal(v.info); didCur.gb.val.replaceWith(n); didCur.gb.val = n; didCur.key = key; } return; }
+    if (didCur.key !== '' && didCur.key !== key && v.info) { const n = didInfo(v.info); didCur.info.replaceWith(n); didCur.info = n; didCur.key = key; }
     return;
   }
+  if (v.info?.kind === 'duel') { didCur = gbBuild(v, layer, key); return; }
   const root = el('div', `did${v.position === 1 ? ' p1' : ''}${v.info ? ` has-${v.info.kind}${v.info.kind === 'gap' && v.info.tyre ? '-tyre' : ''}` : ''}`);
   root.style.setProperty('--team', v.teamColor);
   const tag = el('div', 'did-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
@@ -1775,11 +1802,24 @@ function renderDriverId(v) {
   const txt = el('div', 'did-txt');
   txt.append(el('div', 'did-first', v.firstName), el('div', 'did-last', v.lastName), team);
   const plate = el('div', 'did-plate'); plate.append(el('div', 'did-pos', String(v.position)), txt);
-  const info = v.info ? didInfo(v.info) : el('div', 'did-info');
+  // 레이스 스토리 (Race Story.mp4): 먼저 차 번호 카드로 들어오고 2.8초 뒤 번호가 흐려지며 판이 양옆으로 넓어진 뒤 스토리가 뜬다
+  const morph = v.info?.kind === 'story' && v.info.raceNumber;
+  const info = morph ? didInfo({ kind: 'number', raceNumber: v.info.raceNumber }) : v.info ? didInfo(v.info) : el('div', 'did-info');
   plate.append(info);
   root.append(tag, plate);
   layer.append(root);
-  didCur = { id: v.id, el: root, info, key };
+  didCur = { id: v.id, el: root, info, key: morph ? '' : key };
+  if (morph) {
+    root.classList.replace('has-story', 'has-number'); root.classList.add('morph-pre');
+    const cur = didCur;
+    setTimeout(() => {
+      if (didCur !== cur) return;
+      cur.info.classList.add('gone'); const gone = cur.info; setTimeout(() => gone.remove(), 230);
+      root.classList.replace('has-number', 'has-story'); root.classList.remove('morph-pre');
+      setTimeout(() => { if (didCur !== cur || !cur.lastV?.info) return; const n = didInfo(cur.lastV.info); plate.append(n); cur.info = n; cur.key = JSON.stringify(cur.lastV.info); }, 200);
+    }, 2800);
+  }
+  didCur.lastV = v;
 }
 
 // ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────

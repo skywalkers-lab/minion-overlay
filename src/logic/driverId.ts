@@ -31,10 +31,13 @@ export function driverIdInfo(state: RaceState, carIndex: number): DriverIdInfo |
   const letter = car.status ? tyreLetter(car.status.visualTyreCompound) : '?';
   if (isRace(state) && lap.currentLapNum >= 2) {
     if (lap.carPosition === 1) return { kind: 'leader' };
-    if (lap.gridPosition > 0 && Math.abs(lap.gridPosition - lap.carPosition) >= 3) return { kind: 'story', started: ordinal(lap.gridPosition), now: ordinal(lap.carPosition) };
+    if (lap.gridPosition > 0 && Math.abs(lap.gridPosition - lap.carPosition) >= 3) return { kind: 'story', started: ordinal(lap.gridPosition), now: ordinal(lap.carPosition), raceNumber: car.participant.raceNumber || undefined };
     const ahead = state.cars.find((c) => c.lap?.carPosition === lap.carPosition - 1 && c.participant);
+    // 앞차와 간격은 두 드라이버 카드 (사용자 2026-12-12: gap-battle 그래픽)
     if (ahead && lap.deltaToCarInFrontInMS > 0 && lap.deltaToCarInFrontInMS < 60_000) {
-      return { kind: 'gap', value: `+${(lap.deltaToCarInFrontInMS / 1000).toFixed(3)}`, label: 'GAP TO', name: displaySurname(ahead.participant!.name), nameColor: teamInfo(ahead.participant!.teamId).color, tyre: letter === '?' ? null : tyreLabel(letter), trend: null };
+      const at = teamInfo(ahead.participant!.teamId); const al = displaySurname(ahead.participant!.name);
+      return { kind: 'duel', value: `+${(lap.deltaToCarInFrontInMS / 1000).toFixed(3)}`, trend: null,
+        ahead: { position: ahead.lap!.carPosition, firstName: firstName(ahead.participant!.name, al), lastName: al, teamName: (at.cardName ?? at.name).toUpperCase(), teamKey: at.key, teamColor: at.color } };
     }
     if (letter !== '?') return { kind: 'tyre', compound: TYRE_NAME[letter] ?? tyreLabel(letter), ageLaps: car.status?.tyresAgeLaps ?? null };
   }
@@ -42,6 +45,14 @@ export function driverIdInfo(state: RaceState, carIndex: number): DriverIdInfo |
   if (isPoleStage(state.session?.sessionType)) {
     const top = bestLapRanking(state)[0];
     if (top && top.carIndex === carIndex) return { kind: 'pole', time: formatLapTime(top.lap.lapMs), tyre: letter === '?' ? null : tyreLabel(letter) };
+  }
+  // 예선·연습: 1위와 기록 차 + 타이어 (사용자 2026-12-12: 'GAP TO VERSTAPPEN / MEDIUM TYRE' 카드는 퀄리파잉에)
+  if (!isRace(state)) {
+    const rank = bestLapRanking(state); const me = rank.findIndex((r) => r.carIndex === carIndex);
+    if (me > 0) {
+      const top = state.cars[rank[0]!.carIndex]!;
+      return { kind: 'gap', value: `+${((rank[me]!.lap.lapMs - rank[0]!.lap.lapMs) / 1000).toFixed(3)}`, label: 'GAP TO', name: displaySurname(top.participant!.name), nameColor: teamInfo(top.participant!.teamId).color, tyre: letter === '?' ? null : tyreLabel(letter), trend: null };
+    }
   }
   return car.participant.raceNumber > 0 ? { kind: 'number', raceNumber: car.participant.raceNumber } : null;
 }
@@ -77,7 +88,7 @@ export class DriverIdDirector {
     if (this.infoKind === null) this.infoKind = info?.kind ?? 'none';
     if ((info?.kind ?? 'none') !== this.infoKind) info = this.lastInfo;
     // AE Live Gap: 간격이 벌어지면 노랑, 줄면 초록 (값이 바뀐 뒤 계속 그 색)
-    if (info?.kind === 'gap') {
+    if (info?.kind === 'gap' || info?.kind === 'duel') {
       const v = parseFloat(info.value);
       if (this.prevGap !== null && v !== this.prevGap) this.trend = v > this.prevGap ? 'up' : 'down';
       this.prevGap = v;

@@ -330,9 +330,11 @@ export type DriverIdInfo =
   | { kind: 'leader' }
   | { kind: 'gap'; value: string; label: string; name: string | null; nameColor: string | null; tyre: string | null; trend: 'up' | 'down' | null }
   | { kind: 'pole'; time: string; tyre: string | null }
-  | { kind: 'story'; started: string; now: string }
+  | { kind: 'story'; started: string; now: string; raceNumber?: number }
   | { kind: 'tyre'; compound: string; ageLaps: number | null }
-  | { kind: 'number'; raceNumber: number };
+  | { kind: 'number'; raceNumber: number }
+  /** 앞차와 간격: 두 드라이버 카드 (gap-battle.mp4, 사용자 2026-12-12). 왼쪽 = 앞차, 오른쪽 = 비추는 차 */
+  | { kind: 'duel'; value: string; trend: 'up' | 'down' | null; ahead: { position: number; firstName: string; lastName: string; teamName: string; teamKey: string; teamColor: string } };
 
 /** 드라이버 소개 하단 자막 (멕시코 f_00405) */
 export interface DriverIdVM {
