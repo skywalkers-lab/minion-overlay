@@ -1,0 +1,202 @@
+/**
+ * 사용자 설정 (설정 창에서 바꾼다). 에셋 폴더의 settings.json 에 저장되고, 바뀌면 바로 엔진·렌더러에 반영된다.
+ * 에셋 폴더는 .gitignore 되어 있어 저장소에는 올라가지 않는다.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { STEWARDS } from './logic/raceGraphics.ts';
+import { SC_PIT_LOSS_OPTS } from './logic/scPitLoss.ts';
+import { TEAMS } from './shared/teams.ts';
+
+export interface OverlaySettings {
+  /** 타워 머리 글자 */
+  text: {
+    /** F1 로고 옆 두 줄 (기본 'FIA Formula 1' / 'World Championship') */
+    fiaLine1: string;
+    fiaLine2: string;
+    /** ™ 표시 */
+    trademark: boolean;
+    /** 방송 로고 그림이 없을 때 쓰는 글자 로고 */
+    wordmark: string;
+    wordmarkSub: string;
+  };
+  graphics: {
+    /** 페널티 연출: 조사 중 → 결과 */
+    stewards: boolean;
+    verdictSec: number;
+    collisionWindowSec: number;
+    /** 세이프티카 중 'PIT STOPS +12s' 박스 */
+    scPitLoss: boolean;
+  };
+  /** 팀 색 덮어쓰기 (teamKey → #RRGGBB). 비우면 기본 색 */
+  teamColors: Record<string, string>;
+  /** 그래픽 묶음별 표시·위치·크기 (1920×1080 기준 px) */
+  layout: Record<string, LayoutItem>;
+  /** 그래픽별 모양 선택 */
+  options: OverlayOptions;
+  /** 그래픽별로 어느 세션에서 띄울지 (SESSION_GRAPHICS id → 연습·예선·레이스) */
+  sessions: Record<string, SessionShow>;
+}
+
+export type SessionKind = 'practice' | 'quali' | 'race';
+export type SessionShow = Record<SessionKind, boolean>;
+
+/**
+ * 세션별로 띄울 그래픽. fields = OverlayVM 키. 기본값은 실제 중계 기준:
+ * 랩 타이머·결과 카드·베스트 섹터는 연습·예선(카타르 퀄리, 브라질 FP2·FP3), 배틀·피트·LAPS TO GO는 레이스(라스베이거스·멕시코·중국).
+ */
+export const SESSION_GRAPHICS: { id: string; label: string; fields: string[]; def: SessionShow }[] = [
+  { id: 'lapTimer', label: '랩 타이머', fields: ['lapTimers'], def: { practice: true, quali: true, race: false } },
+  { id: 'resultCard', label: '랩 결과 카드', fields: ['resultCard'], def: { practice: true, quali: true, race: false } },
+  { id: 'sectorFlag', label: '베스트 섹터 플래그', fields: ['sectorFlag'], def: { practice: true, quali: true, race: false } },
+  { id: 'fastestSectors', label: 'FASTEST SECTORS', fields: ['fastestSectors'], def: { practice: true, quali: true, race: false } },
+  { id: 'battle', label: '배틀 카드·배터리 막대·배틀 예고', fields: ['battleCard', 'batteryDuel', 'battleForecast'], def: { practice: false, quali: false, race: true } },
+  { id: 'pitStopTimer', label: '피트박스 타이머·SC 피트 손실', fields: ['pitStopTimer', 'scPitLoss'], def: { practice: false, quali: false, race: true } },
+  { id: 'pitWindow', label: 'PIT WINDOW', fields: ['pitWindow'], def: { practice: false, quali: false, race: true } },
+  { id: 'lapsToGo', label: 'LAPS TO GO', fields: ['lapsToGo'], def: { practice: false, quali: false, race: true } },
+  { id: 'driverId', label: '드라이버 소개 자막', fields: ['driverId'], def: { practice: true, quali: true, race: true } },
+  { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', fields: ['halo', 'liveSpeed'], def: { practice: true, quali: true, race: true } },
+  { id: 'topBanner', label: '상단 알림 배너', fields: ['topBanner'], def: { practice: true, quali: true, race: true } },
+  { id: 'teamRadio', label: '팀 라디오', fields: ['teamRadio'], def: { practice: true, quali: true, race: true } },
+  { id: 'trackMap', label: '트랙맵', fields: ['trackMap'], def: { practice: true, quali: true, race: true } },
+  { id: 'speedTrap', label: '스피드 트랩', fields: ['speedTrap'], def: { practice: true, quali: true, race: true } },
+  { id: 'sessionInfo', label: '세션 정보', fields: ['sessionInfo'], def: { practice: true, quali: true, race: true } },
+];
+
+/** 엔진이 읽는 세션별 표시 (applySettings 가 바꾼다) */
+export const SESSION_SHOW: Record<string, SessionShow> = Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }]));
+
+/** 게임 sessionType → 연습·예선·레이스 (0 = 모름 → null) */
+export function sessionKind(t: number | undefined): SessionKind | null {
+  if (t === undefined || t === 0) return null;
+  if (t >= 1 && t <= 4) return 'practice';
+  if (t >= 15 && t <= 17) return 'race';
+  return 'quali';
+}
+
+export interface LayoutItem { on: boolean; x: number; y: number; scale: number }
+
+export interface OverlayOptions {
+  /** 연습 주행 랩 타이머: 예선처럼 가운데 칸들 / 오른쪽 붙임 (브라질 FP2) */
+  practiceLapTimer: 'columns' | 'right';
+  /** 온보드 켤 때 기본 계기 */
+  onboardStyle: 'halo' | 'halo2' | 'box';
+  /** 배틀 아래쪽 그래픽: 배터리 막대 / 중국 GP 카드 / 예전 배틀 카드 */
+  duelStyle: 'battery' | 'china' | 'classic';
+  /** 리더·카드 사진을 얼마나 위쪽(상반신)으로 자를지. 1 = 그대로 */
+  photoBust: number;
+}
+
+/** 설정 창 '배치'에서 옮길 수 있는 그래픽 묶음. sel = 렌더러의 요소 id */
+export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [number, number, number, number] }[] = [
+  { id: 'tower', label: '순위표', sel: ['tower'], box: [92, 44, 245, 990] },
+  { id: 'lapTimer', label: '랩 타이머·결과 카드', sel: ['lapTimers', 'resultCard'], box: [388, 880, 1144, 150] },
+  { id: 'banners', label: '알림 배너 (리더·페널티·패스티스트 랩·섹터)', sel: ['topBanner', 'sectorFlag'], box: [380, 30, 1160, 110] },
+  { id: 'lapsToGo', label: 'LAPS TO GO', sel: ['lapsToGo'], box: [1540, 40, 330, 90] },
+  { id: 'pitTimer', label: '피트박스 타이머·SC 피트 손실', sel: ['pitStopTimer', 'scPitLoss'], box: [1583, 749, 247, 284] },
+  { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', sel: ['halo', 'liveSpeed'], box: [700, 300, 780, 460] },
+  { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
+  { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
+  { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1480, 560, 400, 300] },
+  { id: 'teamRadio', label: '팀 라디오', sel: ['teamRadio'], box: [1300, 700, 560, 200] },
+  { id: 'info', label: '정보 카드 (피트 창·섹터 최고·스피드 트랩·세션 정보)', sel: ['pitWindow', 'fastestSectors', 'speedTrap', 'sessionInfo'], box: [560, 260, 800, 500] },
+];
+
+/** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9 };
+
+export const DEFAULT_SETTINGS: OverlaySettings = {
+  text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
+  graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
+  teamColors: {},
+  layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
+  options: { ...OVERLAY_OPTIONS },
+  sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
+};
+
+const DEFAULT_TEAM_COLORS: Record<string, string> = Object.fromEntries(Object.values(TEAMS).map((t) => [t.key, t.color]));
+
+const str = (v: unknown, def: string, max = 40) => (typeof v === 'string' ? v.slice(0, max) : def);
+const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
+const pick = <T extends string>(v: unknown, def: T, ok: readonly T[]): T => (ok.includes(v as T) ? (v as T) : def);
+const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
+
+/** 아무 JSON이나 받아 형식에 맞는 설정으로 고친다 (모르는 값은 버리고, 빠진 값은 기본값) */
+export function sanitizeSettings(raw: unknown): OverlaySettings {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, any>;
+  const t = (r.text ?? {}) as Record<string, unknown>;
+  const g = (r.graphics ?? {}) as Record<string, unknown>;
+  const o = (r.options ?? {}) as Record<string, unknown>;
+  const d = DEFAULT_SETTINGS;
+  const teamColors: Record<string, string> = {};
+  if (typeof r.teamColors === 'object' && r.teamColors !== null) {
+    for (const [k, v] of Object.entries(r.teamColors as Record<string, unknown>)) {
+      if (k in DEFAULT_TEAM_COLORS && typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) teamColors[k] = v.toUpperCase();
+    }
+  }
+  return {
+    text: {
+      fiaLine1: str(t.fiaLine1, d.text.fiaLine1),
+      fiaLine2: str(t.fiaLine2, d.text.fiaLine2),
+      trademark: bool(t.trademark, d.text.trademark),
+      wordmark: str(t.wordmark, d.text.wordmark, 16),
+      wordmarkSub: str(t.wordmarkSub, d.text.wordmarkSub, 24),
+    },
+    graphics: {
+      stewards: bool(g.stewards, d.graphics.stewards),
+      verdictSec: num(g.verdictSec, d.graphics.verdictSec, 3, 120),
+      collisionWindowSec: num(g.collisionWindowSec, d.graphics.collisionWindowSec, 1, 60),
+      scPitLoss: bool(g.scPitLoss, d.graphics.scPitLoss),
+    },
+    teamColors,
+    layout: Object.fromEntries(LAYOUT_GROUPS.map((gr) => {
+      const it = ((r.layout ?? {}) as Record<string, any>)[gr.id] ?? {};
+      return [gr.id, { on: bool(it.on, true), x: Math.round(num(it.x, 0, -1920, 1920)), y: Math.round(num(it.y, 0, -1080, 1080)), scale: Math.round(num(it.scale, 1, 0.4, 2) * 100) / 100 }];
+    })),
+    options: {
+      practiceLapTimer: pick(o.practiceLapTimer, d.options.practiceLapTimer, ['columns', 'right'] as const),
+      onboardStyle: pick(o.onboardStyle, d.options.onboardStyle, ['halo', 'halo2', 'box'] as const),
+      duelStyle: pick(o.duelStyle, d.options.duelStyle, ['battery', 'china', 'classic'] as const),
+      photoBust: Math.round(num(o.photoBust, d.options.photoBust, 0.5, 1.2) * 100) / 100,
+    },
+    sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
+      const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};
+      return [gr.id, { practice: bool(it.practice, gr.def.practice), quali: bool(it.quali, gr.def.quali), race: bool(it.race, gr.def.race) }];
+    })),
+  };
+}
+
+export function settingsFile(assetsDir: string): string {
+  return path.join(assetsDir, 'settings.json');
+}
+
+export function loadSettings(assetsDir: string): OverlaySettings {
+  try {
+    return sanitizeSettings(JSON.parse(fs.readFileSync(settingsFile(assetsDir), 'utf8')));
+  } catch {
+    return sanitizeSettings({});
+  }
+}
+
+export function saveSettings(assetsDir: string, s: OverlaySettings): void {
+  fs.mkdirSync(assetsDir, { recursive: true });
+  fs.writeFileSync(settingsFile(assetsDir), JSON.stringify(s, null, 2));
+}
+
+/** 엔진 쪽 값에 반영한다 (렌더러 쪽 글자는 서버가 'settings' 메시지로 보낸다) */
+export function applySettings(s: OverlaySettings): void {
+  STEWARDS.enabled = s.graphics.stewards;
+  STEWARDS.verdictMs = s.graphics.verdictSec * 1000;
+  STEWARDS.collisionPenaltyWindowMs = s.graphics.collisionWindowSec * 1000;
+  SC_PIT_LOSS_OPTS.enabled = s.graphics.scPitLoss;
+  Object.assign(OVERLAY_OPTIONS, s.options);
+  for (const g of SESSION_GRAPHICS) SESSION_SHOW[g.id] = { ...(s.sessions[g.id] ?? g.def) };
+  for (const [key, def] of Object.entries(DEFAULT_TEAM_COLORS)) {
+    const t = TEAMS[key];
+    if (t) t.color = s.teamColors[key] ?? def;
+  }
+}
+
+export function defaultTeamColors(): Record<string, string> {
+  return { ...DEFAULT_TEAM_COLORS };
+}

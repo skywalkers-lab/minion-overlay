@@ -27,6 +27,7 @@ export type PacketIdValue = (typeof PacketId)[keyof typeof PacketId];
 
 /** 명세에 적힌 패킷 크기 (바이트). 파서가 크기를 검증하는 데 사용한다. */
 export const PacketSize: Partial<Record<PacketIdValue, number>> = {
+  [PacketId.Motion]: 1325,
   [PacketId.Session]: 926,
   [PacketId.LapData]: 1399,
   [PacketId.Event]: 45,

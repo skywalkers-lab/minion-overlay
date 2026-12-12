@@ -1,5 +1,6 @@
 import { MAX_CARS, ResultStatus, SafetyCarEventType, SafetyCarStatus } from '../parser/constants.ts';
 import type {
+  CarMotionData,
   CarStatusData,
   CarTelemetryData,
   CarTelemetry2Data,
@@ -34,6 +35,8 @@ export interface CarState {
   telemetry: CarTelemetryData | null;
   /** 2026 액티브 에어로·오버테이크 */
   telemetry2: CarTelemetry2Data | null;
+  /** 월드 좌표 (Motion 패킷). 트랙 지도 */
+  motion: CarMotionData | null;
 }
 
 /**
@@ -63,17 +66,23 @@ export interface RaceState {
   numActiveCars: number;
   cars: CarState[];
   safetyCarPhase: SafetyCarPhase;
+  /** 풀 세이프티카가 시작된 sessionTime (아니면 null) */
+  safetyCarSince: number | null;
   redFlag: RedFlagState;
   /** 최근 이벤트 (최대 EVENT_LOG_LIMIT개). 2단계 이벤트 그래픽에서 사용 */
   events: LoggedEvent[];
   /** 헤더의 플레이어 차량 인덱스 (255 = 관전 등) */
   playerCarIndex: number;
+  /** 세션 최고 랩 보유 차 (FTLP 이벤트) */
+  fastestLap: { carIndex: number; lapTime: number; sessionTime: number } | null;
+  /** 차별 스피드 트랩 최고 속도 km/h (SPTP 이벤트) */
+  speedTraps: Map<number, { speed: number; sessionTime: number }>;
 }
 
 const EVENT_LOG_LIMIT = 100;
 
 function emptyCar(index: number): CarState {
-  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null };
+  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null, motion: null };
 }
 
 export function createRaceState(): RaceState {
@@ -84,9 +93,12 @@ export function createRaceState(): RaceState {
     numActiveCars: 0,
     cars: Array.from({ length: MAX_CARS }, (_, i) => emptyCar(i)),
     safetyCarPhase: null,
+    safetyCarSince: null,
     redFlag: { active: false, clearedBy: null },
     events: [],
     playerCarIndex: 255,
+    fastestLap: null,
+    speedTraps: new Map(),
   };
 }
 
@@ -113,6 +125,8 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
     case 'session': {
       state.session = parsed.packet;
       if (parsed.packet.safetyCarStatus === SafetyCarStatus.None) state.safetyCarPhase = null;
+      if (parsed.packet.safetyCarStatus !== SafetyCarStatus.Full) state.safetyCarSince = null;
+      else if (state.safetyCarSince === null) state.safetyCarSince = header.sessionTime;
       break;
     }
     case 'lapData': {
@@ -136,6 +150,13 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
       parsed.packet.carTelemetryData.forEach((d, i) => {
         const car = state.cars[i];
         if (car) car.telemetry = d;
+      });
+      break;
+    }
+    case 'motion': {
+      parsed.packet.carMotionData.forEach((d, i) => {
+        const car = state.cars[i];
+        if (car) car.motion = d;
       });
       break;
     }
@@ -168,7 +189,7 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
       break;
     }
     case 'event': {
-      applyEvent(state, parsed.packet.event);
+      applyEvent(state, parsed.packet.event, header.sessionTime);
       state.events.push({ sessionTime: header.sessionTime, event: parsed.packet.event });
       if (state.events.length > EVENT_LOG_LIMIT) state.events.shift();
       break;
@@ -176,8 +197,16 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
   }
 }
 
-function applyEvent(state: RaceState, e: EventDetails): void {
+function applyEvent(state: RaceState, e: EventDetails, sessionTime: number): void {
   switch (e.code) {
+    case 'FTLP':
+      if (e.lapTime > 0) state.fastestLap = { carIndex: e.vehicleIdx, lapTime: e.lapTime, sessionTime };
+      break;
+    case 'SPTP': {
+      const prev = state.speedTraps.get(e.vehicleIdx);
+      if (e.speed > 0 && (!prev || e.speed > prev.speed)) state.speedTraps.set(e.vehicleIdx, { speed: e.speed, sessionTime });
+      break;
+    }
     case 'SCAR':
       if (e.eventType === SafetyCarEventType.Deployed) state.safetyCarPhase = 'deployed';
       else if (e.eventType === SafetyCarEventType.Returning) state.safetyCarPhase = 'returning';

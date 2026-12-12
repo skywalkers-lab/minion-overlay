@@ -5,6 +5,7 @@ import {
   encodeCarStatus,
   encodeEvent,
   encodeLapData,
+  encodeMotion,
   encodeParticipants,
   encodeSession,
   encodeSessionHistory,
@@ -89,6 +90,18 @@ test('car status packet: 타이어 컴파운드와 사용 랩', () => {
   assert.equal(p.packet.carStatusData[0]?.tyresAgeLaps, 12);
 });
 
+test('car status packet: ERS 이번 랩 회수·한도·배치 (헤일로 RECHARGE/DEPLOY)', () => {
+  const buf = encodeCarStatus([{ visualTyreCompound: 16, ersStoreEnergy: 3e6, ersHarvestedThisLapMGUK: 1e6, ersDeployLimit: 4e6, ersDeployedThisLap: 1e6 }]);
+  assert.equal(buf.length, 1445);
+  const p = parsePacket(buf);
+  if (p?.kind !== 'carStatus') return assert.fail('wrong kind');
+  const s = p.packet.carStatusData[0]!;
+  assert.equal(s.ersStoreEnergy, 3e6);
+  assert.equal(s.ersHarvestedThisLapMGUK, 1e6);
+  assert.equal(s.ersDeployLimit, 4e6);
+  assert.equal(s.ersDeployedThisLap, 1e6);
+});
+
 test('session history packet: 스틴트', () => {
   const buf = encodeSessionHistory({ carIdx: 4, stints: [{ endLap: 20, visual: 16 }, { endLap: 255, visual: 18 }], lapTimesMs: [99_000, 98_500] });
   assert.equal(buf.length, 1460);
@@ -111,10 +124,23 @@ test('event packet: SCAR / RTMT / PENA', () => {
 });
 
 test('사용하지 않는 패킷 ID는 null', () => {
-  const buf = Buffer.alloc(1349);
+  const buf = Buffer.alloc(1133);
   buf.writeUInt16LE(2026, 0);
-  buf.writeUInt8(0, 6); // Motion
+  buf.writeUInt8(5, 6); // CarSetups
   assert.equal(parsePacket(buf), null);
+});
+
+test('Motion 패킷: 차별 월드 좌표 (명세 1325바이트, 차 한 대 54바이트)', () => {
+  const buf = encodeMotion([{ x: 12.5, z: -40 }, { x: -3, y: 2, z: 7, yaw: 1.5 }]);
+  assert.equal(buf.length, 1325);
+  const p = parsePacket(buf)!;
+  assert.equal(p.kind, 'motion');
+  if (p.kind !== 'motion') return;
+  assert.equal(p.packet.carMotionData.length, 24);
+  assert.equal(p.packet.carMotionData[0]!.worldPositionX, 12.5);
+  assert.equal(p.packet.carMotionData[0]!.worldPositionZ, -40);
+  assert.equal(p.packet.carMotionData[1]!.worldPositionY, 2);
+  assert.equal(p.packet.carMotionData[1]!.yaw, 1.5);
 });
 
 test('포맷이나 크기가 명세와 다르면 에러 (추측해서 읽지 않음)', () => {

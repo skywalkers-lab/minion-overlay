@@ -6,6 +6,7 @@
  *   npm run mock -- --out m.f1rec   Mock 레이스를 녹화 파일로 저장만 한다
  *   npm run mock -- --udp           Mock 패킷을 UDP로 127.0.0.1:20777에 보낸다 (수신부까지 검증)
  *   npm run mock -- --quali         레이스 대신 퀄리파잉 세션 (하단 랩 타이머)
+ *   npm run mock -- --practice      같은 장면을 연습 세션(FP2)으로
  *   npm run mock -- --from 670      670초 지점부터 재생 (특정 장면 확인)
  *   npm run replay -- rec.f1rec [--speed 2]
  *
@@ -61,7 +62,7 @@ async function main(): Promise<void> {
       break;
     }
     case 'mock': {
-      const gen = () => (flag('quali') ? generateMockQualifying() : generateMockRace());
+      const gen = () => (flag('practice') ? generateMockQualifying({ sessionType: 2 }) : flag('quali') ? generateMockQualifying() : generateMockRace());
       const out = arg('out');
       if (out) {
         const rec = new Recorder(out);

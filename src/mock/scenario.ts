@@ -15,6 +15,8 @@ import { ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts'
 import type { EventDetails, LapData } from '../parser/types.ts';
 import {
   encodeCarStatus,
+  encodeCarTelemetry2,
+  encodeMotion,
   encodeEvent,
   encodeLapData,
   encodeParticipants,
@@ -22,6 +24,10 @@ import {
   encodeSessionHistory,
   type ParticipantInput,
 } from './encode.ts';
+
+/** 목업 피트 정차 구간 (레인 진입 후 초) */
+const PIT_BOX_FROM = 9.5;
+const PIT_BOX_TO = 12.0;
 
 export const MOCK_GRID: ParticipantInput[] = [
   { name: 'VERSTAPPEN', teamId: 478, raceNumber: 3 },
@@ -99,6 +105,12 @@ const SOFT = 16;
 const MEDIUM = 17;
 const HARD = 18;
 
+/** 목업 트랙 모양: 진행률 0–1 → 월드 x·z (미터). 길쭉한 콩팥 모양 */
+export function mockTrackPoint(f: number): { x: number; z: number } {
+  const a = f * Math.PI * 2;
+  return { x: 900 * Math.cos(a) + 160 * Math.cos(2 * a), z: 420 * Math.sin(a) - 140 * Math.sin(3 * a) };
+}
+
 export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket> {
   const totalLaps = opts.totalLaps ?? 12;
   const trackLength = opts.trackLength ?? 5000;
@@ -142,6 +154,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
   let lastSession = -Infinity;
   let lastParticipants = -Infinity;
   let historyCursor = 0;
+  const trapBest = new Map<number, number>();
+  const trapTop = { idx: 255, speed: 0 };
   const events: EventDetails[] = [];
   const penaltyIdx = 10; // HAMILTON
   let ftlpLap = 0;
@@ -210,7 +224,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         if (ahead && ahead.dist - c.dist > 40) speed = baseSpeed * 0.75;
       }
       if (c.pitRemaining > 0) {
-        speed = 22; // 피트 레인 제한 속도 (m/s)
+        // 피트 레인 제한 속도 (m/s), 9.5–12.0초 구간은 박스에 정차
+        speed = c.pitElapsed >= PIT_BOX_FROM && c.pitElapsed < PIT_BOX_TO ? 0 : 22;
         c.pitRemaining -= dt;
         c.pitElapsed += dt;
         if (c.pitRemaining <= 0) {
@@ -226,7 +241,19 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         c.pitLap = null;
       }
       const before = lapOf(c);
+      const fracBefore = (((c.dist % trackLength) + trackLength) % trackLength) / trackLength;
       c.dist += speed * dt;
+      const fracAfter = (((c.dist % trackLength) + trackLength) % trackLength) / trackLength;
+      // 스피드 트랩 (트랙 62% 지점, 긴 직선 끝)
+      if (fracBefore < 0.62 && fracAfter >= 0.62 && c.pitRemaining <= 0) {
+        const v = Math.round((338 + c.pace * 12 - 12 + (rand() - 0.5) * 6) * 10) / 10;
+        const best = trapBest.get(c.idx) ?? 0;
+        const overall = v > trapTop.speed;
+        if (overall) { trapTop.speed = v; trapTop.idx = c.idx; }
+        if (v > best) trapBest.set(c.idx, v);
+        events.push({ code: 'SPTP', vehicleIdx: c.idx, speed: v, isOverallFastestInSession: overall ? 1 : 0, isDriverFastestInSession: v > best ? 1 : 0,
+          fastestVehicleIdxInSession: trapTop.idx, fastestSpeedInSession: trapTop.speed });
+      }
       if (lapOf(c) > before) {
         c.lastLapMs = t - c.lapStartT;
         c.laps.push(c.lastLapMs);
@@ -293,7 +320,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         lastLapTimeInMS: c.lastLapMs,
         currentLapTimeInMS: raceStarted ? t - c.lapStartT : 0,
         numPitStops: c.pitStops,
-        pitStatus: c.pitRemaining > 0 ? 1 : 0,
+        pitStatus: c.pitRemaining <= 0 ? 0 : c.pitElapsed >= PIT_BOX_FROM && c.pitElapsed < PIT_BOX_TO ? 2 : 1,
+        pitStopTimerInMS: c.pitRemaining > 0 && c.pitElapsed >= PIT_BOX_FROM ? Math.round((Math.min(c.pitElapsed, PIT_BOX_TO) - PIT_BOX_FROM) * 1000) : 0,
         pitLaneTimerActive: c.pitRemaining > 0 ? 1 : 0,
         pitLaneTimeInLaneInMS: c.pitRemaining > 0 ? Math.round(c.pitElapsed * 1000) : 0,
         resultStatus: c.retired ? ResultStatus.Retired : ResultStatus.Active,
@@ -305,7 +333,21 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
     yield {
       t,
       data: encodeCarStatus(
-        cars.map((c) => ({ visualTyreCompound: c.visual, actualTyreCompound: c.visual === HARD ? 19 : c.visual === MEDIUM ? 18 : 17, tyresAgeLaps: c.tyreAge })),
+        cars.map((c) => ({ visualTyreCompound: c.visual, actualTyreCompound: c.visual === HARD ? 19 : c.visual === MEDIUM ? 18 : 17, tyresAgeLaps: c.tyreAge,
+          // 배터리 배틀 카드용 ERS (중국 GP 2026처럼 20–80% 사이를 오르내림)
+          ersStoreEnergy: 4e6 * (0.5 + 0.3 * Math.sin(t / 7000 + c.idx * 1.7)) })),
+        header(),
+      ),
+    };
+    // 월드 좌표 (트랙 지도): 거리 → 콩팥 모양 닫힌 곡선 위 한 점
+    if (t % 100 === 0) {
+      yield { t, data: encodeMotion(cars.map((c) => { const p = mockTrackPoint((((c.dist % trackLength) + trackLength) % trackLength) / trackLength); return { x: p.x, z: p.z }; }), header()) };
+    }
+    // 2026: 오버테이크 모드 (1초 안 뒤차는 사용 가능, 가끔 사용 중)
+    yield {
+      t,
+      data: encodeCarTelemetry2(
+        cars.map((c) => ({ activeAeroMode: 0, overtakeAvailable: c.idx % 3 === 0 ? 1 : 0, overtakeActive: c.idx % 3 === 0 && Math.floor(t / 4000) % 3 === 0 ? 1 : 0 })),
         header(),
       ),
     };

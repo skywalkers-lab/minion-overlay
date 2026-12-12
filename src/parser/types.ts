@@ -135,6 +135,8 @@ export interface CarTelemetryData {
   engineRPM: number;
   drs: number;
   revLightsPercent: number;
+  /** 바퀴별 노면 (0 아스팔트, 1 연석, 2 콘크리트, 3 바위, 4 자갈, 5 진흙, 6 모래, 7 잔디, 8 물, 9 자갈길, 10 금속, 11 홈 파인 노면) */
+  surfaceType?: number[];
 }
 
 export interface CarTelemetryPacket {
@@ -152,6 +154,18 @@ export interface CarTelemetry2Data {
   regulations2026: number;
 }
 
+/** Motion 패킷 차 한 대 (54바이트). 트랙 지도에 위치만 쓴다 */
+export interface CarMotionData {
+  worldPositionX: number;
+  worldPositionY: number;
+  worldPositionZ: number;
+  yaw: number;
+}
+export interface MotionPacket {
+  header: PacketHeader;
+  carMotionData: CarMotionData[];
+}
+
 export interface CarTelemetry2Packet {
   header: PacketHeader;
   carTelemetry2Data: CarTelemetry2Data[];
@@ -160,6 +174,13 @@ export interface CarTelemetry2Packet {
 export interface CarStatusData {
   /** ERS 저장 에너지 (J). 멀티플레이에서 상대가 Restricted면 0 */
   ersStoreEnergy: number;
+  /** 이번 랩 회수량 (J), MGU-K / MGU-H */
+  ersHarvestedThisLapMGUK?: number;
+  ersHarvestedThisLapMGUH?: number;
+  /** 랩당 배치 한도 (J). 0이면 모름 */
+  ersDeployLimit?: number;
+  /** 이번 랩 배치량 (J) */
+  ersDeployedThisLap?: number;
   pitLimiterStatus: number;
   drsAllowed: number;
   actualTyreCompound: number;
@@ -252,6 +273,7 @@ export interface EventPacket {
 
 export type ParsedPacket =
   | { kind: 'session'; packet: SessionPacket }
+  | { kind: 'motion'; packet: MotionPacket }
   | { kind: 'lapData'; packet: LapDataPacket }
   | { kind: 'event'; packet: EventPacket }
   | { kind: 'participants'; packet: ParticipantsPacket }

@@ -1,10 +1,11 @@
 import { PitStatus, ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts';
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
-import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerRowVM, TowerVM } from '../viewmodel/types.ts';
+import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerFeatureVM, TowerRowVM, TowerVM, TowerBadge } from '../viewmodel/types.ts';
 import { displaySurname, driverCode, formatDelta, formatGap, formatLapTime, formatLapped, tyreLabel, tyreLetter } from './format.ts';
 import { isTimedSession } from './lapTimer.ts';
 import { bestLapRanking, eliminationCutoff, formatClock, qualiStage, sessionLabel } from './quali.ts';
+import { focusCarIndex } from './onboard.ts';
 import { DriverStatus } from '../state/lapTiming.ts';
 
 export interface TowerControls {
@@ -41,7 +42,7 @@ function outLabel(resultStatus: number): string | null {
   switch (resultStatus) {
     case ResultStatus.DidNotFinish:
     case ResultStatus.Retired:
-      return 'OUT';
+      return 'Out'; // 멕시코 f_00405: 대소문자 'Out'
     case ResultStatus.Disqualified:
       return 'DSQ';
     case ResultStatus.NotClassified:
@@ -63,10 +64,79 @@ function isListed(car: CarState): car is CarState & { lap: NonNullable<CarState[
 }
 
 /** auto 모드 규칙: 포메이션 랩에는 STARTING TYRES, 그 외에는 INTERVAL */
-export function resolveMode(state: RaceState, setting: TowerModeSetting): TowerMode {
+/** 세이프티카 중 자동 모드 순환 (초). 실측: 풀네임 약 2랩 → 피트 스톱 1랩 → 순위 변동 1랩 */
+export const SC_CYCLE = { namesS: 120, pitStopsS: 40, periodS: 200 } as const;
+
+/**
+ * 피트 스톱 국면 (멕시코 레이스 실측, 10초 스틸 f_00266–00314):
+ * 첫 피트인(2760s, LEC·VER IN PIT)부터 약 2분 동안은 평소 순환(LEADER)이 이어지고, 여러 대가 들어간 뒤
+ * 2890–2900s에 PIT STOPS(숫자만)가 20–30초 나온 다음 INTERVAL로 돌아갔다. CURRENT TYRE(2690–2700s)는 피트 전 순환의 일부였다.
+ * 그래서: 그린 중 피트인 → 120초 기다림(평소 순환) → PIT STOPS 30초. 한 번 나오면 5분 동안은 다시 안 나온다.
+ */
+export const PIT_PHASE: ReadonlyArray<readonly [TowerMode | null, number]> = [
+  [null, 120], ['pitStops', 30],
+];
+export const PIT_PHASE_COOLDOWN_S = 300;
+const PIT_PHASE_LEN = PIT_PHASE.reduce((a, [, s]) => a + s, 0);
+
+export class PitPhaseTracker {
+  private since: number | null = null;
+  private inLane = new Set<number>();
+
+  /** 그린 레이스에서 차가 새로 피트 레인에 들어가면 국면을 시작한다. 지금 국면이면 그 모드를 돌려준다 */
+  update(state: RaceState): TowerMode | null {
+    const now = state.sessionTime;
+    const green = isRaceType(state.session?.sessionType) && (state.session?.safetyCarStatus ?? 0) === SafetyCarStatus.None;
+    const lead = state.cars.find((c) => c.lap?.carPosition === 1);
+    const lane = new Set(state.cars.filter((c) => c.lap && c.lap.pitStatus !== PitStatus.None && c.lap.resultStatus === ResultStatus.Active).map((c) => c.index));
+    const entered = [...lane].some((i) => !this.inLane.has(i));
+    this.inLane = lane;
+    if (this.since !== null && now < this.since) this.since = null; // 되감기
+    if (green && entered && (lead?.lap?.currentLapNum ?? 0) > 1 && (this.since === null || now - this.since >= PIT_PHASE_COOLDOWN_S)) this.since = now;
+    if (this.since === null || !green) return null;
+    let t = now - this.since;
+    if (t >= PIT_PHASE_LEN) return null;
+    for (const [mode, s] of PIT_PHASE) { if (t < s) return mode; t -= s; }
+    return null;
+  }
+}
+
+export function resolveMode(state: RaceState, setting: TowerModeSetting, pitPhase: TowerMode | null = null): TowerMode {
   if (setting !== 'auto') return setting;
   if (isTimedSession(state.session?.sessionType)) return 'qualifying';
   if (state.session?.safetyCarStatus === SafetyCarStatus.FormationLap) return 'startingTyres';
+  // 세이프티카 중 (Las Vegas 랩 19–25 실측): 간격 대신 풀네임 순서 → PIT STOPS → GAINED/LOST → 풀네임 … (재출발하면 간격으로)
+  if (state.session?.safetyCarStatus === SafetyCarStatus.Full && state.safetyCarSince !== null) {
+    const t = (state.sessionTime - state.safetyCarSince) % SC_CYCLE.periodS;
+    return t < SC_CYCLE.namesS ? 'names' : t < SC_CYCLE.namesS + SC_CYCLE.pitStopsS ? 'pitStops' : 'gainedLost';
+  }
+  if (isRaceType(state.session?.sessionType)) {
+    // 1랩은 풀네임 (Las Vegas 675s, VymaxCore LastNamesOnLap1)
+    const lead = state.cars.find((c) => c.lap?.carPosition === 1);
+    if (lead?.lap && lead.lap.currentLapNum <= 1) return 'names';
+    if (pitPhase) return pitPhase;
+    return rotationMode(state.sessionTime);
+  }
+  return 'interval';
+}
+
+/**
+ * 레이스 그린 중 자동 순환 (Las Vegas 레이스 10초 스틸 612장 실측):
+ * INTERVAL과 LEADER가 각각 6–7분씩 번갈아 나오고, 그 사이에 GAINED / LOST 30–40초, CURRENT TYRE 20초가 끼며,
+ * 모드가 바뀔 때마다 풀네임(간격 없이 성 전체)이 약 10초 다리를 놓는다 (예: 1575 G/L → 1585 이름 → 1595 Interval).
+ */
+export const RACE_ROTATION: ReadonlyArray<readonly [TowerMode, number]> = [
+  ['interval', 390], ['names', 10], ['gainedLost', 35], ['names', 10],
+  ['leader', 390], ['names', 10], ['currentTyre', 25], ['names', 10],
+];
+const ROTATION_PERIOD = RACE_ROTATION.reduce((a, [, s]) => a + s, 0);
+
+export function rotationMode(sessionTime: number): TowerMode {
+  let t = ((sessionTime % ROTATION_PERIOD) + ROTATION_PERIOD) % ROTATION_PERIOD;
+  for (const [mode, s] of RACE_ROTATION) {
+    if (t < s) return mode;
+    t -= s;
+  }
   return 'interval';
 }
 
@@ -82,7 +152,7 @@ function sectorOfZone(state: RaceState, zoneStart: number): number | null {
 
 export function buildStatusBand(state: RaceState): StatusBandVM | null {
   if (state.redFlag.active) {
-    return { kind: 'redFlag', label: 'RED FLAG', sublabel: null, estimated: false };
+    return { kind: 'redFlag', label: 'RED FLAG', sublabel: 'SESSION STOPPED', estimated: false }; // 멕시코 f_00433: 빨간 띠 아래 빨간 글자
   }
   const sc = state.session?.safetyCarStatus;
   const ending = state.safetyCarPhase === 'returning' || state.safetyCarPhase === 'returned';
@@ -108,18 +178,22 @@ export function buildStatusBand(state: RaceState): StatusBandVM | null {
   return null;
 }
 
-/** totalDistance 차이로 몇 랩 뒤졌는지 계산 (계산 값). trackLength를 모르면 0 */
-function lapsBehind(state: RaceState, ahead: CarState, car: CarState): number {
-  const len = state.session?.trackLength ?? 0;
-  if (len <= 0 || !ahead.lap || !car.lap) return 0;
-  return Math.max(0, Math.floor((ahead.lap.totalDistance - car.lap.totalDistance) / len));
+/**
+ * 몇 랩 뒤졌는지: 랩 번호 차이에서, 앞차가 아직 이 차보다 랩 안쪽 거리가 짧으면 1을 뺀다.
+ * totalDistance는 플래시백·트랙 복귀·세션 재시작 뒤에 크게 어긋나는 일이 있어(+51 Laps) 쓰지 않는다.
+ */
+function lapsBehind(_state: RaceState, ahead: CarState, car: CarState): number {
+  if (!ahead.lap || !car.lap) return 0;
+  const laps = ahead.lap.currentLapNum - car.lap.currentLapNum - (ahead.lap.lapDistance < car.lap.lapDistance ? 1 : 0);
+  return Math.max(0, laps);
 }
 
 function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarState | null, ahead: CarState | null): RowValue {
   const lap = car.lap!;
   switch (mode) {
     case 'interval': {
-      if (lap.carPosition === 1) return { kind: 'text', text: 'Leader' };
+      // 1위 칸은 지금 모드 이름을 쓴다 (멕시코 중계: 간격 모드 'Interval', 리더 차이 모드 'Leader')
+      if (lap.carPosition === 1) return { kind: 'text', text: 'Interval' };
       const behind = ahead ? lapsBehind(state, ahead, car) : 0;
       if (behind >= 1) return { kind: 'lapped', text: formatLapped(behind), laps: behind };
       return { kind: 'gap', text: formatGap(lap.deltaToCarInFrontInMS), seconds: lap.deltaToCarInFrontInMS / 1000 };
@@ -153,20 +227,104 @@ function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarS
   }
 }
 
-/** 퀄리 값: 아웃 랩이면 'Out Lap', 1위는 최고 랩, 나머지는 1위 최고 랩 대비 (중계 표기) */
+/** 방금 마친 최고 랩을 값 칸에 색으로 보여 주는 시간 (FP3 1390s에 보이고 1392s엔 사라짐, ▲▼과 같은 약 3초) */
+const FRESH_LAP_S = 3;
+
+/** 퀄리 값: 아웃 랩이면 'Out Lap', 기록이 없으면 'No Time' (브라질 FP3), 1위는 최고 랩, 나머지는 1위 최고 랩 대비 (중계 표기) */
 function qualifyingValue(state: RaceState, car: CarState): RowValue {
   if (car.lap?.driverStatus === DriverStatus.OutLap) return { kind: 'text', text: 'Out Lap' };
   const ranking = bestLapRanking(state);
   const mine = ranking.find((r) => r.carIndex === car.index);
-  if (!mine) return { kind: 'none' };
+  if (!mine) return car.participant ? { kind: 'text', text: 'No Time' } : { kind: 'none' };
   const top = ranking[0]!;
+  const fin = car.timing?.lastFinished;
+  if (fin && fin.valid && fin.lapMs === mine.lap.lapMs && state.sessionTime - fin.sessionTime >= 0 && state.sessionTime - fin.sessionTime < FRESH_LAP_S) {
+    return { kind: 'text', text: formatLapTime(fin.lapMs, 3), tone: top.carIndex === car.index ? 'ob' : 'pb' };
+  }
   if (top.carIndex === car.index) return { kind: 'text', text: formatLapTime(mine.lap.lapMs, 3) };
   const gap = mine.lap.lapMs - top.lap.lapMs;
   return { kind: 'gap', text: formatDelta(gap), seconds: gap / 1000 };
 }
 
-export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
-  const mode = resolveMode(state, controls.mode);
+/**
+ * 행 확장 카드의 대상 (중계 규칙, Qatar 퀄리·Las Vegas 레이스 스틸 확인):
+ * 1. 운영자가 강조한 차 (화면에 비추는 드라이버)
+ * 2. 온보드 스위치가 켜져 있으면 그 기준 차 (레이스 온보드 화면 → 타워 칸에 그 드라이버)
+ * 3. 퀄리 마지막 단계(Q3·SQ3)나 단판 퀄리 시계가 0이 되면 1위 (Q3 0:00 RUSSELL 장면)
+ */
+export function featuredCar(state: RaceState, controls: TowerControls): { carIndex: number; reason: TowerFeatureVM['reason'] } | null {
+  if (controls.highlightCarIndex !== null) return { carIndex: controls.highlightCarIndex, reason: 'highlight' };
+  if (controls.onboard) {
+    const idx = focusCarIndex(state, null);
+    if (idx !== null) return { carIndex: idx, reason: 'onboard' };
+  }
+  const st = state.session?.sessionType;
+  const last = qualiStage(st) === 3 || st === 8 || st === 9 || st === 13 || st === 14;
+  if (last && state.session && state.session.sessionTimeLeft <= 0) {
+    const top = bestLapRanking(state)[0];
+    if (top) return { carIndex: top.carIndex, reason: 'pole' };
+  }
+  return null;
+}
+
+/**
+ * 퀄리·연습 타워의 오른쪽 탭 (Qatar Q2·Q3, Brazil FP2 실측).
+ * 시계가 0이 된 뒤 마지막 랩을 마친 차(인랩·차고·결과 확정)는 체커기, 그 전에는 피트 레인·차고에 있으면 P.
+ */
+function isRaceType(t: number | undefined): boolean {
+  return t === 15 || t === 16 || t === 17;
+}
+
+export function sideTag(state: RaceState, car: CarState): 'pit' | 'flag' | null {
+  const lap = car.lap;
+  if (!lap) return null;
+  const over = (state.session?.sessionTimeLeft ?? 1) <= 0;
+  const done = lap.resultStatus === ResultStatus.Finished || lap.driverStatus === DriverStatus.InLap || lap.driverStatus === DriverStatus.InGarage;
+  if (over && done) return 'flag';
+  if (lap.pitStatus !== PitStatus.None || lap.driverStatus === DriverStatus.InGarage) return 'pit';
+  return null;
+}
+
+/** 경고 배지를 띄울 시간: 경고 수가 늘어난 차에 이만큼 노란 '!' */
+export const WARNING_BADGE_MS = 12000;
+
+/** 차별 경고 수가 늘어난 시각을 기억한다 (엔진이 매 프레임 갱신) */
+export class WarningTracker {
+  private uid: bigint | null = null;
+  private last = new Map<number, number>();
+  private since = new Map<number, number>();
+  update(state: RaceState): Set<number> {
+    if (state.sessionUID !== this.uid) { this.uid = state.sessionUID; this.last.clear(); this.since.clear(); }
+    const now = state.sessionTime;
+    const out = new Set<number>();
+    for (const c of state.cars) {
+      if (!c.lap) continue;
+      const w = c.lap.totalWarnings;
+      const prev = this.last.get(c.index);
+      if (prev !== undefined && w > prev) this.since.set(c.index, now);
+      this.last.set(c.index, w);
+      const t = this.since.get(c.index);
+      if (t !== undefined && (now - t) * 1000 < WARNING_BADGE_MS) out.add(c.index);
+    }
+    return out;
+  }
+}
+
+function badgesOf(state: RaceState, car: CarState, side: 'pit' | 'flag' | null, penalty: boolean, warned: boolean, race: boolean, investigating = false, penHidden = false): TowerBadge[] {
+  const b: TowerBadge[] = [];
+  if (side) b.push({ kind: side });
+  if (penalty) b.push({ kind: 'penalty' });
+  // 스튜어드 조사 중: 노란 '!' (09 tower_icon, #DEF660). 결과가 나오면 빨간 '!'로 바뀌거나 사라진다
+  else if (investigating) b.push({ kind: 'investigation' });
+  if (warned && !penalty && !investigating) b.push({ kind: 'warning' });
+  if (race && state.fastestLap?.carIndex === car.index) b.push({ kind: 'fastest' });
+  if (car.lap && car.lap.penalties > 0 && !penHidden) b.push({ kind: 'penTime', text: `${car.lap.penalties}s` });
+  return b;
+}
+
+export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set(), pitPhase: TowerMode | null = null,
+  stewards: { investigating: Set<number>; hidden: Set<number> } = { investigating: new Set(), hidden: new Set() }): TowerVM {
+  const mode = resolveMode(state, controls.mode, pitPhase);
   const listed = state.cars.filter(isListed);
   const running = listed.filter((c) => !OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
   const out = listed.filter((c) => OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
@@ -174,29 +332,44 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
 
   const timed = isTimedSession(state.session?.sessionType);
   const cutoff = timed ? eliminationCutoff(qualiStage(state.session?.sessionType), listed.length) : null;
+  const timedSet = timed ? new Set(bestLapRanking(state).map((r) => r.carIndex)) : null;
+  const feat = featuredCar(state, controls);
+  const featCar = feat ? listed.find((c) => c.index === feat.carIndex && !OUT_STATUSES.has(c.lap.resultStatus)) : undefined;
   const rows: TowerRowVM[] = [...running, ...out].map((car, i) => {
     const isOut = OUT_STATUSES.has(car.lap.resultStatus);
     const ahead = !isOut && i > 0 ? running[i - 1] ?? null : null;
     const team = teamInfo(car.participant.teamId);
+    // 스튜어드 결과가 아직 송출되지 않은 처벌은 숨긴다
+    const penHidden = stewards.hidden.has(car.index);
+    const pen = !isOut && !penHidden && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0);
+    const side = timed && !isOut ? sideTag(state, car) : null;
+    // 레이스 피트 레인: 간격 대신 팀 색 'IN PIT', 타이어 글자 숨김 (VymaxCore 순위표 In pit / RaceTyres)
+    const pitRow = !timed && !isOut && (mode === 'interval' || mode === 'leader') && car.lap.pitStatus !== PitStatus.None;
     return {
       carIndex: car.index,
       position: i + 1,
+      ...(timedSet && !isOut && !timedSet.has(car.index) ? { noTime: true } : {}),
       code: driverCode(car.participant.name),
       displayName: displaySurname(car.participant.name),
       teamName: team.name,
       teamKey: team.key,
       teamColor: team.color,
-      value: isOut ? { kind: 'text', text: outLabel(car.lap.resultStatus) ?? '' } : rowValue(state, mode, car, leader, ahead),
-      tyre: !isOut && (mode === 'interval' || mode === 'leader' || mode === 'qualifying') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
-      highlighted: controls.highlightCarIndex === car.index,
+      value: isOut ? { kind: 'text', text: outLabel(car.lap.resultStatus) ?? '' } : pitRow ? { kind: 'pit', text: 'IN PIT' } : rowValue(state, mode, car, leader, ahead),
+      tyre: !isOut && !pitRow && (mode === 'interval' || mode === 'leader' || mode === 'qualifying') && car.status ? { letter: tyreLetter(car.status.visualTyreCompound), estimated: false } : null,
+      highlighted: controls.highlightCarIndex === car.index || featCar === car,
       eliminated: cutoff !== null && i + 1 > cutoff,
-      penalty: !isOut && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0),
+      penalty: pen,
       inPit: car.lap.pitStatus !== PitStatus.None,
+      sideTag: side,
+      badges: isOut ? [] : badgesOf(state, car, side, pen, warned.has(car.index), !timed && isRaceType(state.session?.sessionType), stewards.investigating.has(car.index), penHidden),
       out: isOut,
       outLabel: isOut ? outLabel(car.lap.resultStatus) : null,
     };
   });
 
+  // 탈락 구역은 그 안에 기록을 낸 차가 생긴 뒤부터 (카타르 Q1 시작 직후 14:14에는 없음; 2026-12-12 게임 녹화에서 시작부터 떠 있던 것)
+  const elimLive = cutoff !== null && rows.slice(cutoff).some((r) => !r.noTime && !r.out);
+  if (!elimLive) for (const r of rows) r.eliminated = false;
   const total = state.session?.totalLaps ?? 0;
   const lapNum = leader ? Math.min(leader.lap.currentLapNum, total || leader.lap.currentLapNum) : 0;
 
@@ -208,8 +381,15 @@ export function buildTower(state: RaceState, controls: TowerControls): TowerVM {
     modeSetting: controls.mode,
     modeTitle: MODE_TITLES[mode],
     rows,
+    feature: feat && featCar ? {
+      carIndex: featCar.index,
+      photoName: displaySurname(featCar.participant.name),
+      raceNumber: featCar.participant.raceNumber,
+      teamColor: teamInfo(featCar.participant.teamId).color,
+      reason: feat.reason,
+    } : null,
     clock: timed && state.session ? clockOf(state.session.sessionType, state.session.sessionTimeLeft) : null,
-    eliminationFrom: cutoff !== null && rows.length > cutoff ? cutoff + 1 : null,
+    eliminationFrom: elimLive && rows.length > cutoff! ? cutoff! + 1 : null,
     battle: null,
   };
 }

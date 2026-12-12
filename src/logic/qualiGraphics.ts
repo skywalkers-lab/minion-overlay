@@ -19,8 +19,12 @@ import { isTimedSession, LAP_TIMER } from './lapTimer.ts';
 import { bestLapRanking, eliminationCutoff, ordinal, qualiStage } from './quali.ts';
 
 export const QUALI_GRAPHICS = {
-  sectorExpandAfterMs: 2000,
+  sectorExpandAfterMs: 1200, // 카타르 04b(enter 1293.1 → expand 1294.3)·AE 데모 모두 약 1.1~1.2초
   sectorHoldMs: 6000,
+  /** 플래그 사이 쉬는 시간: 떠 있는 동안 나온 새 최고는 기다렸다가 (FP1 게임 녹화: 바로 바뀌어 깜빡임) */
+  sectorGapMs: 1500,
+  /** 기다린 최고가 이보다 오래되면 버린다 */
+  sectorStaleMs: 8000,
   cardDelayMs: LAP_TIMER.finishHoldMs,
   cardHoldMs: 6000,
 } as const;
@@ -34,6 +38,8 @@ export class QualiGraphicsDirector {
   private seenUntil = -Infinity;
   private best: [number, number, number] = [Infinity, Infinity, Infinity];
   private flag: SectorEvent | null = null;
+  private flagPending: SectorEvent | null = null;
+  private flagFreeAt = -Infinity;
   private cards: CardEvent[] = [];
   private card: CardEvent | null = null;
 
@@ -54,6 +60,8 @@ export class QualiGraphicsDirector {
     this.seenUntil = -Infinity;
     this.best = [Infinity, Infinity, Infinity];
     this.flag = null;
+    this.flagPending = null;
+    this.flagFreeAt = -Infinity;
     this.cards = [];
     this.card = null;
   }
@@ -108,14 +116,22 @@ export class QualiGraphicsDirector {
         this.card = { ...next, at: now - QUALI_GRAPHICS.cardDelayMs / 1000 };
       }
     }
-    if (this.flag && (now - this.flag.at) * 1000 >= QUALI_GRAPHICS.sectorHoldMs) this.flag = null;
+    if (this.flag && (now - this.flag.at) * 1000 >= QUALI_GRAPHICS.sectorHoldMs) { this.flag = null; this.flagFreeAt = now + QUALI_GRAPHICS.sectorGapMs / 1000; }
+    const p = this.flagPending;
+    if (!this.flag && p && now >= this.flagFreeAt) {
+      this.flagPending = null;
+      // 그 사이 더 빠른 기록이 나왔으면(best가 바뀌었으면) 옛 기록은 버린다
+      if ((now - p.at) * 1000 < QUALI_GRAPHICS.sectorStaleMs && p.ms <= this.best[p.sector - 1]!) this.flag = { ...p, at: now };
+    }
   }
 
   private offerSector(e: SectorEvent): void {
     const i = e.sector - 1;
     if (e.ms > 0 && e.ms < this.best[i]!) {
       this.best[i] = e.ms;
-      this.flag = e;
+      // 떠 있는 플래그를 끊지 않고 다음 차례로 (같은 섹터의 더 빠른 기록이면 기다리던 것을 바꾼다)
+      if (this.flag || this.seenUntil < this.flagFreeAt) this.flagPending = e;
+      else this.flag = e;
     }
   }
 
@@ -191,7 +207,7 @@ export class QualiGraphicsDirector {
       eliminated,
       firstName: firstName(car.participant.name, last),
       lastName: last,
-      teamName: team.name.toUpperCase(),
+      teamName: (team.cardName ?? team.name).toUpperCase(),
       teamKey: team.key,
       teamColor: team.color,
       gap,

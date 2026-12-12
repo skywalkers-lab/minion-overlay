@@ -25,7 +25,7 @@ function valueCell(v) {
   const el = document.createElement('span');
   el.className = 'val';
   switch (v.kind) {
-    case 'text': case 'gap': case 'lapped': case 'count': el.textContent = v.text; break;
+    case 'text': case 'gap': case 'lapped': case 'count': case 'pit': el.textContent = v.text; break;
     case 'delta': el.textContent = v.text; el.classList.add(v.places > 0 ? 'up' : v.places < 0 ? 'down' : 'same'); break;
     case 'tyre':
       el.textContent = v.ageLaps === null ? v.label : `${v.letter} ${v.ageLaps}L`;
@@ -89,10 +89,19 @@ for (const [mode, label] of MODES) {
   $('modes').append(b);
 }
 $('towerVisible').onchange = (e) => send({ type: 'towerVisible', on: e.target.checked });
-$('onboard').onchange = (e) => send({ type: 'onboard', on: e.target.checked });
+const sendOnboard = () => send({ type: 'onboard', on: $('onboard').checked, style: $('onboardBox').checked ? 'box' : $('onboardLower').checked ? 'halo2' : 'halo' });
+$('onboard').onchange = sendOnboard;
+$('onboardBox').onchange = sendOnboard;
+$('onboardLower').onchange = sendOnboard;
 $('radioOn').onclick = () => send({ type: 'teamRadio', carIndex: Number($('radioCar').value), quote: $('radioQuote').value || null });
 $('fsOn').onclick = () => send({ type: 'fastestSectors', on: true });
 $('fsOff').onclick = () => send({ type: 'fastestSectors', on: false });
+$('tmOn').onclick = () => send({ type: 'trackMap', on: true });
+$('tmOff').onclick = () => send({ type: 'trackMap', on: false });
+$('siOn').onclick = () => send({ type: 'sessionInfo', on: true });
+$('siOff').onclick = () => send({ type: 'sessionInfo', on: false });
+$('stOn').onclick = () => send({ type: 'speedTrap', on: true });
+$('stOff').onclick = () => send({ type: 'speedTrap', on: false });
 $('pitOn').onclick = () => send({ type: 'pitWindow', on: true });
 $('pitOff').onclick = () => send({ type: 'pitWindow', on: false });
 $('radioOff').onclick = () => send({ type: 'teamRadio', carIndex: null, quote: null });

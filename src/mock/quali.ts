@@ -25,6 +25,8 @@ import {
 import { MOCK_GRID, rng, type MockPacket } from './scenario.ts';
 
 export interface MockQualiOptions {
+  /** 세션 종류 (기본 5 = Q1, 연습은 2 = FP2) */
+  sessionType?: number;
   seed?: number;
   tickMs?: number;
   trackLength?: number;
@@ -175,7 +177,7 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
       yield {
         t,
         data: encodeSession({
-          ...header(t), totalLaps: 0, trackLength: L, sessionType: 5, trackId: 31, safetyCarStatus: 0,
+          ...header(t), totalLaps: 0, trackLength: L, sessionType: opts.sessionType ?? 5, trackId: 31, safetyCarStatus: 0,
           marshalZones: [], sector2LapDistanceStart: s2Start, sector3LapDistanceStart: s3Start,
           sessionTimeLeft: Math.max(0, Math.round(18 * 60 - ts)),
         }),
@@ -187,7 +189,8 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
     }
     if (t - lastStatus >= 500) {
       lastStatus = t;
-      yield { t, data: encodeCarStatus(cars.map((c) => ({ visualTyreCompound: 16, actualTyreCompound: 16, ersStoreEnergy: 4e6 * (0.35 + 0.3 * Math.sin(ts / 9 + c.idx)) })), header(t)) };
+      yield { t, data: encodeCarStatus(cars.map((c) => ({ visualTyreCompound: 16, actualTyreCompound: 16, ersStoreEnergy: 4e6 * (0.35 + 0.3 * Math.sin(ts / 9 + c.idx)),
+        ersHarvestedThisLapMGUK: 2e6 * (0.5 + 0.45 * Math.sin(ts / 11 + c.idx)), ersDeployLimit: 4e6, ersDeployedThisLap: 4e6 * (0.5 + 0.45 * Math.sin(ts / 13 + c.idx * 2)) })), header(t)) };
     }
 
     const lap: Partial<LapData>[] = cars.map((c) => {

@@ -25,7 +25,7 @@ export function eliminationCutoff(stage: 1 | 2 | 3 | null, carCount: number): nu
 }
 
 const SESSION_LABELS: Record<number, string> = {
-  1: 'FP1', 2: 'FP2', 3: 'FP3', 4: 'PRACTICE', 5: 'Q1', 6: 'Q2', 7: 'Q3', 8: 'QUALI', 9: 'QUALI',
+  1: 'P1', 2: 'P2', 3: 'P3', 4: 'PRACTICE', 5: 'Q1', 6: 'Q2', 7: 'Q3', 8: 'QUALI', 9: 'QUALI',
   10: 'SQ1', 11: 'SQ2', 12: 'SQ3', 13: 'SQ', 14: 'SQ', 18: 'TIME TRIAL',
 };
 

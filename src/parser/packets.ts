@@ -5,6 +5,8 @@ import type {
   CarTelemetryData,
   CarTelemetry2Data,
   CarTelemetry2Packet,
+  CarMotionData,
+  MotionPacket,
   CarTelemetryPacket,
   CarStatusPacket,
   EventDetails,
@@ -218,9 +220,12 @@ function parseCarStatusEntry(r: BinaryReader): CarStatusData {
   r.skip(4 * 2); // engine power ICE, MGU-K
   const ersStoreEnergy = r.f32();
   r.u8(); // m_ersDeployMode
-  r.skip(4 * 4); // ERS harvested MGU-K/MGU-H, limit, deployed
+  const ersHarvestedThisLapMGUK = r.f32();
+  const ersHarvestedThisLapMGUH = r.f32();
+  const ersDeployLimit = r.f32();
+  const ersDeployedThisLap = r.f32();
   r.u8(); // m_networkPaused
-  return { ersStoreEnergy, pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
+  return { ersStoreEnergy, ersHarvestedThisLapMGUK, ersHarvestedThisLapMGUH, ersDeployLimit, ersDeployedThisLap, pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
 }
 
 function parseCarTelemetryEntry(r: BinaryReader): CarTelemetryData {
@@ -238,8 +243,8 @@ function parseCarTelemetryEntry(r: BinaryReader): CarTelemetryData {
   r.skip(4 + 4); // tyre surface / inner temperature
   r.u8(); // engine temperature
   r.skip(4 * 4); // tyre pressure
-  r.skip(4); // surface type
-  return { speed, throttle, steer, brake, gear, engineRPM, drs, revLightsPercent };
+  const surfaceType = [r.u8(), r.u8(), r.u8(), r.u8()]; // RL, RR, FL, FR
+  return { speed, throttle, steer, brake, gear, engineRPM, drs, revLightsPercent, surfaceType };
 }
 
 function parseCarTelemetry(r: BinaryReader, header: PacketHeader): CarTelemetryPacket {
@@ -249,6 +254,22 @@ function parseCarTelemetry(r: BinaryReader, header: PacketHeader): CarTelemetryP
   r.u8(); // m_mfdPanelIndexSecondaryPlayer
   r.i8(); // m_suggestedGear
   return { header, carTelemetryData };
+}
+
+function parseMotion(r: BinaryReader, header: PacketHeader): MotionPacket {
+  const carMotionData: CarMotionData[] = [];
+  for (let i = 0; i < MAX_CARS; i++) {
+    const worldPositionX = r.f32();
+    const worldPositionY = r.f32();
+    const worldPositionZ = r.f32();
+    r.skip(3 * 4); // world velocity
+    r.skip(6 * 2); // forward·right direction (int16)
+    r.skip(3 * 2); // g-force (int16)
+    const yaw = r.f32();
+    r.skip(2 * 4); // pitch, roll
+    carMotionData.push({ worldPositionX, worldPositionY, worldPositionZ, yaw });
+  }
+  return { header, carMotionData };
 }
 
 function parseCarTelemetry2(r: BinaryReader, header: PacketHeader): CarTelemetry2Packet {
@@ -401,6 +422,9 @@ export function parsePacket(buf: Buffer): ParsedPacket | null {
   }
   let parsed: ParsedPacket | null;
   switch (header.packetId) {
+    case PacketId.Motion:
+      parsed = { kind: 'motion', packet: parseMotion(r, header) };
+      break;
     case PacketId.Session:
       parsed = { kind: 'session', packet: parseSession(r, header) };
       break;

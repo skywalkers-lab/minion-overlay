@@ -147,6 +147,9 @@ export interface CarStatusInput {
   actualTyreCompound?: number;
   tyresAgeLaps?: number;
   ersStoreEnergy?: number;
+  ersHarvestedThisLapMGUK?: number;
+  ersDeployLimit?: number;
+  ersDeployedThisLap?: number;
 }
 
 export interface CarTelemetryInput {
@@ -156,6 +159,20 @@ export interface CarTelemetryInput {
   gear: number;
   engineRPM?: number;
   drs?: number;
+}
+
+/** Motion: 위치 x·z와 진행 방향만 채운다 */
+export interface MotionInput { x: number; y?: number; z: number; yaw?: number }
+export function encodeMotion(list: MotionInput[], h: HeaderInput = {}): Buffer {
+  const w = new BinaryWriter(size(PacketId.Motion));
+  writeHeader(w, PacketId.Motion, h);
+  for (let i = 0; i < MAX_CARS; i++) {
+    const c = list[i];
+    w.f32(c?.x ?? 0).f32(c?.y ?? 0).f32(c?.z ?? 0);
+    w.skip(3 * 4 + 6 * 2 + 3 * 2);
+    w.f32(c?.yaw ?? 0).skip(2 * 4);
+  }
+  return w.buf;
 }
 
 export interface CarTelemetry2Input {
@@ -194,7 +211,7 @@ export function encodeCarStatus(list: CarStatusInput[], h: HeaderInput = {}): Bu
     const c = list[i];
     w.skip(5).skip(12).skip(4).u8(8).u8(0).u16(0);
     w.u8(c?.actualTyreCompound ?? 0).u8(c?.visualTyreCompound ?? 0).u8(c?.tyresAgeLaps ?? 0).i8(0);
-    w.skip(8).f32(c?.ersStoreEnergy ?? 0).u8(0).skip(16).u8(0);
+    w.skip(8).f32(c?.ersStoreEnergy ?? 0).u8(0).f32(c?.ersHarvestedThisLapMGUK ?? 0).f32(0).f32(c?.ersDeployLimit ?? 0).f32(c?.ersDeployedThisLap ?? 0).u8(0);
   }
   return w.buf;
 }
@@ -261,6 +278,10 @@ export function encodeEvent(e: EventDetails, h: HeaderInput = {}): Buffer {
     case 'SCAR': w.u8(e.safetyCarType).u8(e.eventType); break;
     case 'COLL': w.u8(e.vehicle1Idx).u8(e.vehicle2Idx).u8(e.severity); break;
     case 'OVTK': w.u8(e.overtakingVehicleIdx).u8(e.beingOvertakenVehicleIdx); break;
+    case 'SPTP':
+      w.u8(e.vehicleIdx).f32(e.speed).u8(e.isOverallFastestInSession).u8(e.isDriverFastestInSession);
+      w.u8(e.fastestVehicleIdxInSession).f32(e.fastestSpeedInSession);
+      break;
     default: break;
   }
   return w.buf;

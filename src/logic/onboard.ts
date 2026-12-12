@@ -10,8 +10,8 @@
  */
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
-import type { CarGaugeVM, HaloVM, LiveSpeedVM } from '../viewmodel/types.ts';
-import { displaySurname } from './format.ts';
+import type { CarGaugeVM, HaloLowerVM, HaloPairDriverVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
+import { displaySurname, driverCode } from './format.ts';
 
 export const LIVE_SPEED = {
   minKmh: 280,
@@ -20,11 +20,13 @@ export const LIVE_SPEED = {
   dropKmh: 240,
   nameAfterMs: 2500,
   /** 이 시간 안에 다시 뜨지 않게 (같은 직선에서 깜빡임 방지) */
-  cooldownMs: 8000,
+  cooldownMs: 25000,
 } as const;
 
 /** ERS 저장 최대 (J). 명세에 최대값이 없어 규정값으로 나눈다 (estimated) */
-const ERS_MAX_J = 4_000_000;
+export const ERS_MAX_J = 4_000_000;
+/** 랩당 MGU-K 회수 최대 (J). 규정값으로 나눈다 (estimated) */
+export const ERS_HARVEST_MAX_J = 2_000_000;
 
 export function focusCarIndex(state: RaceState, highlight: number | null): number | null {
   if (highlight !== null) return highlight;
@@ -38,6 +40,7 @@ export function gaugeOf(car: CarState): CarGaugeVM | null {
   const t = car.telemetry;
   if (!t || !car.participant) return null;
   const ersJ = car.status?.ersStoreEnergy ?? 0;
+  const st = car.status;
   const t2 = car.telemetry2;
   return {
     carIndex: car.index,
@@ -48,10 +51,63 @@ export function gaugeOf(car: CarState): CarGaugeVM | null {
     throttle: clamp01(t.throttle),
     brake: clamp01(t.brake),
     gear: t.gear,
+    rpm: t.engineRPM,
     ers: ersJ > 0 ? clamp01(ersJ / ERS_MAX_J) : null,
+    recharge: st && st.ersHarvestedThisLapMGUK !== undefined ? clamp01(st.ersHarvestedThisLapMGUK / ERS_HARVEST_MAX_J) : null,
+    deploy: st && (st.ersDeployLimit ?? 0) > 0 ? clamp01(1 - (st.ersDeployedThisLap ?? 0) / st.ersDeployLimit!) : null,
     aero: t2 && t2.regulations2026 ? (t2.activeAeroMode === 1 ? 'straight' : 'corner') : null,
     overtake: t2 && t2.regulations2026 ? (t2.overtakeActive ? 'active' : t2.overtakeAvailable ? 'available' : 'none') : null,
   };
+}
+
+/** 헤일로 이름판: 자기 순위·성, 한 칸 앞 순위 드라이버 성 (FP3 1392s '3 ANTONELLI' 위 'LECLERC', 3620s '10 BORTOLETO' 위 '9 HADJAR') */
+export function haloOf(state: RaceState, car: CarState, gauge: CarGaugeVM): HaloVM {
+  const pos = car.lap?.carPosition ?? 0;
+  const ahead = pos > 1 ? state.cars.find((c) => c.participant && c.lap?.carPosition === pos - 1) : undefined;
+  return {
+    id: `halo:${gauge.carIndex}`,
+    gauge,
+    position: pos > 0 ? pos : null,
+    aheadName: ahead?.participant ? displaySurname(ahead.participant.name) : null,
+    pair: {
+      ahead: ahead ? pairDriver(ahead) : null,
+      me: pairDriver(car),
+      gap: ahead && (car.lap?.deltaToCarInFrontInMS ?? 0) > 0 ? `-${(car.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}` : null,
+    },
+  };
+}
+
+/** 헤일로 아래쪽 호 (사용자 디자인 그림 2): AERO 막대, 트랙 윤곽, 선두와 간격, 구간 진행, 지금 구간 시간 */
+export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, trackPath: string | null): HaloLowerVM {
+  const lap = car.lap; const s = state.session;
+  const sector = Math.max(0, Math.min(2, lap?.sector ?? 0));
+  let frac = 0;
+  if (lap && s && s.trackLength > 0) {
+    const b = [0, s.sector2LapDistanceStart > 0 ? s.sector2LapDistanceStart : s.trackLength / 3, s.sector3LapDistanceStart > 0 ? s.sector3LapDistanceStart : (s.trackLength * 2) / 3, s.trackLength];
+    const d = Math.max(0, Math.min(s.trackLength, lap.lapDistance));
+    frac = clamp01((d - b[sector]!) / Math.max(1, b[sector + 1]! - b[sector]!));
+  }
+  let sectorTime: string | null = null;
+  if (lap) {
+    const done = (sector >= 1 ? lap.sector1TimeInMS : 0) + (sector >= 2 ? lap.sector2TimeInMS : 0);
+    const ms = Math.max(0, lap.currentLapTimeInMS - done);
+    const sec = ms / 1000;
+    sectorTime = sec >= 60 ? `${Math.floor(sec / 60)}:${(sec % 60).toFixed(3).padStart(6, '0')}` : sec.toFixed(3);
+  }
+  const lead = lap?.deltaToRaceLeaderInMS ?? 0;
+  return {
+    aero: gauge.ers,
+    gapToLeader: lap && lap.carPosition > 1 && lead > 0 ? `+${(lead / 1000).toFixed(3)}s` : null,
+    sector,
+    sectorFrac: frac,
+    sectorTime,
+    trackPath,
+  };
+}
+
+function pairDriver(car: CarState): HaloPairDriverVM {
+  const team = teamInfo(car.participant?.teamId);
+  return { position: car.lap?.carPosition ?? 0, code: car.participant ? driverCode(car.participant.name) : '???', teamKey: team.key, teamColor: team.color };
 }
 
 function clamp01(v: number): number {
@@ -66,7 +122,7 @@ export class OnboardDirector {
   private count = 0;
   private sessionUID: bigint | null = null;
 
-  build(state: RaceState, highlight: number | null, onboard: boolean): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
+  build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle, trackPath?: () => string | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.armedSince = this.shownSince = this.shownCar = null;
@@ -77,9 +133,18 @@ export class OnboardDirector {
     const gauge = car ? gaugeOf(car) : null;
     const now = state.sessionTime;
 
+    // 온보드 계기: 헤일로 캠이면 원형 헤일로 HUD, T캠(롤후프 위)이면 오른쪽 아래 이름 속도 박스.
+    // 게임은 카메라를 알려 주지 않으므로 운영자가 고른다. 기본은 헤일로 HUD (브라질 FP3·레이스).
+    // 브라질 FP2처럼 연습에서 속도 박스만 쓰려면 style 'box'.
+    if (gauge && onboard && style === 'box') {
+      this.hide(now);
+      return { liveSpeed: { id: `onb:${gauge.carIndex}`, gauge, header: 'name', variant: 'onboard' }, halo: null };
+    }
     if (!gauge || onboard) {
       this.hide(now);
-      return { liveSpeed: null, halo: gauge && onboard ? { id: `halo:${gauge.carIndex}`, gauge } : null };
+      const halo = gauge && onboard && car ? haloOf(state, car, gauge) : null;
+      if (halo && car && gauge && style === 'halo2') halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null);
+      return { liveSpeed: null, halo };
     }
     if (this.shownCar !== null && this.shownCar !== gauge.carIndex) this.hide(now);
 

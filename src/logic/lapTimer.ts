@@ -19,6 +19,8 @@ import { displaySurname, formatDelta, formatLapTime, tyreLetter } from './format
 
 export const LAP_TIMER = {
   maxSlots: 3,
+  /** 연습은 한두 명만 (브라질 FP2·FP3 실측, 2026-12-12 FP1 게임 녹화 비교) */
+  practiceMaxSlots: 2,
   appearAfterMs: 2000,
   splitHoldMs: 4000,
   finishHoldMs: 4000,
@@ -27,6 +29,11 @@ export const LAP_TIMER = {
 /** 랩 타이머를 쓰는 세션: 연습(1~4), 퀄리(5~9), 스프린트 슛아웃(10~14), 타임 트라이얼(18) */
 export function isTimedSession(sessionType: number | undefined): boolean {
   return sessionType !== undefined && ((sessionType >= 1 && sessionType <= 14) || sessionType === 18);
+}
+
+/** 연습 세션(1~4). 중계(브라질 FP2) 실측: 순위를 늘 보이고, 섹터 통과 때 차이를 크게, 카드 두 장을 붙여 놓는다 */
+export function isPracticeSession(sessionType: number | undefined): boolean {
+  return sessionType !== undefined && sessionType >= 1 && sessionType <= 4;
 }
 
 interface Slot {
@@ -93,17 +100,18 @@ export class LapTimerDirector {
     }
     if (!isTimedSession(state.session?.sessionType)) {
       this.slots = [];
-      return { columns: 0, slots: [] };
+      return { columns: 0, slots: [], layout: 'quali' };
     }
+    const practice = isPracticeSession(state.session?.sessionType);
     const now = state.sessionTime;
     this.expire(state, now);
-    this.admit(state, highlightCarIndex);
+    this.admit(state, highlightCarIndex, practice);
 
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
-    const slots = this.slots.map((s) => this.slotVM(state, s, ref, overall, now)).filter((s): s is LapTimerSlotVM => s !== null);
+    const slots = this.slots.map((s) => this.slotVM(state, s, ref, overall, now, practice)).filter((s): s is LapTimerSlotVM => s !== null);
     const columns = slots.reduce((m, s) => Math.max(m, s.column + 1), 0);
-    return { columns, slots };
+    return { columns, slots, layout: practice ? 'practice' : 'quali' };
   }
 
   private expire(state: RaceState, now: number): void {
@@ -124,8 +132,9 @@ export class LapTimerDirector {
     });
   }
 
-  private admit(state: RaceState, highlight: number | null): void {
-    if (this.slots.length >= LAP_TIMER.maxSlots) return;
+  private admit(state: RaceState, highlight: number | null, practice = false): void {
+    const max = practice ? LAP_TIMER.practiceMaxSlots : LAP_TIMER.maxSlots;
+    if (this.slots.length >= max) return;
     const shown = new Set(this.slots.map((s) => s.carIndex));
     const candidates = state.cars.filter(
       (c): c is CarState & { lap: NonNullable<CarState['lap']> } =>
@@ -141,16 +150,25 @@ export class LapTimerDirector {
       if (b.index === highlight) return 1;
       return (a.lap.carPosition || 99) - (b.lap.carPosition || 99);
     });
-    const room = LAP_TIMER.maxSlots - this.slots.length;
+    const room = max - this.slots.length;
     const added = candidates.slice(0, room);
-    // 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다
+    if (practice) {
+      // 연습: 칸 자리는 그대로, 새 차는 빈 칸에 (빠지는 칸만 사라지고 옆 칸이 밀리지 않음)
+      for (const c of added) {
+        const used = new Set(this.slots.map((x) => x.column));
+        let col = 0; while (used.has(col)) col++;
+        this.slots.push({ carIndex: c.index, lapNum: c.lap.currentLapNum, column: col, finishedAt: null });
+      }
+      return;
+    }
+    // 퀄리: 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다 (카타르 slot3_reflow)
     this.slots.forEach((s, i) => (s.column = i));
     for (const c of added) {
       this.slots.push({ carIndex: c.index, lapNum: c.lap.currentLapNum, column: this.slots.length, finishedAt: null });
     }
   }
 
-  private slotVM(state: RaceState, s: Slot, ref: Reference | null, overall: [number, number, number], now: number): LapTimerSlotVM | null {
+  private slotVM(state: RaceState, s: Slot, ref: Reference | null, overall: [number, number, number], now: number, practice = false): LapTimerSlotVM | null {
     const car = state.cars[s.carIndex];
     if (!car?.lap || !car.participant) return null;
     const t = car.timing;
@@ -206,14 +224,22 @@ export class LapTimerDirector {
 
     if (inSplit && lastSplit) {
       const refCum = ref ? (lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2) : 0;
-      const delta = ref && refCum > 0 ? lastSplit.cumulativeMs - refCum : null;
+      const cumDelta = ref && refCum > 0 ? lastSplit.cumulativeMs - refCum : null;
+      // 연습: 큰 숫자 자리에 방금 섹터와 세션 최고(보라) 섹터의 차이. 색은 섹터 판정 그대로
+      // (보라 = 세션 최고, 초록 = 개인 최고, 노랑 = 개인 기록보다 느림). 초록이어도 보라와의 차이 +0.000을 보여 준다
+      const purple = bestSectorAt(state, overall, lastSplit.sector, lastSplit.sessionTime, s.carIndex);
+      const secDelta = Number.isFinite(purple) && purple > 0 && !invalid ? lastSplit.sectorMs - purple : null;
+      const tone = sectors[lastSplit.sector - 1]!.status;
+      const bigDelta = practice && secDelta !== null;
+      const delta = bigDelta ? secDelta : cumDelta;
       return {
         ...base,
         phase: 'split',
-        time: formatLapTime(lastSplit.cumulativeMs, 3),
-        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0 },
+        time: bigDelta ? formatDelta(secDelta!) : formatLapTime(lastSplit.cumulativeMs, 3),
+        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0, ...(bigDelta && tone !== 'none' ? { tone } : {}) },
+        bigDelta,
         reference: ref && refVM && refCum > 0 ? { time: formatLapTime(refCum, 3), name: refVM.name } : null,
-        position: null,
+        position: practice ? car.lap.carPosition || null : null,
         invalid,
         sectors,
       };
@@ -224,9 +250,10 @@ export class LapTimerDirector {
       phase: 'running',
       time: formatLapTime(lap.currentLapTimeInMS, 1),
       delta: null,
-      // 첫 섹터를 지난 뒤부터 목표(세션 최고 랩)를 옆에 보여 준다
-      reference: ref && refVM && t.splits.length > 0 ? { time: formatLapTime(ref.lap.lapMs, 3), name: refVM.name } : null,
-      position: null,
+      // 기준 열 = 지금 달리는 섹터 끝의 목표 (세션 최고 랩의 누적 구간: S1 / S1+S2 / 랩). 중계 FP2 실측.
+      // 퀄리는 첫 섹터를 지난 뒤부터, 연습은 처음부터 보여 준다
+      reference: ref && refVM && (practice || t.splits.length > 0) ? { time: formatLapTime(sectorIdx === 0 ? ref.lap.s1 : sectorIdx === 1 ? ref.lap.s1 + ref.lap.s2 : ref.lap.lapMs, 3), name: refVM.name } : null,
+      position: practice ? car.lap.carPosition || null : null,
       invalid,
       sectors,
     };

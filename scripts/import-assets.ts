@@ -8,13 +8,20 @@
  *   fonts/number-medium|semibold|bold(-italic).ttf (Chakra Petch, 드라이버 번호)
  *   teams/<teamKey>.png      (mercedes, ferrari, redbull, williams, aston, alpine, rb, haas, mclaren, audi, cadillac, sauber)
  *   brand/logo.png, brand/fia.png, brand/timing-sponsor.png (방송 로고, FIA 로고, 랩 타이머 스폰서 탭)
+ *   brand/speed-sponsor.png  (Aramco 로고, 스피드 박스 위 파란 탭)
+ *   brand/fastest-icon.png   (Fastest Lap Icon.png, 타워 패스티스트 랩 배지의 스톱워치)
+ *   brand/sponsors/<이름>.png (sponsor(s)/sponser 폴더의 다른 스폰서 로고, 예: dhl, pirelli, rolex)
  *   drivers/<성>.png         (Photos 폴더의 드라이버 헤드샷, 예: Photos/George Russell.png)
+ *   flags/<국가 코드>.png    (Flags 폴더의 국기, 예: Flags/España.png → flags/es.png. 세션 정보 띠)
+ *   design/halo-1.png, halo-2.png (Design/Halo Design 1.png, 2.png: 사용자 헤일로 디자인 그림. 렌더러가 배경판·조각을 뽑아 쓴다)
+ *   bg/background.mp4        (Renders/Background_Animation.mp4, 그래픽 공용 움직이는 배경. 없으면 렌더러가 실측값으로 직접 그린다)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_ASSETS_DIR } from '../src/server/server.ts';
 import { KNOWN_SURNAMES } from '../src/shared/drivers.ts';
+import { flagCodeOf } from '../src/shared/tracks.ts';
 
 export interface AssetMatch { target: string; score: number }
 
@@ -56,16 +63,31 @@ export function classifyAsset(file: string): AssetMatch | null {
   const base = path.basename(file);
   const ext = path.extname(base).toLowerCase();
   for (const [re, name] of FONT_RULES) if (re.test(base)) return { target: `fonts/${name}${ext}`, score: 0 };
+  if (/^background[ _-]?animation\.mp4$/i.test(base)) return { target: 'bg/background.mp4', score: 0 };
   if (ext !== '.png') return null;
+  { const m = base.match(/^halo[ _-]?design[ _-]?([12])\.png$/i); if (m) return { target: `design/halo-${m[1]}.png`, score: 0 }; }
   if (/^f1[ _-]?logo\.png$/i.test(base)) return { target: 'brand/logo.png', score: 0 };
   if (/^fia[ _-]?logo\.png$/i.test(base)) return { target: 'brand/fia.png', score: 0 };
   if (/^tag[ _-]?heuer[ _-]?logo\.png$/i.test(base)) return { target: 'brand/timing-sponsor.png', score: 0 };
+  if (/^fastest[ _-]?lap[ _-]?icon\.png$/i.test(base)) return { target: 'brand/fastest-icon.png', score: 0 };
+  if (/^aramco/i.test(base)) return { target: 'brand/speed-sponsor.png', score: 0 };
+  {
+    const folder = path.dirname(file).split(/[\\/]/).at(-1) ?? '';
+    if (/^spons[oe]rs?$/i.test(folder)) {
+      const slug = base.replace(/\.png$/i, '').split(/[ _.-]/)[0]!.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return slug ? { target: `brand/sponsors/${slug}.png`, score: 0 } : null;
+    }
+  }
   // 드라이버 헤드샷: Photos 폴더의 "<성>.png" (예: Photos/George Russell.png) → drivers/RUSSELL.png
   const parent = path.dirname(file).split(/[\\/]/).at(-1) ?? '';
   if (/^(photos?|drivers?|headshots?)$/i.test(parent)) {
     const plain = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
     const hit = KNOWN_SURNAMES.find((s) => new RegExp(`\\b${s}\\b`).test(plain));
     if (hit) return { target: `drivers/${hit}.png`, score: 0 };
+  }
+  if (/^flags?$/i.test(parent)) {
+    const code = flagCodeOf(base);
+    return code ? { target: `flags/${code}.png`, score: 0 } : null;
   }
   // "Team Logos/Red Bull.png" 처럼 팀 로고 폴더에 정리해 둔 파일은 이름에 logo가 없어도 받고, 가장 우선한다
   const dirs = path.dirname(file).split(/[\\/]/);
@@ -86,15 +108,8 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-function main(): void {
-  const args = process.argv.slice(2);
-  const outIdx = args.indexOf('--out');
-  const out = outIdx >= 0 ? path.resolve(args[outIdx + 1]!) : DEFAULT_ASSETS_DIR;
-  const sources = outIdx >= 0 ? args.filter((_, i) => i !== outIdx && i !== outIdx + 1) : args;
-  if (sources.length === 0) {
-    console.error('usage: npm run assets -- <folder> [<folder> ...] [--out assets/local]');
-    process.exit(1);
-  }
+/** 폴더들을 훑어 에셋 폴더로 복사한다 (설정 창 '폴더에서 가져오기'도 이것을 쓴다) */
+export function importAssets(sources: string[], out: string): { target: string; file: string }[] {
   const best = new Map<string, { file: string; score: number }>();
   for (const src of sources) {
     for (const file of walk(path.resolve(src))) {
@@ -104,13 +119,29 @@ function main(): void {
       if (!cur || m.score > cur.score) best.set(m.target, { file, score: m.score });
     }
   }
+  const done: { target: string; file: string }[] = [];
   for (const [target, { file }] of [...best].sort()) {
     const dest = path.join(out, target);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(file, dest);
-    console.log(`${target}  ←  ${file}`);
+    done.push({ target, file });
   }
-  console.log(`[assets] ${best.size}개 → ${out}`);
+  return done;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+function main(): void {
+  const args = process.argv.slice(2);
+  const outIdx = args.indexOf('--out');
+  const out = outIdx >= 0 ? path.resolve(args[outIdx + 1]!) : DEFAULT_ASSETS_DIR;
+  const sources = outIdx >= 0 ? args.filter((_, i) => i !== outIdx && i !== outIdx + 1) : args;
+  if (sources.length === 0) {
+    console.error('usage: npm run assets -- <folder> [<folder> ...] [--out assets/local]');
+    process.exit(1);
+  }
+  const done = importAssets(sources, out);
+  for (const { target, file } of done) console.log(`${target}  ←  ${file}`);
+  console.log(`[assets] ${done.length}개 → ${out}`);
+}
+
+// 직접 실행했을 때만 (서버 묶음 안에 들어가도 돌지 않게 파일 이름도 본다)
+if (process.argv[1] && /import-assets\.ts$/.test(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -1,24 +1,35 @@
 import { EventEmitter } from 'node:events';
 import { parsePacket, PacketParseError } from './parser/packets.ts';
 import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
-import { buildTower, defaultTowerControls, type TowerControls } from './logic/tower.ts';
+import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
-import { OnboardDirector } from './logic/onboard.ts';
+import { OVERLAY_OPTIONS, SESSION_GRAPHICS, SESSION_SHOW, sessionKind } from './settings.ts';
+import { DriverIdDirector } from './logic/driverId.ts';
+import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
+import type { OnboardStyle } from './viewmodel/types.ts';
 import { TeamRadioDirector } from './logic/teamRadio.ts';
 import { PitWindowDirector } from './logic/pitWindow.ts';
+import { PitStopTimerDirector } from './logic/pitStopTimer.ts';
+import { ScPitLossDirector } from './logic/scPitLoss.ts';
 import { FastestSectorsDirector } from './logic/fastestSectors.ts';
+import { SpeedTrapDirector } from './logic/speedTrap.ts';
+import { SessionInfoDirector } from './logic/sessionInfo.ts';
+import { TrackMapDirector } from './logic/trackMap.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
 export type ControlMessage =
   | { type: 'setTowerMode'; mode: TowerModeSetting }
   | { type: 'highlight'; carIndex: number | null }
-  | { type: 'onboard'; on: boolean }
+  | { type: 'onboard'; on: boolean; style?: OnboardStyle }
   | { type: 'towerVisible'; on: boolean }
   | { type: 'teamRadio'; carIndex: number | null; quote: string | null }
   | { type: 'pitWindow'; on: boolean }
-  | { type: 'fastestSectors'; on: boolean };
+  | { type: 'fastestSectors'; on: boolean }
+  | { type: 'speedTrap'; on: boolean }
+  | { type: 'sessionInfo'; on: boolean }
+  | { type: 'trackMap'; on: boolean };
 
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
@@ -30,8 +41,17 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly lapTimers = new LapTimerDirector();
   private readonly quali = new QualiGraphicsDirector();
   private readonly onboard = new OnboardDirector();
+  private readonly driverId = new DriverIdDirector();
+  private onboardStyle: OnboardStyle | null = null;
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
+  private readonly pitStopTimer = new PitStopTimerDirector();
+  private readonly scPitLoss = new ScPitLossDirector();
+  private readonly warnings = new WarningTracker();
+  private readonly pitPhase = new PitPhaseTracker();
+  private readonly speedTrap = new SpeedTrapDirector();
+  private readonly sessionInfo = new SessionInfoDirector();
+  private readonly trackMap = new TrackMapDirector();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
   private dirty = false;
@@ -52,11 +72,28 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     this.timer = null;
   }
 
+  private packets = 0;
+  private lastPacketAt = 0;
+
+  /** 진단용 (설정 창 '진단 정보') */
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown } {
+    const s = this.state as unknown as Record<string, any>;
+    return {
+      packets: this.packets,
+      parseErrors: this.parseErrors,
+      lastPacketAgoMs: this.lastPacketAt ? Date.now() - this.lastPacketAt : null,
+      session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
+    };
+  }
+
   ingest(buf: Buffer): void {
+    this.packets++;
+    this.lastPacketAt = Date.now();
     try {
       const parsed = parsePacket(buf);
       if (!parsed) return;
       applyPacket(this.state, parsed);
+      if (parsed.kind === 'motion') this.trackMap.learn(this.state); // 지도를 안 띄워도 트랙 모양은 계속 배운다
       this.dirty = true;
     } catch (err) {
       this.parseErrors++;
@@ -68,34 +105,59 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   control(msg: ControlMessage): void {
     if (msg.type === 'setTowerMode') this.controls.mode = msg.mode;
     if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
-    if (msg.type === 'onboard') this.controls.onboard = msg.on;
+    if (msg.type === 'onboard') { this.controls.onboard = msg.on; if (msg.style) this.onboardStyle = msg.style; }
     if (msg.type === 'towerVisible') this.controls.towerHidden = !msg.on;
     if (msg.type === 'teamRadio') this.radio.trigger(msg.carIndex, msg.quote);
     if (msg.type === 'pitWindow') this.pitWindow.trigger(msg.on);
     if (msg.type === 'fastestSectors') this.sectors.trigger(msg.on);
+    if (msg.type === 'speedTrap') this.speedTrap.trigger(msg.on);
+    if (msg.type === 'sessionInfo') this.sessionInfo.trigger(msg.on);
+    if (msg.type === 'trackMap') this.trackMap.trigger(msg.on);
     this.dirty = true;
   }
 
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
-    const tower = buildTower(this.state, this.controls);
-    const { battle, ...race } = this.race.build(this.state);
+    const { battle, ...race } = this.race.build(this.state, focusCarIndex(this.state, hl), OVERLAY_OPTIONS.duelStyle !== 'classic');
+    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;
-      tower.modeTitle = battle.title;
+      if (battle.from === 0) tower.modeTitle = battle.title; // 중간 배틀은 타워 안에 제목 줄
+      tower.feature = null; // 선두 배틀 칸과 겹치지 않게
     }
-    return {
+    const style = this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle;
+    const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
       tower,
       lapTimers: this.lapTimers.build(this.state, hl),
+      driverId: this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box'),
       ...this.quali.build(this.state, hl),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
+      pitStopTimer: null,
+      scPitLoss: null,
       fastestSectors: this.sectors.build(this.state),
+      speedTrap: this.speedTrap.build(this.state),
+      sessionInfo: this.sessionInfo.build(this.state),
+      trackMap: this.trackMap.build(this.state, hl),
     };
+    vm.pitStopTimer = this.pitStopTimer.build(this.state);
+    vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer);
+    // 세션별 표시 설정 (설정 앱 '세션별 그래픽'): 꺼진 세션에서는 그 그래픽을 비운다
+    const kind = sessionKind(this.state.session?.sessionType);
+    if (kind) {
+      const out = vm as unknown as Record<string, unknown>;
+      for (const g of SESSION_GRAPHICS) {
+        if (SESSION_SHOW[g.id]?.[kind] !== false) continue;
+        for (const f of g.fields) out[f] = f === 'lapTimers' ? { ...vm.lapTimers, slots: [] } : null;
+      }
+    }
+    // 드라이버 소개 자막은 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
+    if (vm.battleCard || vm.batteryDuel || vm.lapTimers.slots.length > 0) { vm.driverId = null; vm.sessionInfo = null; }
+    return vm;
   }
 
   flush(): void {

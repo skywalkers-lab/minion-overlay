@@ -1,0 +1,98 @@
+/**
+ * 드라이버 소개 하단 자막 (멕시코 GP 2026 f_00405: 피트·트랙 카메라가 한 차를 비출 때 왼쪽 아래).
+ * TAG Heuer 탭 + 빨간 순위 칸 + 이름(작게) / 성(팀 색, 굵게) / 팀 이름과 로고.
+ * 비추는 차(운영자 하이라이트 > 관전 모드의 spectatorCarIndex > 플레이어 차, onboard.ts focusCarIndex)가
+ * 바뀔 때마다 그 차를 showMs 동안 보여 준다. 관전 중 카메라를 다른 차로 돌리면 다시 뜬다.
+ * 헤일로 온보드가 켜져 있으면 헤일로가 이름을 보여 주므로 띄우지 않는다.
+ */
+import type { RaceState } from '../state/raceState.ts';
+import { teamInfo } from '../shared/teams.ts';
+import { firstName } from '../shared/drivers.ts';
+import type { DriverIdInfo, DriverIdVM } from '../viewmodel/types.ts';
+import { displaySurname, tyreLabel, tyreLetter } from './format.ts';
+import { bestLapRanking, ordinal, qualiStage } from './quali.ts';
+import { formatLapTime } from './format.ts';
+
+const TYRE_NAME: Record<string, string> = { S: 'SOFT', M: 'MEDIUM', H: 'HARD', I: 'INTERMEDIATE', W: 'WET' };
+
+function isRace(state: RaceState): boolean {
+  const t = state.session?.sessionType;
+  return t === 15 || t === 16 || t === 17;
+}
+
+/**
+ * 오른쪽 칸 고르기 (AE 드라이버 카드 묶음): 1위 RACE LEADER, 그리드보다 3계단 이상 바뀌면 RACE STORY,
+ * 레이스 중엔 앞차와 간격(+타이어), 그 밖(예선·연습·출발 전)은 차 번호.
+ */
+export function driverIdInfo(state: RaceState, carIndex: number): DriverIdInfo | null {
+  const car = state.cars[carIndex];
+  const lap = car?.lap;
+  if (!car?.participant || !lap) return null;
+  const letter = car.status ? tyreLetter(car.status.visualTyreCompound) : '?';
+  if (isRace(state) && lap.currentLapNum >= 2) {
+    if (lap.carPosition === 1) return { kind: 'leader' };
+    if (lap.gridPosition > 0 && Math.abs(lap.gridPosition - lap.carPosition) >= 3) return { kind: 'story', started: ordinal(lap.gridPosition), now: ordinal(lap.carPosition) };
+    const ahead = state.cars.find((c) => c.lap?.carPosition === lap.carPosition - 1 && c.participant);
+    if (ahead && lap.deltaToCarInFrontInMS > 0 && lap.deltaToCarInFrontInMS < 60_000) {
+      return { kind: 'gap', value: `+${(lap.deltaToCarInFrontInMS / 1000).toFixed(3)}`, label: 'GAP TO', name: displaySurname(ahead.participant!.name), nameColor: teamInfo(ahead.participant!.teamId).color, tyre: letter === '?' ? null : tyreLabel(letter), trend: null };
+    }
+    if (letter !== '?') return { kind: 'tyre', compound: TYRE_NAME[letter] ?? tyreLabel(letter), ageLaps: car.status?.tyresAgeLaps ?? null };
+  }
+  // 예선 1위: PIRELLI POLE POSITION 카드 (AE Position Lower Third)
+  if (qualiStage(state.session?.sessionType) !== null) {
+    const top = bestLapRanking(state)[0];
+    if (top && top.carIndex === carIndex) return { kind: 'pole', time: formatLapTime(top.lap.lapMs), tyre: letter === '?' ? null : tyreLabel(letter) };
+  }
+  return car.participant.raceNumber > 0 ? { kind: 'number', raceNumber: car.participant.raceNumber } : null;
+}
+
+export const DRIVER_ID = { showMs: 7000 };
+
+export class DriverIdDirector {
+  private lastHl: number | null = null;
+  private car: number | null = null;
+  private since = 0;
+  private seq = 0;
+  private infoKind: string | null = null;
+  private lastInfo: DriverIdInfo | null = null;
+  private prevGap: number | null = null;
+  private trend: 'up' | 'down' | null = null;
+
+  build(state: RaceState, focus: number | null, haloOn: boolean): DriverIdVM | null {
+    const now = state.sessionTime * 1000;
+    if (focus !== this.lastHl) {
+      this.lastHl = focus;
+      if (focus !== null) { this.car = focus; this.since = now; this.seq++; this.infoKind = null; this.lastInfo = null; this.prevGap = null; this.trend = null; }
+      else this.car = null;
+    }
+    if (this.car === null || haloOn) return null;
+    if (now < this.since) this.since = now; // 리플레이로 시간이 되감기면 다시 센다
+    if (now - this.since > DRIVER_ID.showMs) return null;
+    const car = state.cars[this.car];
+    if (!car?.participant || !car.lap) return null;
+    const team = teamInfo(car.participant.teamId);
+    const last = displaySurname(car.participant.name);
+    // 보여 주는 동안 칸 종류는 처음 고른 것으로 고정하고 값만 갱신한다
+    let info = driverIdInfo(state, this.car);
+    if (this.infoKind === null) this.infoKind = info?.kind ?? 'none';
+    if ((info?.kind ?? 'none') !== this.infoKind) info = this.lastInfo;
+    // AE Live Gap: 간격이 벌어지면 노랑, 줄면 초록 (값이 바뀐 뒤 계속 그 색)
+    if (info?.kind === 'gap') {
+      const v = parseFloat(info.value);
+      if (this.prevGap !== null && v !== this.prevGap) this.trend = v > this.prevGap ? 'up' : 'down';
+      this.prevGap = v;
+      info = { ...info, trend: this.trend };
+    }
+    this.lastInfo = info;
+    return {
+      id: `${this.car}:${this.seq}`,
+      position: car.lap.carPosition,
+      info,
+      firstName: firstName(car.participant.name, last),
+      lastName: last,
+      teamName: (team.cardName ?? team.name).toUpperCase(),
+      teamKey: team.key,
+      teamColor: team.color,
+    };
+  }
+}
