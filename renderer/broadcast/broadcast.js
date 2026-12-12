@@ -939,13 +939,15 @@ function buildHaloLower(L, hk, upperPlate) {
   const ms = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ms.setAttribute('class', 'hk-mini'); ms.setAttribute('viewBox', '0 0 1920 1080');
   const ang = K2.dashX.map(angOf);
-  const [mcx, mcy] = K2.dashC; const mr = K2.dashR - 1; const per = 8; const gapA = 2.5 / mr;
+  // 그림의 흰 점선 칸에 정확히 겹친다 (사용자 2026-12-12: 칸이 그림과 하나도 안 맞았다). 섹터마다 6칸
+  const [mcx, mcy] = K2.dashC; const mr = K2.dashR - 0.5; const per = 6;
   const pt = (a) => `${(mcx + mr * Math.sin(a)).toFixed(1)} ${(mcy - mr * Math.cos(a)).toFixed(1)}`;
-  const segs = [];
+  const segs = []; const cellA = [];
   for (let k = 0; k < 3; k++) {
-    const pad = 9 / mr; const a0 = ang[k] + pad, a1 = ang[k + 1] - pad;
+    const [x0, x1] = K2.miniX[k]; const pitch = (x1 - x0 - K2.miniW) / (per - 1);
     for (let i = 0; i < per; i++) {
-      const s0 = a0 + ((a1 - a0) * i) / per + gapA, s1 = a0 + ((a1 - a0) * (i + 1)) / per - gapA;
+      const s0 = angOf(x0 + pitch * i), s1 = angOf(x0 + pitch * i + K2.miniW);
+      cellA.push([s0, s1]);
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('d', `M${pt(s0)} A${mr} ${mr} 0 0 1 ${pt(s1)}`);
       ms.append(path); segs.push(path);
@@ -957,13 +959,16 @@ function buildHaloLower(L, hk, upperPlate) {
   lp.style.maskImage = lp.style.webkitMaskImage = 'linear-gradient(to bottom, transparent 0, #000 110px)'; // 잘린 위 끝이 직선으로 안 보이게
   low.append(lp, aero, pct, map, gap, ...labs, time, ms, mark);
   upperPlate.after(low); // 위쪽 배경판 바로 위, 위쪽 움직이는 부분(RPM 막대 등) 아래
-  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, time, mark, segs, miniKey: '', ang, K2, path: null, sector: -1 };
+  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, time, mark, segs, cellA, miniKey: '', ang, K2, path: null, sector: -1 };
 }
 function updateHaloLower(c, v) {
   c.el.classList.toggle('on', !!v); if (!v) return;
+  // AERO 위 막대 = 배터리 잔량, 색 = ERS 배치 모드 (사용자 2026-12-12), 잔량 %는 흰 글자
   const a = Math.max(0, Math.min(1, v.aero ?? 0));
   c.aero.style.setProperty('--a', `${(a * (c.K2.aeroA[1] - c.K2.aeroA[0])).toFixed(2)}deg`);
-  setText(c.pct, `${Math.round(a * 100)}%`);
+  setClass(c.aero, `hk-aero m-${v.ersMode ?? 'none'}`);
+  setText(c.pct, v.aero == null ? '' : `${Math.round(a * 100)}%`);
+  setClass(c.gap, `hk-lgap${v.gapTrend ? ` tr-${v.gapTrend}` : ''}`);
   if (c.path !== v.trackPath) { c.path = v.trackPath; c.poly.forEach((p) => p.setAttribute('points', v.trackPath ?? '')); c.map.style.visibility = v.trackPath ? '' : 'hidden'; }
   setText(c.gap, v.gapToLeader ?? '');
   if (c.timeText !== v.sectorTime) { // KH의 '.' 양옆 여백이 그림보다 넓어서 좁힌다
@@ -973,12 +978,15 @@ function updateHaloLower(c, v) {
   }
   const mk = (v.mini ?? []).map((x) => x ?? '-').join('');
   if (c.miniKey !== mk) { c.miniKey = mk; c.segs.forEach((p, i) => p.setAttribute('class', v.mini?.[i] ?? '')); }
+  // 구간 이름 색: 랩 타이머와 같은 규칙 (끝낸 구간 보라·초록·노랑, 아직이면 흰색)
+  const sk = (v.sectorStatus ?? []).join(',');
+  if (c.statKey !== sk) { c.statKey = sk; c.labs.forEach((l, i) => { l.classList.remove('overall', 'pb', 'slower'); const st = v.sectorStatus?.[i]; if (st && st !== 'none') l.classList.add(st); }); }
   if (c.sector !== v.sector) { // 구간 시간은 지금 구간 줄 옆으로 (줄 간격 = 구간 이름 칸 간격)
     const r0 = c.K2.sectors[0], rk = c.K2.sectors[v.sector] ?? r0; c.time.style.translate = `${rk[0] - r0[0]}px ${rk[1] - r0[1]}px`;
     c.sector = v.sector; c.labs.forEach((l, i) => l.classList.toggle('cur', i === v.sector)); }
-  // 노란 표시: 구간 안 진행만큼 두 눈금 사이 (눈금에서 반 칸씩 띄움)
-  const k = v.sector; const pad = 16 / c.K2.dashR;
-  const th = c.ang[k] + pad + (c.ang[k + 1] - c.ang[k] - 2 * pad) * Math.max(0, Math.min(1, v.sectorFrac));
+  // 노란 표시: 지금 달리는 점선 칸 위 (그림 2처럼 칸 하나를 덮는다)
+  const k = v.sector; const cell = Math.min(5, Math.floor(Math.max(0, Math.min(0.9999, v.sectorFrac)) * 6));
+  const [ca0, ca1] = c.cellA[k * 6 + cell]; const th = (ca0 + ca1) / 2;
   const [cx, cy] = c.K2.dashC; const r = c.K2.dashR - 1;
   c.mark.style.transform = `translate(${(cx + r * Math.sin(th)).toFixed(1)}px, ${(cy - r * Math.cos(th)).toFixed(1)}px) rotate(${(th * 180 / Math.PI).toFixed(2)}deg)`;
 }
@@ -1017,7 +1025,7 @@ function updateHaloKit(h, c) {
     if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
     else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
   };
-  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); }
+  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); c.gapEl.classList.toggle('tr-closing', h.pair.gapTrend === 'closing'); c.gapEl.classList.toggle('tr-growing', h.pair.gapTrend === 'growing'); }
 }
 function renderHalo(h) {
   const layer = $('halo');
@@ -1108,7 +1116,7 @@ function renderHalo(h) {
     if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
     else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
   };
-  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); }
+  if (h.pair) { fillPair(c.ahead, h.pair.ahead); fillPair(c.me, h.pair.me); setText(c.gapEl, h.pair.gap ?? ''); c.gapEl.classList.toggle('tr-closing', h.pair.gapTrend === 'closing'); c.gapEl.classList.toggle('tr-growing', h.pair.gapTrend === 'growing'); }
   if (c.gear !== g.gear) { c.gear = g.gear; c.gList.forEach((n, i) => n.classList.toggle('on', i === Math.max(0, g.gear))); }
   c.rpm.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, (g.rpm ?? 0) / 15000)));
 }

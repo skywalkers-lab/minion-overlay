@@ -242,7 +242,7 @@ export interface HaloVM {
   position: number | null;
   aheadName: string | null;
   /** 왼쪽 두 줄 (사용자 참고 디자인): 앞차와 내 차 '순위 로고 약자' + 앞차와 간격(-0.750, 노랑) */
-  pair: { ahead: HaloPairDriverVM | null; me: HaloPairDriverVM; gap: string | null };
+  pair: { ahead: HaloPairDriverVM | null; me: HaloPairDriverVM; gap: string | null; /** 앞차와 간격 변화: 줄면 초록, 벌어지면 노랑 (사용자 2026-12-12) */ gapTrend?: 'closing' | 'growing' | null };
   /** 아래쪽 호 (사용자 디자인 그림 2, 온보드 스타일 'halo2'일 때만) */
   lower?: HaloLowerVM;
   /** TURN 칸: 지금(또는 곧) 코너 번호와 방향. 배운 트랙 윤곽에서 찾은 추정 번호, 모르면 null */
@@ -251,6 +251,12 @@ export interface HaloVM {
 export interface HaloLowerVM {
   /** AERO 막대 0..1 (게임이 날개 각도를 주지 않아 ERS 저장량을 쓴다, estimated). 모르면 null */
   aero: number | null;
+  /** AERO 위 배터리 막대 색 = ERS 배치 모드 (사용자 2026-12-12: none 회색, medium 초록, hotlap 노랑, overtake 보라) */
+  ersMode?: 'none' | 'medium' | 'hotlap' | 'overtake' | null;
+  /** 선두와 간격 변화: 'closing' 줄어듦(초록) / 'growing' 벌어짐(노랑) */
+  gapTrend?: 'closing' | 'growing' | null;
+  /** 오른쪽 SECTOR 1·2·3 줄: 끝난 구간 색 (랩 타이머와 같은 규칙: overall 퍼플, pb 그린, slower 노랑) */
+  sectorStatus?: ('overall' | 'pb' | 'slower' | 'none')[];
   /** 선두와 간격 '+2.953s'. 선두거나 모르면 null */
   gapToLeader: string | null;
   /** 지금 구간 0..2 와 구간 안 진행 0..1 (점선 위 노란 표시) */
@@ -260,7 +266,7 @@ export interface HaloLowerVM {
   sectorTime: string | null;
   /** 트랙 윤곽 (1000×1000 상자 좌표 'x,y x,y …'), 아직 못 배웠으면 null */
   trackPath: string | null;
-  /** 미니섹터 색 (섹터마다 8칸, 모두 24칸): 'p' 퍼플 / 'g' 그린 / 'y' 옐로 / null 아직 안 지남·색 없음 (estimated) */
+  /** 미니섹터 색 (섹터마다 6칸, 모두 18칸): 'p' 퍼플 / 'g' 그린 / 'y' 옐로 / null 아직 안 지남·색 없음 (estimated) */
   mini?: ('p' | 'g' | 'y' | null)[] | null;
 }
 export interface HaloPairDriverVM { position: number; code: string; teamKey: string; teamColor: string }

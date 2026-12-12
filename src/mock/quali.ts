@@ -189,7 +189,7 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
     }
     if (t - lastStatus >= 500) {
       lastStatus = t;
-      yield { t, data: encodeCarStatus(cars.map((c) => ({ visualTyreCompound: 16, actualTyreCompound: 16, ersStoreEnergy: 4e6 * (0.35 + 0.3 * Math.sin(ts / 9 + c.idx)),
+      yield { t, data: encodeCarStatus(cars.map((c) => ({ visualTyreCompound: 16, actualTyreCompound: 16, ersStoreEnergy: 4e6 * (0.35 + 0.3 * Math.sin(ts / 9 + c.idx)), ersDeployMode: Math.floor(ts / 6 + c.idx) % 4,
         ersHarvestedThisLapMGUK: 2e6 * (0.5 + 0.45 * Math.sin(ts / 11 + c.idx)), ersDeployLimit: 4e6, ersDeployedThisLap: 4e6 * (0.5 + 0.45 * Math.sin(ts / 13 + c.idx * 2)) })), header(t)) };
     }
 

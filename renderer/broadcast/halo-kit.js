@@ -283,6 +283,8 @@
     marker: [846, 750, 879, 776],
     // 진행 막대 눈금: 왼쪽 끝, S1|S2, S2|S3, 오른쪽 끝 (x)
     dashX: [687, 881, 1078, 1272],
+    // 점선 칸 (그림 2 실측): 섹터마다 6칸, 칸 폭 28px. [첫 칸 왼쪽 끝, 마지막 칸 오른쪽 끝]
+    miniX: [[687, 877], [886, 1074], [1082, 1272]], miniW: 28,
     sectors: [[1345, 676, 1492, 746], [1328, 726, 1478, 798], [1314, 774, 1464, 848]],
   };
   const BAR = [38, 38, 38], RED = [255, 72, 0], BAR_LINE = [98, 115, 150];
@@ -295,13 +297,18 @@
     add(dilate(rectMask(W, H, K2.pct, (x, y) => reddish(px(R, W, x, y))), W, H, 2));
     add(dilate(rectMask(W, H, K2.map, (x, y) => { const P = px(R, W, x, y); return offBand(P) || Math.max(...P) < 40; }), W, H, 2));
     add(dilate(rectMask(W, H, K2.gap, (x, y) => yellowish(px(R, W, x, y))), W, H, 1));
-    add(dilate(rectMask(W, H, K2.time, (x, y) => yellowish(px(R, W, x, y))), W, H, 2));
+    add(dilate(rectMask(W, H, K2.time, (x, y) => { const P = px(R, W, x, y); return P[0] - P[2] > 20 && P[1] > 40; }), W, H, 3));
     // 구간 이름 (SECTOR 1·2·3): 글자 알파를 마스크로 남기고 판에서는 지운다 (색은 렌더러가: 지금 구간 노랑, 나머지 흰색)
     const isLabel = (P) => Math.max(P[0], P[1]) > 110 && (P[0] - P[2] > 40 || Math.min(...P) > 110);
     const mLab = new Uint8Array(W * H);
     const guideY = (x) => 620 + (x - 1355) * 0.411; // 오른쪽 위 가이드 선은 남긴다
     for (const r of K2.sectors) { const mm = rectMask(W, H, r, (x, y) => y > guideY(x) + 6 && isLabel(px(R, W, x, y))); for (let i = 0; i < mm.length; i++) if (mm[i]) mLab[i] = 1; }
-    dilate(mLab, W, H, 1); add(mLab);
+    dilate(mLab, W, H, 1);
+    // 판에서 지울 때는 글자 가장자리(어두운 노랑·회색 안티앨리어싱)까지 넓게: 남으면 흰 글자 끝에 노란 테가 보였다 (사용자 2026-12-12)
+    const isFringe = (P) => (P[0] - P[2] > 25 && P[1] > 45) || (Math.min(...P) > 62 && Math.max(...P) - Math.min(...P) < 28);
+    const mErase = new Uint8Array(W * H);
+    for (const r of K2.sectors) { const mm = rectMask(W, H, r, (x, y) => y > guideY(x) + 4 && isFringe(px(R, W, x, y))); for (let i = 0; i < mm.length; i++) if (mm[i]) mErase[i] = 1; }
+    add(dilate(mErase, W, H, 2)); add(mLab);
     // 위쪽 호에서 넘어온 글자·선(3 NOR, 8, 15, RPM 끝, 흐린 선)은 지운다
     add(dilate(rectMask(W, H, [150, 488, 430, 640], (x, y) => offBand(px(R, W, x, y))), W, H, 2));
     add(dilate(rectMask(W, H, [1480, 488, 1830, 610], (x, y) => offBand(px(R, W, x, y))), W, H, 2));
@@ -334,7 +341,12 @@
       }
     }
     const plate = finish(pl);
-    const lab = K2.sectors.map((r) => alphaMask(W, r, (x, y) => (mLab[y * W + x] ? decomp(R, E, W, x, y)[1] : 0)));
+    // 줄 칸이 서로 겹쳐서(위 줄 '2'가 아래 칸에 걸침) 한 글자가 두 줄 색을 받았다 → 글자 기울기(20°) 방향 수직 좌표로 줄을 정한다
+    const sn = Math.sin(20 * Math.PI / 180), cs = Math.cos(20 * Math.PI / 180);
+    const nOf = (x, y) => -sn * x + cs * y;
+    const rowN = K2.sectors.map((r) => nOf((r[0] + r[2]) / 2, (r[1] + r[3]) / 2));
+    const rowOf = (x, y) => { const n = nOf(x, y); let b = 0; for (let k = 1; k < rowN.length; k++) if (Math.abs(n - rowN[k]) < Math.abs(n - rowN[b])) b = k; return b; };
+    const lab = K2.sectors.map((r, k) => alphaMask(W, r, (x, y) => (mLab[y * W + x] && rowOf(x, y) === k ? decomp(R, E, W, x, y)[1] : 0)));
     // 위 막대만 (띠 호 중심에서 반지름 1250~1301. 아래 AERO 막대는 1200~1236)
     const aero = alphaMask(W, K2.aeroBar, (x, y) => { const rr = Math.hypot(x - K2.arcC[0], y - K2.arcC[1]); if (rr < 1250 || rr > 1301) return 0; const [t, r] = proj(px(E, W, x, y), BAR_LINE, BAR); return r < 10 ? t : 0; });
     return { K: K2, plate, lab, aero };

@@ -11,7 +11,7 @@ import type { RaceState } from '../state/raceState.ts';
 import { DriverStatus } from '../state/lapTiming.ts';
 import { isTimedSession } from './lapTimer.ts';
 
-export const MINI_SECTORS = { perSector: 8 } as const;
+export const MINI_SECTORS = { perSector: 6 } // 그림 2 점선: 섹터마다 6칸 (사용자 2026-12-12) as const;
 export type MiniColor = 'p' | 'g' | 'y' | null;
 
 interface CarMini {

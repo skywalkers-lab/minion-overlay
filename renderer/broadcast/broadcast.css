@@ -1383,20 +1383,27 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk-low { left: 0; top: 0; width: 1920px; height: 1080px; transform: translate(-6px, 166px); display: none; }
 .hk-low.on { display: block; }
 .hk-low > * { position: absolute; }
-.hk-aero { --a: 0deg; background: conic-gradient(from var(--a0) at var(--cx) var(--cy), #ff4800 0 var(--a), transparent var(--a)); }
-.hk-pct { left: 451.8px; top: 774.3px; transform: translate(-50%, -50%) rotate(-24deg) translate(1px, 2px) skewX(-12deg); font-size: 37px; font-weight: 700; color: #ff4800; line-height: 1; white-space: nowrap; }
+.hk-aero { --a: 0deg; --bc: #8a8d96; background: conic-gradient(from var(--a0) at var(--cx) var(--cy), var(--bc) 0 var(--a), transparent var(--a)); transition: --bc 200ms; }
+/* 배터리 막대 색 = ERS 배치 모드 (사용자 2026-12-12): none 회색, medium 초록, hotlap 노랑, overtake(boost) 보라 */
+.hk-aero.m-none { --bc: #8a8d96; } .hk-aero.m-medium { --bc: #2fd04f; } .hk-aero.m-hotlap { --bc: #f2d200; } .hk-aero.m-overtake { --bc: #b23cff; }
+.hk-pct { left: 451.8px; top: 774.3px; transform: translate(-50%, -50%) rotate(-24deg) translate(1px, 2px) skewX(-12deg); font-size: 37px; font-weight: 700; color: #fff; line-height: 1; white-space: nowrap; z-index: 2; }
 .hk-map { left: 716px; top: 597px; width: 175px; height: 120px; overflow: visible; }
 .hk-map polygon { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .hk-map .o { stroke: #e9e9e0; stroke-width: 11px; }
 .hk-map .i { stroke: #16191b; stroke-width: 4px; }
 .hk-lgap { left: 1127.4px; top: 655.4px; transform: translate(-50%, -50%) rotate(6.5deg) translate(0, 3px); font-size: 47px; font-weight: 700; color: #fbd400; line-height: 1; white-space: nowrap; }
 .hk-lab { background: #f5f6f6; }
-.hk-lab.cur { background: #f6d002; }
+.hk-lab.cur { background: #f5f6f6; }
+/* 끝낸 구간 = 랩 타이머 색 (사용자 2026-12-12) */
+.hk-lab.overall { background: #b23cff; } .hk-lab.pb { background: #2fd36b; } .hk-lab.slower { background: #ffd600; }
+/* 간격 색: 줄면 초록, 벌어지면 노랑 (헤일로 1 앞차 간격, 헤일로 2 선두와 간격) */
+.hk-lgap.tr-closing, .hk-gap.tr-closing, .h-gap.tr-closing { color: #3fd34a; }
+.hk-lgap.tr-growing, .hk-gap.tr-growing, .h-gap.tr-growing { color: #f2cf1d; }
 .hk-time { left: 1599px; top: 773.6px; transform: translate(-50%, -50%) rotate(22deg) translate(0, 3px); font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 43.5px; color: #fad301; line-height: 1; white-space: nowrap; }
 .hk-time s { text-decoration: none; margin: 0 -3.5px; }
 .hk-time { letter-spacing: 1.5px; }
 .hk-mini { left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
-.hk-mini path { fill: none; stroke: transparent; stroke-width: 9px; transition: stroke 120ms linear; }
+.hk-mini path { fill: none; stroke: transparent; stroke-width: 8px; transition: stroke 120ms linear; }
 .hk-mini path.p { stroke: #b23ce6; } .hk-mini path.g { stroke: #2fd04f; } .hk-mini path.y { stroke: #f2d200; } /* 미니섹터 (사용자 2026-12-12) */
 .hk-mark { left: 0; top: 0; width: 28px; height: 17px; margin: -8.5px 0 0 -14px; background: #fdd601; box-shadow: 0 0 0 3px #10182a; /* 미니섹터 노랑과 구분 */ transform-origin: 14px 8.5px; }
 

@@ -1,3 +1,4 @@
+import { liveSectorStatuses } from './lapTimer.ts';
 /**
  * 실시간 계기 그래픽: 라이브 스피드 박스, 헤일로 HUD.
  *
@@ -78,6 +79,7 @@ export function haloOf(state: RaceState, car: CarState, gauge: CarGaugeVM): Halo
 }
 
 /** 헤일로 아래쪽 호 (사용자 디자인 그림 2): AERO 막대, 트랙 윤곽, 선두와 간격, 구간 진행, 지금 구간 시간 */
+const ERS_MODES = ['none', 'medium', 'hotlap', 'overtake'] as const;
 export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, trackPath: string | null): HaloLowerVM {
   const lap = car.lap; const s = state.session;
   const sector = Math.max(0, Math.min(2, lap?.sector ?? 0));
@@ -97,6 +99,7 @@ export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, 
   const lead = lap?.deltaToRaceLeaderInMS ?? 0;
   return {
     aero: gauge.ers,
+    ersMode: ERS_MODES[car.status?.ersDeployMode ?? -1] ?? null,
     gapToLeader: lap && lap.carPosition > 1 && lead > 0 ? `+${(lead / 1000).toFixed(3)}s` : lap?.carPosition === 1 ? 'LEADER' : null,
     sector,
     sectorFrac: frac,
@@ -121,13 +124,23 @@ export class OnboardDirector {
   private hiddenAt = -Infinity;
   private count = 0;
   private sessionUID: bigint | null = null;
+  private trends = new Map<string, { v: number; t: 'closing' | 'growing' | null }>();
+
+  /** 간격이 바뀔 때마다 줄었는지(closing)·벌어졌는지(growing). 다음 변화까지 그 색 유지 (AE Live Gap과 같은 방식) */
+  private trend(key: string, ms: number): 'closing' | 'growing' | null {
+    if (!(ms > 0)) return null;
+    const o = this.trends.get(key);
+    if (!o) { this.trends.set(key, { v: ms, t: null }); return null; }
+    if (Math.abs(ms - o.v) >= 1) { o.t = ms < o.v ? 'closing' : 'growing'; o.v = ms; }
+    return o.t;
+  }
 
   build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle, trackPath?: () => string | null,
     turnAt?: (lapDistance: number) => { number: number; dir: 'left' | 'right' } | null,
     mini?: (carIndex: number) => ('p' | 'g' | 'y' | null)[] | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
-      this.armedSince = this.shownSince = this.shownCar = null;
+      this.armedSince = this.shownSince = this.shownCar = null; this.trends.clear();
       this.hiddenAt = -Infinity;
     }
     const idx = focusCarIndex(state, highlight);
@@ -146,7 +159,12 @@ export class OnboardDirector {
       this.hide(now);
       const halo = gauge && onboard && car ? haloOf(state, car, gauge) : null;
       if (halo && car?.lap && turnAt) halo.turn = turnAt(car.lap.lapDistance);
-      if (halo && car && gauge && style === 'halo2') { halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null); halo.lower.mini = mini?.(car.index) ?? null; }
+      if (halo && car?.lap) halo.pair.gapTrend = halo.pair.gap ? this.trend(`a:${car.index}`, car.lap.deltaToCarInFrontInMS) : null;
+      if (halo && car && gauge && style === 'halo2') {
+        halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null); halo.lower.mini = mini?.(car.index) ?? null;
+        halo.lower.gapTrend = car.lap && car.lap.carPosition > 1 ? this.trend(`l:${car.index}`, car.lap.deltaToRaceLeaderInMS) : null;
+        halo.lower.sectorStatus = liveSectorStatuses(state, car.index);
+      }
       return { liveSpeed: null, halo };
     }
     if (this.shownCar !== null && this.shownCar !== gauge.carIndex) this.hide(now);

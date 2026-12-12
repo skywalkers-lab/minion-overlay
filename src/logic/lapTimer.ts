@@ -337,3 +337,23 @@ export class LapTimerDirector {
     };
   }
 }
+
+/**
+ * 헤일로 아래 호 오른쪽 SECTOR 1·2·3 색 (사용자 2026-12-12: 랩 타이머와 같은 규칙).
+ * 이번 랩에서 끝낸 구간은 보라(세션 최고)·초록(개인 최고)·노랑(느림). 랩을 막 끝냈으면(showFinishedMs 동안,
+ * 아직 이번 랩 구간을 하나도 안 끝냄) 끝난 랩의 세 구간을 그대로 보여 준다. 무효 랩은 색 없음.
+ */
+export function liveSectorStatuses(state: RaceState, carIndex: number, showFinishedMs = 5000): SectorStatus[] {
+  const car = state.cars[carIndex];
+  if (!car?.lap) return ['none', 'none', 'none'];
+  const t = car.timing; const overall = sessionBestSectors(state); const personal = bestSectors(t);
+  const f = t.lastFinished;
+  if (f && t.splits.length === 0 && (state.sessionTime - f.sessionTime) * 1000 < showFinishedMs) {
+    return [f.s1, f.s2, f.s3].map((ms, i) => (f.valid ? sectorStatus(ms, overall[i]!, personal[i]!) : 'none'));
+  }
+  const invalid = car.lap.currentLapInvalid !== 0;
+  return [0, 1, 2].map((i) => {
+    const split = t.splits.find((p) => p.sector === i + 1);
+    return split && !invalid ? sectorStatus(split.sectorMs, bestSectorAt(state, overall, split.sector, split.sessionTime, carIndex), personal[i]!) : 'none';
+  });
+}

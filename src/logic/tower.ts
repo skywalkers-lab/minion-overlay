@@ -485,7 +485,8 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
     // 스튜어드 결과가 아직 송출되지 않은 처벌은 숨긴다
     const penHidden = stewards.hidden.has(car.index);
     const pen = !isOut && !penHidden && (car.lap.penalties > 0 || car.lap.numUnservedDriveThroughPens > 0 || car.lap.numUnservedStopGoPens > 0);
-    const side = timed && !isOut ? sideTag(state, car) : null;
+    // 레이스: 체커기를 받은 차(결과 확정)도 오른쪽에 작은 체커기 (사용자 2026-12-12: 모든 세션)
+    const side = isOut ? null : timed ? sideTag(state, car) : car.lap.resultStatus === ResultStatus.Finished ? 'flag' as const : null;
     // 레이스 피트 레인: 간격 대신 팀 색 'IN PIT', 타이어 글자 숨김 (VymaxCore 순위표 In pit / RaceTyres)
     const pitRow = !timed && !isOut && (mode === 'interval' || mode === 'leader') && car.lap.pitStatus !== PitStatus.None;
     return {

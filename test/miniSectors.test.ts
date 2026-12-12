@@ -12,16 +12,16 @@ function drive(t: MiniSectorTracker, laps: { car: number; lap: number; speed: nu
   }
 }
 
-test('미니섹터: 섹터마다 8칸, 세션 최고 퍼플, 자기 최고 그린, 느리면 옐로', () => {
+test('미니섹터: 섹터마다 6칸, 세션 최고 퍼플, 자기 최고 그린, 느리면 옐로', () => {
   const t = new MiniSectorTracker();
   drive(t, [{ car: 0, lap: 2, speed: 0.06 }]);
   const a = t.colors(0)!;
-  assert.equal(a.length, 24);
-  assert.ok(a.slice(0, 23).every((c) => c === 'p'), a.join(','));
+  assert.equal(a.length, 18);
+  assert.ok(a.slice(0, 17).every((c) => c === 'p'), a.join(','));
   drive(t, [{ car: 1, lap: 2, speed: 0.05 }]); // 첫 기록은 자기 최고 = 그린
-  assert.ok(t.colors(1)!.slice(0, 23).every((c) => c === 'g'));
+  assert.ok(t.colors(1)!.slice(0, 17).every((c) => c === 'g'));
   drive(t, [{ car: 1, lap: 3, speed: 0.045 }]);
-  assert.ok(t.colors(1)!.slice(0, 23).every((c) => c === 'y'), t.colors(1)!.join(','));
+  assert.ok(t.colors(1)!.slice(0, 17).every((c) => c === 'y'), t.colors(1)!.join(','));
   drive(t, [{ car: 1, lap: 4, speed: 0.055 }]);
-  assert.ok(t.colors(1)!.slice(0, 23).every((c) => c === 'g'), t.colors(1)!.join(','));
+  assert.ok(t.colors(1)!.slice(0, 17).every((c) => c === 'g'), t.colors(1)!.join(','));
 });
