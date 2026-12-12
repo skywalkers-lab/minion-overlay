@@ -58,6 +58,7 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
   { id: 'pitTimer', label: '피트박스 타이머·SC 피트 손실', sel: ['pitStopTimer', 'scPitLoss'], box: [1583, 749, 247, 284] },
   { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', sel: ['halo', 'liveSpeed'], box: [700, 300, 780, 460] },
   { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
+  { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
   { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1480, 560, 400, 300] },
   { id: 'teamRadio', label: '팀 라디오', sel: ['teamRadio'], box: [1300, 700, 560, 200] },
   { id: 'info', label: '정보 카드 (피트 창·섹터 최고·스피드 트랩·세션 정보)', sel: ['pitWindow', 'fastestSectors', 'speedTrap', 'sessionInfo'], box: [560, 260, 800, 500] },

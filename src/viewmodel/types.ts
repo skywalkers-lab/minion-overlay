@@ -319,6 +319,17 @@ export type TopBannerVM =
       time: string;
     };
 
+/** 드라이버 소개 하단 자막 (멕시코 f_00405) */
+export interface DriverIdVM {
+  id: string;
+  position: number;
+  firstName: string;
+  lastName: string;
+  teamName: string;
+  teamKey: string;
+  teamColor: string;
+}
+
 /** 하단 두 드라이버 배틀 카드 (중계 12_battle_cards). 앞차가 왼쪽 */
 export interface BattleCardDriverVM {
   position: number;
@@ -466,6 +477,7 @@ export interface OverlayVM {
   resultCard: ResultCardVM | null;
   liveSpeed: LiveSpeedVM | null;
   halo: HaloVM | null;
+  driverId: DriverIdVM | null;
   topBanner: TopBannerVM | null;
   lapsToGo: LapsToGoVM | null;
   battleCard: BattleCardVM | null;

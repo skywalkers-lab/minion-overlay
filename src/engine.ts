@@ -5,6 +5,7 @@ import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, type
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OVERLAY_OPTIONS } from './settings.ts';
+import { DriverIdDirector } from './logic/driverId.ts';
 import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
 import type { OnboardStyle } from './viewmodel/types.ts';
 import { TeamRadioDirector } from './logic/teamRadio.ts';
@@ -40,6 +41,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly lapTimers = new LapTimerDirector();
   private readonly quali = new QualiGraphicsDirector();
   private readonly onboard = new OnboardDirector();
+  private readonly driverId = new DriverIdDirector();
   private onboardStyle: OnboardStyle | null = null;
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
@@ -125,12 +127,18 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       tower.feature = null; // 선두 배틀 칸과 겹치지 않게
     }
     const pitStopTimer = this.pitStopTimer.build(this.state);
+    const style = this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle;
+    const lapTimers = this.lapTimers.build(this.state, hl);
+    // 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
+    const bottomBusy = !!(race.battleCard || race.batteryDuel || (lapTimers && lapTimers.slots.length > 0));
+    const driverId = this.driverId.build(this.state, hl, !!this.controls.onboard && style !== 'box');
     return {
       sessionTime: this.state.sessionTime,
       tower,
-      lapTimers: this.lapTimers.build(this.state, hl),
+      lapTimers,
+      driverId: bottomBusy ? null : driverId,
       ...this.quali.build(this.state, hl),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle, () => this.trackMap.outlinePath(this.state)),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),

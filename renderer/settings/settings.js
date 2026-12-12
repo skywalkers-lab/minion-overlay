@@ -366,7 +366,7 @@ const pages = {
   info() {
     const box = el('section', 'box');
     box.append(el('h3', null, '정보 카드'), el('p', 'note', '피트 창(Ctrl+Alt+P), 섹터 최고 기록(Ctrl+Alt+S), 스피드 트랩(Ctrl+Alt+V), 세션 정보(Ctrl+Alt+I)입니다.'));
-    return [box, layoutBox(['info'])];
+    return [box, layoutBox(['info', 'driverId'])];
   },
   remote() {
     const box = el('section', 'box');

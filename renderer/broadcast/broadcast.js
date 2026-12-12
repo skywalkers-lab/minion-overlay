@@ -503,6 +503,7 @@ function renderOthers(vm) {
   renderPitWindow(vm.pitWindow ?? null);
   renderPitStopTimer(vm.pitStopTimer ?? null);
   renderScPitLoss(vm.scPitLoss ?? null);
+  renderDriverId(vm.driverId ?? null);
   renderFastestSectors(vm.fastestSectors ?? null);
 }
 
@@ -1607,6 +1608,26 @@ function renderScPitLoss(v) {
     const m = /^(.*?)(s?)$/.exec(v.value);
     scplCur.val.replaceChildren(document.createTextNode(m[1]), el('small', null, m[2]));
   }
+}
+
+// ───────── 드라이버 소개 하단 자막 (멕시코 f_00405) ─────────
+let didCur = null;
+function renderDriverId(v) {
+  const layer = $('driverId');
+  if (didCur && (!v || v.id !== didCur.id)) { const old = didCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); didCur = null; }
+  if (!v) return;
+  if (didCur) return;
+  const root = el('div', 'did');
+  root.style.setProperty('--team', v.teamColor);
+  const tag = el('div', 'did-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+  const team = el('div', 'did-team', v.teamName);
+  { const img = el('img'); img.onerror = () => img.remove(); img.src = `/assets/teams/${v.teamKey}.png`; team.append(img); }
+  const txt = el('div', 'did-txt');
+  txt.append(el('div', 'did-first', v.firstName), el('div', 'did-last', v.lastName), team);
+  const plate = el('div', 'did-plate'); plate.append(el('div', 'did-pos', String(v.position)), txt);
+  root.append(tag, plate);
+  layer.append(root);
+  didCur = { id: v.id, el: root };
 }
 
 // ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────
