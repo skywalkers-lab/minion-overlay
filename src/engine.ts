@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { parsePacket, PacketParseError } from './parser/packets.ts';
 import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
-import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, type TowerControls } from './logic/tower.ts';
+import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, QualiCarryTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OVERLAY_OPTIONS, SESSION_GRAPHICS, SESSION_SHOW, sessionKind } from './settings.ts';
@@ -49,6 +49,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly scPitLoss = new ScPitLossDirector();
   private readonly warnings = new WarningTracker();
   private readonly pitPhase = new PitPhaseTracker();
+  private readonly qualiCarry = new QualiCarryTracker();
   private readonly speedTrap = new SpeedTrapDirector();
   private readonly sessionInfo = new SessionInfoDirector();
   private readonly trackMap = new TrackMapDirector();
@@ -119,7 +120,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
     const { battle, ...race } = this.race.build(this.state, focusCarIndex(this.state, hl), OVERLAY_OPTIONS.duelStyle !== 'classic');
-    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime));
+    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;
