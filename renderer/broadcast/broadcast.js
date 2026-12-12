@@ -213,7 +213,7 @@ class Row {
         setTimeout(fit, 450); // 모드 전환 애니메이션(0.4초)이 끝난 뒤 다시 잰다
       }
     }
-    this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag || r.value?.kind === 'pit';
+    this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag || r.value?.kind === 'pit' || r.value?.kind === 'tyre'; // 타이어 모드는 가운데 타이어 글자와 겹치므로 PIT 표시를 숨긴다
     const badges = r.badges ?? [];
     const bkey = badges.map((b) => b.kind + (b.text ?? '')).join('|');
     if (bkey !== this.bdgKey) {
