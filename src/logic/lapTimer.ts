@@ -26,6 +26,10 @@ export const LAP_TIMER = {
   /** 퀄리 섹터 표시 유지 (카타르 퀄리 NORRIS S2 1314초: 약 5.0초) */
   qualiSplitHoldMs: 5000,
   finishHoldMs: 4000,
+  /** 칸이 꽉 찼을 때 방금 플라잉 랩을 시작한 차가 이만큼 떠 있던 칸을 밀어낸다 (사용자 요청 2026-12-12) */
+  replaceAfterMs: 20000,
+  /** '방금 시작'으로 보는 플라잉 랩 경과 시간 */
+  freshLapMs: 8000,
 } as const;
 
 /** 랩 타이머를 쓰는 세션: 연습(1~4), 퀄리(5~9), 스프린트 슛아웃(10~14), 타임 트라이얼(18) */
@@ -44,6 +48,10 @@ interface Slot {
   column: number;
   /** 랩 완료 시각. null이면 달리는 중 */
   finishedAt: number | null;
+  /** 칸에 들어온 시각 */
+  since: number;
+  /** 같은 차가 바로 앞 랩에도 칸에 있었던 횟수 (연속 랩). 1 이상이면 새 차에게 칸을 내줄 수 있다 */
+  streak: number;
 }
 
 interface Reference {
@@ -94,11 +102,17 @@ function sectorStatus(ms: number, overall: number, personal: number): SectorStat
 export class LapTimerDirector {
   private slots: Slot[] = [];
   private sessionUID: bigint | null = null;
+  /** 플라잉 랩(유효)으로 낸 섹터별 세션 최고. 게임의 최고 섹터는 아웃 랩 섹터도 셀 수 있어 보라 '첫 기록' 판정은 이걸로 한다 */
+  private flyBest: [number, number, number] = [Infinity, Infinity, Infinity];
+  private flySeen = new Map<number, number>();
+  /** 칸에서 빠진 차: 빠진 시각, 연속 횟수 */
+  private ended = new Map<number, { at: number; streak: number }>();
 
   build(state: RaceState, highlightCarIndex: number | null, focusOnly: number | null = null): LapTimersVM {
     if (state.sessionUID !== this.sessionUID) {
       this.slots = [];
       this.sessionUID = state.sessionUID;
+      this.flyBest = [Infinity, Infinity, Infinity]; this.flySeen.clear(); this.ended.clear();
     }
     if (!isTimedSession(state.session?.sessionType)) {
       this.slots = [];
@@ -106,8 +120,15 @@ export class LapTimerDirector {
     }
     const practice = isPracticeSession(state.session?.sessionType);
     const now = state.sessionTime;
+    for (const car of state.cars) {
+      const f = car.timing?.lastFinished;
+      if (!f || this.flySeen.get(car.index) === f.sessionTime) continue;
+      this.flySeen.set(car.index, f.sessionTime);
+      if (!f.flying || !f.valid) continue;
+      [f.s1, f.s2, f.s3].forEach((ms, i) => { if (ms > 0) this.flyBest[i] = Math.min(this.flyBest[i]!, ms); });
+    }
     this.expire(state, now);
-    this.admit(state, highlightCarIndex ?? focusOnly, practice, focusOnly);
+    this.admit(state, highlightCarIndex, practice, focusOnly, now);
 
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
@@ -117,6 +138,7 @@ export class LapTimerDirector {
   }
 
   private expire(state: RaceState, now: number): void {
+    const before = this.slots;
     this.slots = this.slots.filter((s) => {
       const car = state.cars[s.carIndex];
       if (!car?.lap) return false;
@@ -132,25 +154,27 @@ export class LapTimerDirector {
       if (s.finishedAt !== null && (now - s.finishedAt) * 1000 >= LAP_TIMER.finishHoldMs) return false;
       return true;
     });
+    for (const s of before) if (!this.slots.includes(s)) this.ended.set(s.carIndex, { at: now, streak: s.streak });
   }
 
-  private admit(state: RaceState, highlight: number | null, practice = false, focus: number | null = null): void {
+  private newSlot(carIndex: number, lapNum: number, column: number, now: number): Slot {
+    const e = this.ended.get(carIndex);
+    // 앞 랩 칸이 빠진 지 얼마 안 됐으면 연속 랩 (아웃 랩을 끼면 2분 가까이 비므로 60초 안만)
+    const streak = e && now - e.at < 60 ? e.streak + 1 : 0;
+    return { carIndex, lapNum, column, finishedAt: null, since: now, streak };
+  }
+
+  /**
+   * 새 플라잉 랩 차를 칸에 넣는다 (사용자 요청 2026-12-12: 아웃 랩을 마치고 플라잉 랩을 막 시작한 차를 보여 주고,
+   * 플레이어·비추는 차가 칸을 계속 차지하지 않게).
+   * - 후보는 플라잉 랩을 막 시작한 차부터 (강조 차가 있으면 맨 앞)
+   * - 빈 칸이 없으면 연속 랩으로 계속 떠 있는 칸(replaceAfterMs 넘게, 가장 오래된 것) 순으로 내준다.
+   *   달리는 첫 랩은 끊지 않는다. 후보가 방금 시작한 차일 때만
+   * - 비추는 차(focus)는 다른 후보와 같은 규칙. 같은 차의 연속 랩은 다른 새 차가 있으면 뒤로 밀린다
+   */
+  private admit(state: RaceState, highlight: number | null, practice = false, focus: number | null = null, now = state.sessionTime): void {
+    void focus;
     const max = practice ? LAP_TIMER.practiceMaxSlots : LAP_TIMER.maxSlots;
-    // 비추는 차 위주: 그 차가 플라잉 랩이면 칸이 차 있어도 그 차를 넣고 (끝난 칸부터 비움), 그동안 다른 차는 새로 띄우지 않는다
-    const fc = focus !== null ? state.cars[focus] : undefined;
-    const focusFlying = !!fc?.lap && !!fc.participant && fc.lap.driverStatus === DriverStatus.FlyingLap && fc.lap.currentLapTimeInMS >= LAP_TIMER.appearAfterMs;
-    if (focusFlying && !this.slots.some((s) => s.carIndex === focus)) {
-      if (this.slots.length >= max) {
-        const drop = this.slots.findIndex((s) => s.finishedAt !== null);
-        this.slots.splice(drop >= 0 ? drop : 0, 1);
-      }
-      if (!practice) this.slots.forEach((s, i) => (s.column = i));
-      const used = new Set(this.slots.map((x) => x.column));
-      let col = practice ? 0 : this.slots.length; if (practice) while (used.has(col)) col++;
-      this.slots.push({ carIndex: focus!, lapNum: fc!.lap!.currentLapNum, column: col, finishedAt: null });
-    }
-    if (focusFlying) return;
-    if (this.slots.length >= max) return;
     const shown = new Set(this.slots.map((s) => s.carIndex));
     const candidates = state.cars.filter(
       (c): c is CarState & { lap: NonNullable<CarState['lap']> } =>
@@ -164,24 +188,38 @@ export class LapTimerDirector {
     candidates.sort((a, b) => {
       if (a.index === highlight) return -1;
       if (b.index === highlight) return 1;
-      return (a.lap.carPosition || 99) - (b.lap.carPosition || 99);
+      return a.lap.currentLapTimeInMS - b.lap.currentLapTimeInMS || (a.lap.carPosition || 99) - (b.lap.carPosition || 99);
     });
-    const room = max - this.slots.length;
-    const added = candidates.slice(0, room);
-    if (practice) {
-      // 연습: 칸 자리는 그대로, 새 차는 빈 칸에 (빠지는 칸만 사라지고 옆 칸이 밀리지 않음)
-      for (const c of added) {
-        const used = new Set(this.slots.map((x) => x.column));
-        let col = 0; while (used.has(col)) col++;
-        this.slots.push({ carIndex: c.index, lapNum: c.lap.currentLapNum, column: col, finishedAt: null });
+    let added = false;
+    for (const c of candidates) {
+      if (this.slots.length >= max) {
+        const fresh = c.lap.currentLapTimeInMS < LAP_TIMER.freshLapMs || c.index === highlight;
+        if (!fresh) break;
+        // 끝난 칸은 기록을 finishHoldMs 동안 다 보여 주고 스스로 빠진다 (그사이 후보는 기다림)
+        let drop = -1;
+        {
+          let oldest = -1;
+          this.slots.forEach((s, i) => {
+            if (s.carIndex === highlight || s.finishedAt !== null || s.streak < 1 || (now - s.since) * 1000 < LAP_TIMER.replaceAfterMs) return;
+            if (oldest < 0 || s.since < this.slots[oldest]!.since) oldest = i;
+          });
+          drop = oldest;
+        }
+        if (drop < 0) break;
+        const col = this.slots[drop]!.column;
+        this.slots.splice(drop, 1);
+        // 연습은 칸 자리가 그대로라 빠진 칸에 넣는다. 퀄리는 아래에서 다시 채운다
+        this.slots.push(this.newSlot(c.index, c.lap.currentLapNum, practice ? col : -1, now));
+        added = true;
+        continue;
       }
-      return;
+      let col = -1;
+      if (practice) { const used = new Set(this.slots.map((x) => x.column)); col = 0; while (used.has(col)) col++; }
+      this.slots.push(this.newSlot(c.index, c.lap.currentLapNum, col, now));
+      added = true;
     }
     // 퀄리: 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다 (카타르 slot3_reflow)
-    this.slots.forEach((s, i) => (s.column = i));
-    for (const c of added) {
-      this.slots.push({ carIndex: c.index, lapNum: c.lap.currentLapNum, column: this.slots.length, finishedAt: null });
-    }
+    if (added && !practice) this.slots.forEach((s, i) => (s.column = i));
   }
 
   private slotVM(state: RaceState, s: Slot, ref: Reference | null, overall: [number, number, number], now: number, practice = false): LapTimerSlotVM | null {
@@ -249,6 +287,27 @@ export class LapTimerDirector {
       // 퀄리: 기준(세션 1위) 기록이 있으면 큰 숫자 자리에 그 1위의 같은 섹터까지 누적과의 차이를 보여 준다.
       // 색은 빠르면 초록, 느리면 노랑이고 섹터 판정(보라 등)과는 따로 간다 (카타르 NORRIS S1 1290초: 보라 섹터에 초록 -0.079).
       // 기준이 아직 없으면 그 섹터까지의 누적 시간(흰색) (카타르 ALONSO S1 457초: 31.424)
+      // 보라 섹터 (사용자 요청 2026-12-12, 연습·퀄리 공통): 그 섹터의 첫 기록이면 그 섹터까지의 시간을 보라색으로,
+      // 이미 기록이 있었으면 이전 세션 최고보다 얼마나 줄었는지(-0.123)를 보라색으로
+      if (tone === 'overall') {
+        let prev = this.flyBest[lastSplit.sector - 1]!;
+        for (const o of state.cars) {
+          if (o.index === s.carIndex || o.lap?.driverStatus !== DriverStatus.FlyingLap) continue;
+          for (const sp of o.timing.splits) if (sp.sector === lastSplit.sector && sp.sessionTime < lastSplit.sessionTime) prev = Math.min(prev, sp.sectorMs);
+        }
+        const gain = Number.isFinite(prev) ? lastSplit.sectorMs - prev : null;
+        return {
+          ...base,
+          phase: 'split',
+          time: gain === null ? formatLapTime(lastSplit.cumulativeMs, 3) : formatDelta(gain),
+          delta: { text: gain === null ? formatLapTime(lastSplit.cumulativeMs, 3) : formatDelta(gain), faster: true, tone: 'overall' },
+          bigDelta: true,
+          reference: ref && refVM && (ref ? (lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2) : 0) > 0 ? { time: formatLapTime(lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2, 3), name: refVM.name } : null,
+          position: practice ? car.lap.carPosition || null : null,
+          invalid,
+          sectors,
+        };
+      }
       const bigDelta = practice ? secDelta !== null : cumDelta !== null && !invalid;
       const delta = practice ? (bigDelta ? secDelta : cumDelta) : cumDelta;
       return {

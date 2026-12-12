@@ -165,7 +165,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row .inpit { color: color-mix(in srgb, var(--team, #fff) 70%, #fff); font-weight: 700; font-size: .86em; letter-spacing: .02em; }
 .row.mswap .val, .row.mswap .tyre, .row.mswap .code { animation: mswap-in 400ms linear both; }
 @keyframes mswap-in { from { opacity: 0; } to { opacity: 1; } }
-.row .tyre { text-align: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 17px; padding-top: 6px; transform: scaleX(1.15); } /* 실측(카타르·라스베이거스 1080p): 타이어 글자 KH, S 10×12px, 아래 끝은 값 숫자와 같은 줄 */
+.row .tyre { text-align: center; font-family: 'Display', sans-serif; font-weight: 700; font-size: 15px; padding-top: 7.5px; transform: scaleX(.86); } /* 2026-12-12 사용자 "타이어 글씨가 실제와 너무 다르다" → FP3 HD 재실측: M 14×11.5 (x314–327), F1 Display 굵은 모양, 아래 끝 = 값 숫자 아래 끝 */
 .row .est { color: var(--muted); font-size: .65em; vertical-align: top; }
 
 .row.mode-names { grid-template-columns: 35px 41px 1fr 0 8px; }
@@ -1057,10 +1057,11 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 @keyframes side-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 /* 실측 (카타르 Q1 s_00235, 720p×1.5): P/체커 탭은 타워 몸통 오른쪽 끝(337)에 바로 붙고, 폭 19.5, 높이 = 행 간격 - 1.5 (행마다 거의 맞닿음).
    P 글자는 10.5×13.5로 좁고 칸 가운데보다 4px 위. 인게임 퀄리 1260초에서는 9px 떨어진 22×26이었다 */
-.row .bdg:has(> .pit:first-child), .row .bdg:has(> .flag:first-child) { top: 0; height: calc(var(--row-h) - 1.5px); margin: 0 0 0 -6px; }
-.row .bdg > .pit:first-child, .row .bdg > .flag:first-child { width: 19.5px; height: 100%; }
-.row .bdg > .pit:first-child { font-size: 0; line-height: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 5px; box-sizing: border-box; }
-.row .bdg > .pit:first-child::before { content: 'P'; font-size: 19px; display: block; transform: scaleX(.88); }
+/* 2026-12-12 사용자 "P박스가 너무 크다" → 브라질 FP3 HD(hd_1040 STR 행) 재실측: 337–354 × 25px (18×25), 행 가운데, P 글자 11×13 가운데 */
+.row .bdg:has(> .pit:first-child), .row .bdg:has(> .flag:first-child) { top: calc((var(--row-h) - 25px) / 2); height: 25px; margin: 0 0 0 -6px; }
+.row .bdg > .pit:first-child, .row .bdg > .flag:first-child { width: 18px; height: 100%; }
+.row .bdg > .pit:first-child { font-size: 0; line-height: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 1px; box-sizing: border-box; }
+.row .bdg > .pit:first-child::before { content: 'P'; font-size: 17.5px; display: block; transform: scaleX(.9); }
 .row .bdg > .flag:first-child { background-size: 10px 12px; }
 /* 시계가 끝나면 0:00 빨강 (Q3 0:00) */
 .lap.clock b.zero { color: #e10600; }
@@ -1188,8 +1189,10 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
    804×(76+70×행+14), 바탕 #10121D 94%, 사선 줄무늬 4%. 제목 34px, KM/H·MPH 열 532·664px (32px), 열 사이 1px 선 19% 흰색.
    행 70px: 순위 28px(28px), 팀 로고 48×52(78px), 성 34px 굵게(144px), 값 38px 굵게. 0.75배로 오른쪽 아래.
    등장·퇴장은 VymaxCore 공통 0.5초 (가운데에서 열림 + 투명도) */
-.st-layer { position: absolute; right: 60px; bottom: 60px; width: 804px; transform: scale(.75); transform-origin: 100% 100%; }
-.st { position: relative; width: 804px; padding-bottom: 14px; color: #f4f5f7; background: rgba(16, 18, 29, .94); overflow: hidden; font-family: 'Display', sans-serif;
+/* 사용자 요청 2026-12-12: 랩 타이머 왼쪽 칸(x515) 위에 작게 (0.5배, 아래 끝 y855 = 랩 타이머·TAG 탭 위). 너무 가린다고 해서.
+   배율은 안쪽 .st에서 (레이어에 transform을 두면 설정 '배치'가 transform-origin을 바꿔 자리가 밀린다) */
+.st-layer { position: absolute; left: 515px; bottom: 225px; width: 402px; height: 0; }
+.st { position: absolute; left: 0; bottom: 0; transform: scale(.5); transform-origin: 0 100%; width: 804px; padding-bottom: 14px; color: #f4f5f7; background: rgba(16, 18, 29, .94); overflow: hidden; font-family: 'Display', sans-serif;
   animation: bf-in 500ms linear both; }
 .st.leaving { animation: bf-out 500ms linear both; }
 .st-stripes { position: absolute; inset: 0; opacity: .04; pointer-events: none;

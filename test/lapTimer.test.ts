@@ -76,11 +76,43 @@ test('레이스 세션에서는 랩 타이머가 없다', () => {
   assert.ok(race.every((f) => f.lt.slots.length === 0));
 });
 
-test('랩 타이머 focusOnly: 비추는 차가 플라잉 랩이면 그 차만 새로 띄운다', async () => {
+test('랩 타이머: 연속 랩으로 계속 떠 있는 차(플레이어 등)는 방금 플라잉 랩을 시작한 차에게 칸을 내준다', async () => {
   const { LapTimerDirector } = await import('../src/logic/lapTimer.ts');
-  const car = (i: number, flying: boolean) => ({ index: i, participant: { name: 'D' + i, teamId: 0, raceNumber: i }, lap: { carPosition: i + 1, driverStatus: flying ? 1 : 4, currentLapNum: 2, currentLapTimeInMS: 5000, sector: 0, currentLapInvalid: 0 }, status: null, timing: { bestLapNum: 0, bestSectorLapNums: [0, 0, 0], history: [], lastFinished: null, splits: [] } });
-  const st: any = { sessionUID: 1n, sessionTime: 10, session: { sessionType: 5 }, cars: [car(0, true), car(1, true), car(2, true), car(3, true)], laps: [] };
+  const car = (i: number, lapMs: number, lapNum = 2) => ({ index: i, participant: { name: 'D' + i, teamId: 0, raceNumber: i }, lap: { carPosition: i + 1, driverStatus: 1, currentLapNum: lapNum, currentLapTimeInMS: lapMs, sector: 0, currentLapInvalid: 0 }, status: null, timing: { bestLapNum: 0, bestSectorLapNums: [0, 0, 0], history: [], lastFinished: null as any, splits: [] } });
   const d = new LapTimerDirector();
-  const vm = d.build(st, null, 3);
-  assert.deepEqual(vm.slots.map((s) => s.carIndex), [3]);
+  // 연습 2칸: 0번(플레이어)·1번이 달리는 중
+  let st: any = { sessionUID: 1n, sessionTime: 10, session: { sessionType: 1 }, cars: [car(0, 5000), car(1, 5000)] };
+  assert.deepEqual(d.build(st, null, 0).slots.map((s) => s.carIndex), [0, 1]);
+  // 0번이 랩을 마치고 4초 뒤 다음 랩으로 다시 들어옴 (연속 랩)
+  st = { ...st, sessionTime: 100, cars: [car(0, 1000, 3), car(1, 95000)] };
+  st.cars[0].timing.lastFinished = { lapNum: 2, lapMs: 90000, s1: 30000, s2: 30000, s3: 30000, valid: true, flying: true, sessionTime: 99 };
+  d.build(st, null, 0);
+  st = { ...st, sessionTime: 104 }; st.cars[1].lap.driverStatus = 2; // 1번은 인 랩
+  st.cars = [car(0, 5000, 3), { ...st.cars[1] }]; st.cars[0].timing.lastFinished = { lapNum: 2, lapMs: 90000, s1: 30000, s2: 30000, s3: 30000, valid: true, flying: true, sessionTime: 99 };
+  assert.deepEqual(d.build(st, null, 0).slots.map((s) => s.carIndex), [0]);
+  // 2번이 플라잉 랩 시작 → 빈 칸에. 3번도 시작했지만 칸이 없고 0번은 아직 20초 안
+  st = { ...st, sessionTime: 110, cars: [car(0, 11000, 3), st.cars[1], car(2, 3000), car(3, 3000)] };
+  st.cars[0].timing.lastFinished = { lapNum: 2, lapMs: 90000, s1: 30000, s2: 30000, s3: 30000, valid: true, flying: true, sessionTime: 99 };
+  assert.deepEqual(d.build(st, null, 0).slots.map((s) => s.carIndex).sort(), [0, 2]);
+  // 25초 뒤 4번이 막 시작 → 연속 랩 0번 칸을 내준다
+  st = { ...st, sessionTime: 130, cars: [car(0, 31000, 3), st.cars[1], car(2, 23000), car(3, 23000), car(4, 3000)] };
+  st.cars[0].timing.lastFinished = { lapNum: 2, lapMs: 90000, s1: 30000, s2: 30000, s3: 30000, valid: true, flying: true, sessionTime: 99 };
+  assert.deepEqual(d.build(st, null, 0).slots.map((s) => s.carIndex).sort(), [2, 4]);
+});
+
+test('랩 타이머: 보라 섹터 첫 기록은 그 섹터까지 시간, 그 뒤 보라는 이전 최고보다 줄어든 시간', async () => {
+  const { LapTimerDirector } = await import('../src/logic/lapTimer.ts');
+  const mk = (sectorMs: number, t: number, best: number | null) => ({
+    sessionUID: 1n, sessionTime: t, session: { sessionType: 1 },
+    cars: [{ index: 0, participant: { name: 'D0', teamId: 0, raceNumber: 1 }, lap: { carPosition: 1, driverStatus: 1, currentLapNum: 3, currentLapTimeInMS: sectorMs + 500, sector: 1, currentLapInvalid: 0 }, status: null,
+      timing: { bestLapNum: best ? 1 : 0, bestSectorLapNums: best ? [1, 1, 1] : [0, 0, 0], history: best ? [{ lapNum: 1, lapMs: 90000, s1: best, s2: 30000, s3: 30000, valid: true }] : [],
+        lastFinished: best ? { lapNum: 2, lapMs: 90000, s1: best, s2: 30000, s3: 30000, valid: true, flying: true, sessionTime: t - 40 } : null,
+        splits: [{ sector: 1, sectorMs, cumulativeMs: sectorMs, sessionTime: t - 0.2 }] } }],
+  });
+  let d = new LapTimerDirector();
+  let s = d.build(mk(29500, 50, null) as any, null).slots[0]!;
+  assert.deepEqual([s.phase, s.time, s.delta?.tone], ['split', '29.500', 'overall']);
+  d = new LapTimerDirector();
+  s = d.build(mk(29500, 150, 30000) as any, null).slots[0]!;
+  assert.deepEqual([s.phase, s.time, s.delta?.tone], ['split', '-0.500', 'overall']);
 });
