@@ -33,6 +33,8 @@ function inLane(car: CarState | undefined): boolean {
   if (!car?.lap || !car.participant) return false;
   const rs = car.lap.resultStatus;
   if (rs !== undefined && rs !== ResultStatus.Active) return false;
+  // 차고에 세워 둔 차(리타이어 처리 전 등): 피트 상태만 남고 레인 타이머는 꺼져 0 → 0.0이 계속 뜨던 것
+  if (car.lap.pitLaneTimerActive !== 1 && !(car.lap.pitLaneTimeInLaneInMS > 0)) return false;
   return car.lap.pitStatus !== PitStatus.None || car.lap.pitLaneTimerActive === 1;
 }
 

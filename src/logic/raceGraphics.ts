@@ -62,6 +62,12 @@ export const RACE_GRAPHICS = {
   raceControlShortHoldMs: 5000,
   /** 같은 두 차의 접촉은 이 시간 안에 다시 알리지 않는다 */
   collisionCooldownMs: 30000,
+  /**
+   * 게임은 살짝 닿기만 해도 COLL을 보낸다 (2026-12-12 카타르 게임 녹화: 거의 모든 장면에 조사 배너).
+   * 그래서 접촉만으로 조사 배너를 여는 것은 비추는 차가 낀 접촉뿐이고, 그것도 이 간격에 한 번.
+   * 다른 접촉은 collisionPenaltyWindowMs 안에 처벌이 나올 때만 조사 → 처벌 연출로 보여준다.
+   */
+  collisionInvestigationGapMs: 90000,
   /** 드라이버 경고 태그 (OFF TRACK 2346초, STOPPED 2606초) */
   alertHoldMs: 4500,
   /** 네 바퀴가 모두 트랙 밖(잔디·자갈·모래 등)에 이만큼 있으면 OFF TRACK */
@@ -190,6 +196,9 @@ export class RaceGraphicsDirector {
   private cardDue: { pair: [number, number]; due: number; speed?: boolean } | null = null;
   private cardSeq = 0;
   private lastCollision = new Map<string, number>();
+  /** 조사 배너 없이 기억만 해 둔 접촉 (처벌이 따라오면 그 접촉 제목으로 조사를 연다) */
+  private quietCollisions: { cars: number[]; title: string; lap: number; at: number }[] = [];
+  private lastCollisionInv = -Infinity;
   private offSince = new Map<number, number>();
   private lastOffAlert = new Map<number, number>();
   /** 차별 랩 시작 순간의 앞차 간격 기록 (배틀 예고용) */
@@ -222,7 +231,7 @@ export class RaceGraphicsDirector {
       this.cardPair = null;
       this.card = null;
       this.cardDue = null;
-      this.lastCollision.clear();
+      this.lastCollision.clear(); this.quietCollisions = []; this.lastCollisionInv = -Infinity;
       this.offSince.clear();
       this.lastOffAlert.clear();
       this.gapLog.clear();
@@ -271,7 +280,15 @@ export class RaceGraphicsDirector {
           this.lastCollision.set(key, e.sessionTime);
           if (STEWARDS.enabled) {
             const lap = state.cars[d.vehicle1Idx]?.lap?.currentLapNum ?? 0;
-            this.openInvestigation([d.vehicle1Idx, d.vehicle2Idx], 'collision', `${a}, ${b} INCIDENT`, lap, 'COLLISION', e.sessionTime);
+            const cars = [d.vehicle1Idx, d.vehicle2Idx];
+            const focusHit = focus !== null && cars.includes(focus);
+            if (focusHit && (e.sessionTime - this.lastCollisionInv) * 1000 >= RACE_GRAPHICS.collisionInvestigationGapMs) {
+              this.lastCollisionInv = e.sessionTime;
+              this.openInvestigation(cars, 'collision', `${a}, ${b} INCIDENT`, lap, 'COLLISION', e.sessionTime);
+            } else {
+              this.quietCollisions = this.quietCollisions.filter((q) => (e.sessionTime - q.at) * 1000 <= STEWARDS.collisionPenaltyWindowMs);
+              this.quietCollisions.push({ cars, title: `${a}, ${b} INCIDENT`, lap, at: e.sessionTime });
+            }
           } else rc(`${a}, ${b} INCIDENT`, 'COLLISION - NOTED');
         }
       }
@@ -507,6 +524,12 @@ export class RaceGraphicsDirector {
       && (x.cause === 'penalty' || (at - x.openedAt) * 1000 <= STEWARDS.collisionPenaltyWindowMs));
     const p = { carIndex: car, penalty, infringement };
     if (open) { open.penalties.push(p); return; }
+    const coll = this.quietCollisions.find((q) => q.cars.includes(car) && at - q.at >= 0 && (at - q.at) * 1000 <= STEWARDS.collisionPenaltyWindowMs);
+    if (coll) {
+      this.quietCollisions = this.quietCollisions.filter((q) => q !== coll);
+      this.openInvestigation(coll.cars, 'collision', coll.title, coll.lap, 'COLLISION', coll.at).penalties.push(p);
+      return;
+    }
     const pt = state.cars[car]?.participant;
     if (!pt) { this.queue.push({ kind: 'penalty', due: at, ...p }); return; }
     const inv = this.openInvestigation([car], 'penalty', displaySurname(pt.name), lapNum || (state.cars[car]?.lap?.currentLapNum ?? 0), infringement, at);

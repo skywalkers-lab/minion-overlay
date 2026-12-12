@@ -201,6 +201,14 @@ test('스튜어드 연출: 접촉 뒤 처벌(PENA)이 오면 조사 배너 → 2
   assert.ok(before.every((x) => row(x.vm).badges.some((b) => b.kind === 'investigation')));
 });
 
+test('스튜어드 연출: 비추는 차가 없는 접촉은 처벌이 없으면 배너 없음 (게임 COLL 남발, 카타르 게임 녹화)', async () => {
+  const { encodeEvent } = await import('../src/mock/encode.ts');
+  const { seen } = await runWithEvents((uid, t0) => [
+    encodeEvent({ code: 'COLL', vehicle1Idx: 7, vehicle2Idx: 8, severity: 1 }, { sessionUID: uid, sessionTime: t0 }),
+  ]);
+  assert.equal(seen.filter((x) => x.b.kind === 'raceControl').length, 0);
+});
+
 test('배터리 배틀 카드 (중국 GP): 1초 안 두 차, 앞차 왼쪽, 배터리 %·오버테이크', () => {
   const d = frames.filter((f) => f.vm.batteryDuel);
   assert.ok(d.length > 0);
