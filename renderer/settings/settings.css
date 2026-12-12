@@ -71,3 +71,12 @@ table.sess { border-collapse: collapse; }
 table.sess th { text-align: left; font-weight: 600; color: #9aa3b5; padding: 4px 18px 6px 0; }
 table.sess td { padding: 4px 18px 4px 0; border-top: 1px solid rgba(255,255,255,.06); }
 table.sess td:nth-child(2), table.sess td:nth-child(3), table.sess td:nth-child(4), table.sess th:nth-child(n+2) { text-align: center; }
+
+/* 배치 자석 안내선 */
+.preview .guide { position: absolute; z-index: 5; pointer-events: none; background: #ffd200; box-shadow: 0 0 4px rgba(255, 210, 0, .8); }
+.preview .guide.v { width: 1px; height: 100%; }
+.preview .guide.h { height: 1px; width: 100%; }
+
+/* 언어 선택 (오른쪽 위) */
+.top { position: relative; }
+.top .lang { position: absolute; right: 0; top: 4px; background: #1d1f26; color: #eee; border: 1px solid #3a3d48; border-radius: 6px; padding: 4px 8px; font: inherit; }

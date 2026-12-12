@@ -40,6 +40,7 @@ const PAGES = [
   ['preview', '미리보기'],
 ];
 
+{ const ls = document.getElementById('lang'); if (ls) { ls.value = window.I18N?.lang ?? 'ko'; ls.onchange = () => window.I18N?.set(ls.value); } }
 function toast(msg, err = false) {
   const t = $('toast');
   t.textContent = msg; t.className = `toast${err ? ' err' : ''}`; t.hidden = false;
@@ -311,7 +312,7 @@ const pages = {
   fonts() { return [slotsBox('fonts')]; },
   layout() {
     const box = el('section', 'box');
-    box.append(el('h3', null, '끌어서 옮기기'), el('p', 'note', '상자를 끌면 그 그래픽 묶음이 옮겨집니다. 휠을 굴리면 크기가 바뀝니다. 바로 저장되고 실행 중인 오버레이에도 곧바로 반영됩니다. 그래픽이 보이려면 게임이나 가짜 레이스(npm run mock)가 돌고 있어야 합니다.'));
+    box.append(el('h3', null, '끌어서 옮기기'), el('p', 'note', '상자를 끌면 그 그래픽 묶음이 옮겨집니다. 화면 가운데나 다른 그래픽의 가장자리·가운데 가까이 가면 자석처럼 붙고 노란 안내선이 보입니다 (Alt를 누른 채 끌면 자유롭게). 휠을 굴리면 크기가 바뀝니다. 바로 저장되고 실행 중인 오버레이에도 곧바로 반영됩니다. 그래픽이 보이려면 게임이나 가짜 레이스(npm run mock)가 돌고 있어야 합니다.'));
     const marks = [];
     let k = 1, frame = null;
     // 지금 화면에 떠 있는 그래픽은 실제 자리(미리보기 안 요소들의 범위)를, 안 떠 있으면 기본 자리를 그린다
@@ -338,6 +339,29 @@ const pages = {
     const pv = previewFrame((kk) => { k = kk; place(); });
     frame = pv.querySelector('iframe');
     const tick = setInterval(() => { if (!document.body.contains(pv)) return clearInterval(tick); if (!marks.some((mk) => mk.drag)) place(); }, 400);
+    // ── 자석 맞춤 ──
+    const SNAP = 8; // 화면 px
+    const guideEls = [];
+    const showGuides = (lines) => {
+      while (guideEls.length > lines.length) guideEls.pop().remove();
+      while (guideEls.length < lines.length) { const gl = el('i', 'guide'); pv.append(gl); guideEls.push(gl); }
+      lines.forEach((ln, i) => { const gl = guideEls[i]; gl.className = `guide ${ln.axis}`; if (ln.axis === 'v') { gl.style.left = `${ln.at * k}px`; gl.style.top = '0'; } else { gl.style.top = `${ln.at * k}px`; gl.style.left = '0'; } });
+    };
+    const snapMove = (mk, dx, dy) => {
+      const r = mk.drag.r; const x0 = r[0] + dx, y0 = r[1] + dy, w = r[2], h = r[3];
+      // 붙을 수 있는 선: 화면 가운데·가장자리(여백 40px)와 다른 그래픽 상자의 왼쪽·가운데·오른쪽 / 위·가운데·아래
+      const vx = [960, 0, 1920, 40, 1880], hy = [540, 0, 1080, 30, 1050];
+      for (const o of marks) {
+        if (o === mk || o.m.classList.contains('off')) continue;
+        const L = parseFloat(o.m.style.left) / k, T = parseFloat(o.m.style.top) / k, W = parseFloat(o.m.style.width) / k, H = parseFloat(o.m.style.height) / k;
+        if (!(W > 0 && H > 0)) continue;
+        vx.push(L, L + W / 2, L + W); hy.push(T, T + H / 2, T + H);
+      }
+      const best = (edges, lines) => { let b = null; for (const e of edges) for (const l of lines) { const d = l - e; if (Math.abs(d) <= SNAP && (!b || Math.abs(d) < Math.abs(b.d))) b = { d, at: l }; } return b; };
+      const bx = best([x0, x0 + w / 2, x0 + w], vx), by = best([y0, y0 + h / 2, y0 + h], hy);
+      const lines = []; if (bx) lines.push({ axis: 'v', at: bx.at }); if (by) lines.push({ axis: 'h', at: by.at });
+      return { dx: dx + (bx?.d ?? 0), dy: dy + (by?.d ?? 0), lines };
+    };
     for (const g of layoutGroups) {
       const m = el('div', 'mark'); m.append(el('span', null, g.label.replace(/ \(.*\)$/, '')));
       const mk = { g, m, drag: null, live: false };
@@ -346,8 +370,15 @@ const pages = {
         e.preventDefault(); m.setPointerCapture(e.pointerId);
         const it = settings.layout[g.id]; const sx = e.clientX, sy = e.clientY;
         mk.drag = { r: rectNow(), x: it.x, y: it.y, sc: it.scale };
-        m.onpointermove = (ev) => { it.x = Math.round(mk.drag.x + (ev.clientX - sx) / k); it.y = Math.round(mk.drag.y + (ev.clientY - sy) / k); place(); saveSettings(); };
-        m.onpointerup = () => { m.onpointermove = null; setTimeout(() => { mk.drag = null; }, 900); };
+        m.onpointermove = (ev) => {
+          let dx = (ev.clientX - sx) / k, dy = (ev.clientY - sy) / k;
+          // 자석: 화면 가운데·가장자리 여백, 다른 그래픽의 가장자리·가운데에 8px 안으로 오면 붙인다 (Alt를 누르면 끔)
+          const snap = ev.altKey ? null : snapMove(mk, dx, dy);
+          if (snap) { dx = snap.dx; dy = snap.dy; }
+          showGuides(snap?.lines ?? []);
+          it.x = Math.round(mk.drag.x + dx); it.y = Math.round(mk.drag.y + dy); place(); saveSettings();
+        };
+        m.onpointerup = () => { m.onpointermove = null; showGuides([]); setTimeout(() => { mk.drag = null; }, 900); };
       };
       m.onwheel = (e) => {
         e.preventDefault(); const it = settings.layout[g.id];
