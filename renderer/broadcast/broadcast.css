@@ -445,7 +445,7 @@ body.has-timing-sponsor .lt-tag { display: block; }
 .sf.expanded .sf-sec .lbl { top: 10px; line-height: 24px; font-size: 24px; letter-spacing: -.025em; } /* 실측: SECTOR 1 글자 높이 17px(KH), 기록 25px, 둘 다 가운데 */
 .sf.expanded .sf-sec .t { opacity: 1; transform: none; }
 .sf-name {
-  position: absolute; left: 142px; top: 0; width: 252px; height: 68px; overflow: hidden; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-right: 6px; box-sizing: border-box;
+  position: absolute; left: 142px; top: 0; min-width: 252px; height: 68px; overflow: hidden; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 6px 0 16px; box-sizing: border-box; white-space: nowrap; /* 긴 이름은 칸이 오른쪽으로 늘어남 (LECLERC·HAMILTON이 왼쪽에서 잘리던 것) */
   background: rgba(30, 30, 36, .92) linear-gradient(100deg, transparent 55%, rgba(255,255,255,.04) 55% 70%, transparent 70%);
   clip-path: inset(0 100% 0 0); transition: clip-path 260ms cubic-bezier(.2,.8,.2,1) 80ms;
 }
