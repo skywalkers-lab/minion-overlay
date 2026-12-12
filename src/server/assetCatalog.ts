@@ -28,6 +28,7 @@ const BRAND: AssetSlot[] = [
   { slot: 'brand/speed-sponsor.png', label: '스피드 스폰서 탭', hint: '속도 박스·속도 비교 카드 탭 (예: Aramco)', kind: 'image' },
   { slot: 'brand/fastest-icon.png', label: '패스티스트 랩 아이콘', hint: '타워 보라 칸의 스톱워치', kind: 'image' },
   { slot: 'brand/sponsors/aws.png', label: '피트 창 아래 스폰서', hint: "PIT WINDOW 'powered by' 로고", kind: 'image' },
+  { slot: 'brand/sponsors/pirelli.png', label: '폴 포지션 스폰서', hint: "드라이버 소개 자막 'PIRELLI POLE POSITION' 줄 로고", kind: 'image' },
 ];
 
 const FONTS: AssetSlot[] = [
@@ -47,7 +48,7 @@ export function catalog(assetsDir: string): AssetCategory[] {
   try { extra = fs.readdirSync(path.join(assetsDir, 'drivers')).filter((f) => /^[A-Z]{2,24}\.png$/.test(f)).map((f) => f.slice(0, -4)).filter((n) => !known.has(n)); } catch { /* 폴더 없음 */ }
   const drivers = [...KNOWN_SURNAMES, ...extra.sort()].map((n) => ({ slot: `drivers/${n}.png`, label: n, kind: 'image' as const }));
   let sponsors: AssetSlot[] = [];
-  try { sponsors = fs.readdirSync(path.join(assetsDir, 'brand/sponsors')).filter((f) => /^[a-z0-9-]{1,32}\.png$/.test(f) && f !== 'aws.png').map((f) => ({ slot: `brand/sponsors/${f}`, label: f.slice(0, -4), kind: 'image' as const })); } catch { /* 없음 */ }
+  try { sponsors = fs.readdirSync(path.join(assetsDir, 'brand/sponsors')).filter((f) => /^[a-z0-9-]{1,32}\.png$/.test(f) && f !== 'aws.png' && f !== 'pirelli.png').map((f) => ({ slot: `brand/sponsors/${f}`, label: f.slice(0, -4), kind: 'image' as const })); } catch { /* 없음 */ }
   return [
     { id: 'brand', title: '브랜드 로고', note: 'PNG를 올리면 바로 오버레이에 반영됩니다. 되돌리면 기본 그림(또는 글자 로고)으로 돌아갑니다.', slots: [...BRAND, ...sponsors] },
     { id: 'teams', title: '팀 로고', note: '타워, 배틀 카드, 랩 타이머 등 팀 로고가 들어가는 모든 곳에 쓰입니다. 없으면 팀 색 막대로 대신합니다.', slots: teams },
