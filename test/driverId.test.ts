@@ -32,3 +32,21 @@ test('driver ID info: leader / race story / gap to car ahead / number outside ra
   st.session.sessionType = 13;
   assert.deepEqual(driverIdInfo(st, 1), { kind: 'number', raceNumber: 11 });
 });
+
+test('driver ID info: pole card in qualifying, live gap trend colour', async () => {
+  const { driverIdInfo, DriverIdDirector } = await import('../src/logic/driverId.ts');
+  const st: any = { sessionTime: 0, session: { sessionType: 7 }, cars: [
+    { index: 0, participant: { name: 'NORRIS', teamId: 8, raceNumber: 4 }, lap: { carPosition: 1, gridPosition: 0, currentLapNum: 3, deltaToCarInFrontInMS: 0 }, status: { visualTyreCompound: 16, tyresAgeLaps: 2 }, timing: { bestLapNum: 1, history: [{ lapMs: 75096 }] } },
+  ] };
+  assert.deepEqual(driverIdInfo(st, 0), { kind: 'pole', time: '1:15.096', tyre: 'SOFT' });
+  const race: any = { sessionTime: 0, session: { sessionType: 15 }, cars: [
+    { participant: { name: 'PIASTRI', teamId: 8, raceNumber: 81 }, lap: { carPosition: 2, gridPosition: 2, currentLapNum: 5, deltaToCarInFrontInMS: 500 }, status: null, timing: { bestLapNum: 0, history: [] } },
+    { participant: { name: 'VERSTAPPEN', teamId: 2, raceNumber: 1 }, lap: { carPosition: 3, gridPosition: 3, currentLapNum: 5, deltaToCarInFrontInMS: 1113 }, status: null, timing: { bestLapNum: 0, history: [] } },
+  ] };
+  const d = new DriverIdDirector();
+  assert.equal((d.build(race, 1, false)!.info as any).trend, null);
+  race.sessionTime = 1; race.cars[1].lap.deltaToCarInFrontInMS = 1001;
+  assert.equal((d.build(race, 1, false)!.info as any).trend, 'down');
+  race.sessionTime = 2; race.cars[1].lap.deltaToCarInFrontInMS = 1097;
+  assert.equal((d.build(race, 1, false)!.info as any).trend, 'up');
+});

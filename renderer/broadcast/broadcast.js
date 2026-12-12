@@ -1618,9 +1618,12 @@ function didInfo(info) {
   const box = el('div', `did-info k-${info.kind}${info.kind === 'gap' && info.tyre ? ' with-tyre' : ''}`);
   if (info.kind === 'leader') box.append(el('b', 'w', 'RACE'), el('b', 'g', 'LEADER'));
   else if (info.kind === 'gap') {
-    const v = el('div', 'did-val'); const big = el('div', 'big'); big.append(info.value, el('small', null, 's'));
+    const v = el('div', 'did-val'); const big = el('div', `big${info.trend ? ` tr-${info.trend}` : ''}`); big.append(info.value, el('small', null, 's'));
     const lab = el('div', 'lab', info.label + ' '); if (info.name) { const n = el('b', null, info.name); if (info.nameColor) n.style.color = info.nameColor; lab.append(n); }
     v.append(big, lab); box.append(v);
+    if (info.tyre) { const t = el('div', 'did-tyre'); t.append(el('div', `c t-${DID_TYRE[info.tyre] ?? 'hard'}`, info.tyre), el('div', 'lab', 'TYRE')); box.append(t); }
+  } else if (info.kind === 'pole') {
+    const v = el('div', 'did-val'); v.append(el('div', 'big', info.time), el('div', 'lab', 'POLE POSITION')); box.append(v);
     if (info.tyre) { const t = el('div', 'did-tyre'); t.append(el('div', `c t-${DID_TYRE[info.tyre] ?? 'hard'}`, info.tyre), el('div', 'lab', 'TYRE')); box.append(t); }
   } else if (info.kind === 'story') {
     box.append(el('div', 'hd', 'RACE STORY'));
@@ -1644,6 +1647,11 @@ function renderDriverId(v) {
   const root = el('div', `did${v.position === 1 ? ' p1' : ''}${v.info ? ` has-${v.info.kind}${v.info.kind === 'gap' && v.info.tyre ? '-tyre' : ''}` : ''}`);
   root.style.setProperty('--team', v.teamColor);
   const tag = el('div', 'did-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+  if (v.info?.kind === 'pole') { // AE: 판 위 PIRELLI POLE POSITION 줄 (로고는 사용자 에셋 brand/sponsors/pirelli.png)
+    const hd = el('div', 'did-polehd'); hd.append(el('span', null, 'PIRELLI POLE POSITION'));
+    const pl = el('img'); pl.onerror = () => pl.remove(); pl.src = '/assets/brand/sponsors/pirelli.png'; hd.append(pl);
+    root.append(hd);
+  }
   const team = el('div', 'did-team', v.teamName);
   { const img = el('img'); img.onerror = () => img.remove(); img.src = `/assets/teams/${v.teamKey}.png`; team.append(img); }
   const txt = el('div', 'did-txt');

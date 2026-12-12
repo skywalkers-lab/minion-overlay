@@ -10,7 +10,8 @@ import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
 import type { DriverIdInfo, DriverIdVM } from '../viewmodel/types.ts';
 import { displaySurname, tyreLabel, tyreLetter } from './format.ts';
-import { ordinal } from './quali.ts';
+import { bestLapRanking, ordinal, qualiStage } from './quali.ts';
+import { formatLapTime } from './format.ts';
 
 const TYRE_NAME: Record<string, string> = { S: 'SOFT', M: 'MEDIUM', H: 'HARD', I: 'INTERMEDIATE', W: 'WET' };
 
@@ -33,9 +34,14 @@ export function driverIdInfo(state: RaceState, carIndex: number): DriverIdInfo |
     if (lap.gridPosition > 0 && Math.abs(lap.gridPosition - lap.carPosition) >= 3) return { kind: 'story', started: ordinal(lap.gridPosition), now: ordinal(lap.carPosition) };
     const ahead = state.cars.find((c) => c.lap?.carPosition === lap.carPosition - 1 && c.participant);
     if (ahead && lap.deltaToCarInFrontInMS > 0 && lap.deltaToCarInFrontInMS < 60_000) {
-      return { kind: 'gap', value: `+${(lap.deltaToCarInFrontInMS / 1000).toFixed(3)}`, label: 'GAP TO', name: displaySurname(ahead.participant!.name), nameColor: teamInfo(ahead.participant!.teamId).color, tyre: letter === '?' ? null : tyreLabel(letter) };
+      return { kind: 'gap', value: `+${(lap.deltaToCarInFrontInMS / 1000).toFixed(3)}`, label: 'GAP TO', name: displaySurname(ahead.participant!.name), nameColor: teamInfo(ahead.participant!.teamId).color, tyre: letter === '?' ? null : tyreLabel(letter), trend: null };
     }
     if (letter !== '?') return { kind: 'tyre', compound: TYRE_NAME[letter] ?? tyreLabel(letter), ageLaps: car.status?.tyresAgeLaps ?? null };
+  }
+  // 예선 1위: PIRELLI POLE POSITION 카드 (AE Position Lower Third)
+  if (qualiStage(state.session?.sessionType) !== null) {
+    const top = bestLapRanking(state)[0];
+    if (top && top.carIndex === carIndex) return { kind: 'pole', time: formatLapTime(top.lap.lapMs), tyre: letter === '?' ? null : tyreLabel(letter) };
   }
   return car.participant.raceNumber > 0 ? { kind: 'number', raceNumber: car.participant.raceNumber } : null;
 }
@@ -49,12 +55,14 @@ export class DriverIdDirector {
   private seq = 0;
   private infoKind: string | null = null;
   private lastInfo: DriverIdInfo | null = null;
+  private prevGap: number | null = null;
+  private trend: 'up' | 'down' | null = null;
 
   build(state: RaceState, focus: number | null, haloOn: boolean): DriverIdVM | null {
     const now = state.sessionTime * 1000;
     if (focus !== this.lastHl) {
       this.lastHl = focus;
-      if (focus !== null) { this.car = focus; this.since = now; this.seq++; this.infoKind = null; this.lastInfo = null; }
+      if (focus !== null) { this.car = focus; this.since = now; this.seq++; this.infoKind = null; this.lastInfo = null; this.prevGap = null; this.trend = null; }
       else this.car = null;
     }
     if (this.car === null || haloOn) return null;
@@ -68,6 +76,13 @@ export class DriverIdDirector {
     let info = driverIdInfo(state, this.car);
     if (this.infoKind === null) this.infoKind = info?.kind ?? 'none';
     if ((info?.kind ?? 'none') !== this.infoKind) info = this.lastInfo;
+    // AE Live Gap: 간격이 벌어지면 노랑, 줄면 초록 (값이 바뀐 뒤 계속 그 색)
+    if (info?.kind === 'gap') {
+      const v = parseFloat(info.value);
+      if (this.prevGap !== null && v !== this.prevGap) this.trend = v > this.prevGap ? 'up' : 'down';
+      this.prevGap = v;
+      info = { ...info, trend: this.trend };
+    }
     this.lastInfo = info;
     return {
       id: `${this.car}:${this.seq}`,
