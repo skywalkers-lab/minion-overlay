@@ -23,6 +23,8 @@ export const LAP_TIMER = {
   practiceMaxSlots: 2,
   appearAfterMs: 2000,
   splitHoldMs: 4000,
+  /** 퀄리 섹터 표시 유지 (카타르 퀄리 NORRIS S2 1314초: 약 5.0초) */
+  qualiSplitHoldMs: 5000,
   finishHoldMs: 4000,
 } as const;
 
@@ -211,7 +213,7 @@ export class LapTimerDirector {
     const lap = car.lap;
     const sectorIdx = Math.min(2, Math.max(0, lap.sector));
     const lastSplit = t.splits[t.splits.length - 1] ?? null;
-    const inSplit = lastSplit !== null && (now - lastSplit.sessionTime) * 1000 < LAP_TIMER.splitHoldMs;
+    const inSplit = lastSplit !== null && (now - lastSplit.sessionTime) * 1000 < (practice ? LAP_TIMER.splitHoldMs : LAP_TIMER.qualiSplitHoldMs);
     const invalid = lap.currentLapInvalid !== 0;
     const sectors: LapTimerSectorVM[] = [0, 1, 2].map((i) => {
       const split = t.splits.find((p) => p.sector === i + 1);
@@ -230,13 +232,16 @@ export class LapTimerDirector {
       const purple = bestSectorAt(state, overall, lastSplit.sector, lastSplit.sessionTime, s.carIndex);
       const secDelta = Number.isFinite(purple) && purple > 0 && !invalid ? lastSplit.sectorMs - purple : null;
       const tone = sectors[lastSplit.sector - 1]!.status;
-      const bigDelta = practice && secDelta !== null;
-      const delta = bigDelta ? secDelta : cumDelta;
+      // 퀄리: 기준(세션 1위) 기록이 있으면 큰 숫자 자리에 그 1위의 같은 섹터까지 누적과의 차이를 보여 준다.
+      // 색은 빠르면 초록, 느리면 노랑이고 섹터 판정(보라 등)과는 따로 간다 (카타르 NORRIS S1 1290초: 보라 섹터에 초록 -0.079).
+      // 기준이 아직 없으면 그 섹터까지의 누적 시간(흰색) (카타르 ALONSO S1 457초: 31.424)
+      const bigDelta = practice ? secDelta !== null : cumDelta !== null && !invalid;
+      const delta = practice ? (bigDelta ? secDelta : cumDelta) : cumDelta;
       return {
         ...base,
         phase: 'split',
-        time: bigDelta ? formatDelta(secDelta!) : formatLapTime(lastSplit.cumulativeMs, 3),
-        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0, ...(bigDelta && tone !== 'none' ? { tone } : {}) },
+        time: bigDelta ? formatDelta(delta!) : formatLapTime(lastSplit.cumulativeMs, 3),
+        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0, ...(practice && bigDelta && tone !== 'none' ? { tone } : {}) },
         bigDelta,
         reference: ref && refVM && refCum > 0 ? { time: formatLapTime(refCum, 3), name: refVM.name } : null,
         position: practice ? car.lap.carPosition || null : null,

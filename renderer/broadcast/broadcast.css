@@ -359,6 +359,10 @@ body.has-brand-logo .brand-fallback { display: none; }
   100% { transform: none; color: #fff; }
 }
 @keyframes lt-roll-out { from { transform: none; } to { transform: translateY(100%); } }
+.lt-time span.in.up { animation: lt-roll-up-in 150ms ease-out both; animation-delay: 0ms; }
+.lt-time span.out.up { animation: lt-roll-up-out 150ms ease-in both; animation-delay: 0ms; }
+@keyframes lt-roll-up-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes lt-roll-up-out { from { transform: none; } to { transform: translateY(-100%); } }
 .lt-slot.invalid .lt-time { color: rgba(255,255,255,.45); text-decoration: line-through; text-decoration-thickness: 2px; }
 .lt-delta { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; animation: lt-fade 100ms both; }
 .lt-delta.faster { color: #2fd36b; }

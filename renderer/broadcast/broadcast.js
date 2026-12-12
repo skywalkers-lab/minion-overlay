@@ -631,9 +631,11 @@ function ltSetTime(slot, s) {
     if (cur && cur.textContent !== s.time) cur.textContent = s.time;
     return;
   }
-  // 단계가 바뀌면 세로 롤 (랩 완료는 내려앉기)
-  for (const old of [...box.children]) { old.className = 'out'; setTimeout(() => old.remove(), 320); }
-  const n = el('span', 'in', s.time);
+  // 단계가 바뀌면 세로 롤 (랩 완료는 내려앉기). 섹터 표시가 끝나고 달리는 시간으로 돌아갈 때는 반대로 위로 롤
+  // (카타르 퀄리 NORRIS S2 1314초: [델타 / 타이머] 릴이 내려왔다가 약 5초 뒤 다시 올라감, 각 9f)
+  const up = slot.phase === 'split' && s.phase === 'running';
+  for (const old of [...box.children]) { old.className = up ? 'out up' : 'out'; setTimeout(() => old.remove(), 320); }
+  const n = el('span', up ? 'in up' : 'in', s.time);
   box.append(n);
 }
 
