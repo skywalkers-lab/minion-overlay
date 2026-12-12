@@ -183,13 +183,13 @@ class Row {
     }
     const now = performance.now();
     // ▲▼: 레이스(06_tower_swap)·연습(FP3)만. 퀄리 중계에는 없음. 기록 없는 차, 세션 전환처럼 한꺼번에 바뀔 때는 생략
-    // 몬자 레이스 게임 녹화(f_00008·f_00094·f_00100): 풀네임 모드·배틀 행에서는 실제 중계처럼 순위 숫자를 그대로 둔다
-    if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk && t.mode !== 'names' && battle !== true) {
+    // 배틀 행에서는 순위 숫자를 그대로 둔다. 풀네임(Names) 모드도 화살표를 보인다 (사용자 2026-12-12 요청)
+    if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk && battle !== true) {
       this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
       this.fxUntil = now + 3000; // ▲▼ 약 3초 유지 (06_tower_swap)
     }
     this.prevPos = r.position;
-    const fx = this.fxUntil > now && t.mode !== 'names' && battle !== true ? ` ${this.fxClass}` : '';
+    const fx = this.fxUntil > now && battle !== true ? ` ${this.fxClass}` : '';
     if (this.mode !== t.mode) {
       // 모드 전환: 값·이름·타이어가 0.4초에 걸쳐 새로 떠오른다 (VymaxCore inertia 250/s, 처음 그릴 때는 생략)
       if (this.mode !== undefined) { this.li.classList.remove('mswap'); void this.li.offsetWidth; this.mswapUntil = now + 400; }
@@ -522,6 +522,7 @@ function towerFeature(f, rowsEl, now) {
 
 function renderOthers(vm) {
   if (vm.lapTimers) renderLapTimers(vm.lapTimers);
+  renderCorner(vm.corner ?? null);
   renderSectorFlag(vm.sectorFlag ?? null);
   renderResultCard(vm.resultCard ?? null);
   renderLiveSpeed(vm.liveSpeed ?? null);
@@ -1820,6 +1821,17 @@ function renderDriverId(v) {
     }, 2800);
   }
   didCur.lastV = v;
+}
+
+// ───────── 코너 표시기 (사용자 2026-12-12 화면 녹화): 'TURN' + KH 번호, 바탕 없음.
+// 들어올 때 왼→오 닦아내기 약 3f, 번호는 바로 바뀌고, 나갈 때 오→왼 닦아내기
+let clCur = null;
+function renderCorner(c) {
+  const layer = $('cornerLabel');
+  if (clCur && !c) { const old = clCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 160); clCur = null; return; }
+  if (!c) return;
+  if (!clCur) { const root = el('div', 'cl'); const n = el('b', 'n'); root.append(el('span', 'w', 'TURN'), n); layer.append(root); clCur = { el: root, n, num: null }; }
+  if (clCur.num !== c.number) { clCur.num = c.number; clCur.n.textContent = String(c.number); }
 }
 
 // ───────── FASTEST SECTORS (AE 렌더 Fastest_Sector.mp4, 50fps 실측) ─────────

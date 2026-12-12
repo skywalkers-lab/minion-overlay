@@ -1518,3 +1518,12 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .hk-turn .lb, .hk-turn .n { position: absolute; transform: translate(-50%, -50%) rotate(-12deg); font-family: 'Display', sans-serif; font-weight: 700; line-height: 1; white-space: nowrap; }
 .hk-turn .lb { left: 622px; top: 474px; font-size: 24px; padding: 2px 5px 1px; background: rgb(20,37,57); border-radius: 3px; letter-spacing: .02em; }
 .hk-turn .n { left: 630px; top: 501px; font-size: 41px; }
+
+/* ───────── 코너 표시기 (사용자 2026-12-12 화면 녹화): 연회색 'TURN' (Display) + 큰 번호 (KH Interference 굵게), 바탕 없음 */
+.cl-layer { position: absolute; right: 360px; top: 984px; }
+.cl { display: flex; align-items: flex-end; gap: 9px; color: rgba(232, 230, 236, .92); text-shadow: 0 0 6px rgba(0,0,0,.35); white-space: nowrap; animation: cl-in 100ms linear both; }
+.cl .w { font-family: 'Display', sans-serif; font-weight: 400; font-size: 27px; line-height: 27px; letter-spacing: .03em; -webkit-text-stroke: .9px currentColor; }
+.cl .n { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 64px; line-height: 46px; }
+.cl.leaving { animation: cl-out 120ms linear both; }
+@keyframes cl-in { from { clip-path: inset(0 100% 0 0); opacity: .6; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+@keyframes cl-out { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 100% 0 0); } }

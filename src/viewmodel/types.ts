@@ -492,6 +492,8 @@ export interface LapsToGoVM {
 
 export interface OverlayVM {
   sessionTime: number;
+  /** 코너 표시기 'TURN 7' (비추는 차가 코너 근처일 때, 배운 트랙 윤곽에서 찾은 추정 번호). 없으면 null */
+  corner?: { number: number } | null;
   tower: TowerVM;
   lapTimers: LapTimersVM;
   sectorFlag: SectorFlagVM | null;

@@ -23,6 +23,9 @@ interface Outline { sx: Float64Array; sz: Float64Array; n: Uint16Array; length: 
 
 export interface Corner { start: number; end: number; apex: number; dir: 'left' | 'right'; number: number }
 
+/** 코너 표시기: 코너 시작 이만큼 앞부터, 끝 이만큼 뒤까지 보인다 (m) */
+export const CORNER_LABEL = { beforeM: 90, afterM: 30 };
+
 /** 헤일로 TURN 번호 찾기 (추정) */
 export const TURN = {
   /** 이 반지름(m)보다 급하면 코너 */
@@ -172,6 +175,19 @@ export class TrackMapDirector {
     for (const c of cs) {
       const ahead = c.start - d;
       if ((d >= c.start - TURN.aheadM && d <= c.end) || (ahead + L >= 0 && ahead + L <= TURN.aheadM)) return { number: c.number, dir: c.dir };
+    }
+    return null;
+  }
+
+  /** 코너 표시기 (사용자 2026-12-12 영상): 코너에 들어가기 조금 전부터 빠져나올 때까지 그 코너 번호. 코너 사이엔 null (추정) */
+  cornerAt(state: RaceState, lapDistance: number): number | null {
+    const cs = this.corners(state);
+    const L = state.session?.trackLength ?? 0;
+    if (!cs || !cs.length || !(L > 0)) return null;
+    const d = ((lapDistance % L) + L) % L;
+    for (const c of cs) {
+      const a = c.start - CORNER_LABEL.beforeM, b = c.end + CORNER_LABEL.afterM;
+      if ((d >= a && d <= b) || (d + L >= a && d + L <= b) || (d - L >= a && d - L <= b)) return c.number;
     }
     return null;
   }

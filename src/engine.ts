@@ -120,6 +120,14 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     this.dirty = true;
   }
 
+  /** 코너 표시기: 비추는 차가 트랙 위(피트 레인·차고 아님)에서 코너 근처일 때 */
+  private cornerLabel(focus: number | null): { number: number } | null {
+    const lap = focus !== null ? this.state.cars[focus]?.lap : null;
+    if (!lap || lap.pitStatus !== 0 || lap.driverStatus === 0 || lap.resultStatus !== 2) return null;
+    const n = this.trackMap.cornerAt(this.state, lap.lapDistance);
+    return n === null ? null : { number: n };
+  }
+
   viewModel(): OverlayVM {
     const hl = this.controls.highlightCarIndex;
     const focus = focusCarIndex(this.state, hl);
@@ -138,6 +146,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
       tower,
+      corner: this.cornerLabel(focus),
       lapTimers: this.lapTimers.build(this.state, hl, only),
       driverId: this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box'),
       ...this.quali.build(this.state, hl ?? focus, only !== null),
