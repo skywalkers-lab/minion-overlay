@@ -4,7 +4,7 @@ import { teamInfo } from '../shared/teams.ts';
 import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerFeatureVM, TowerRowVM, TowerVM, TowerBadge } from '../viewmodel/types.ts';
 import { displaySurname, driverCode, formatDelta, formatGap, formatLapTime, formatLapped, tyreLabel, tyreLetter } from './format.ts';
 import { isTimedSession } from './lapTimer.ts';
-import { bestLapRanking, eliminationCutoff, formatClock, qualiStage, sessionLabel } from './quali.ts';
+import { bestLapRanking, eliminationCutoff, formatClock, isPoleStage, qualiStage, sessionLabel } from './quali.ts';
 import { focusCarIndex } from './onboard.ts';
 import { DriverStatus } from '../state/lapTiming.ts';
 
@@ -259,8 +259,7 @@ export function featuredCar(state: RaceState, controls: TowerControls): { carInd
     if (idx !== null) return { carIndex: idx, reason: 'onboard' };
   }
   const st = state.session?.sessionType;
-  const last = qualiStage(st) === 3 || st === 8 || st === 9 || st === 13 || st === 14;
-  if (last && state.session && state.session.sessionTimeLeft <= 0) {
+  if (isPoleStage(st) && state.session && state.session.sessionTimeLeft <= 0) {
     const top = bestLapRanking(state)[0];
     if (top) return { carIndex: top.carIndex, reason: 'pole' };
   }

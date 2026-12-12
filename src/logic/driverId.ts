@@ -10,7 +10,7 @@ import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
 import type { DriverIdInfo, DriverIdVM } from '../viewmodel/types.ts';
 import { displaySurname, tyreLabel, tyreLetter } from './format.ts';
-import { bestLapRanking, ordinal, qualiStage } from './quali.ts';
+import { bestLapRanking, isPoleStage, ordinal } from './quali.ts';
 import { formatLapTime } from './format.ts';
 
 const TYRE_NAME: Record<string, string> = { S: 'SOFT', M: 'MEDIUM', H: 'HARD', I: 'INTERMEDIATE', W: 'WET' };
@@ -38,8 +38,8 @@ export function driverIdInfo(state: RaceState, carIndex: number): DriverIdInfo |
     }
     if (letter !== '?') return { kind: 'tyre', compound: TYRE_NAME[letter] ?? tyreLabel(letter), ageLaps: car.status?.tyresAgeLaps ?? null };
   }
-  // 예선 1위: PIRELLI POLE POSITION 카드 (AE Position Lower Third)
-  if (qualiStage(state.session?.sessionType) !== null) {
+  // 예선 마지막 단계(Q3 등) 1위만 PIRELLI POLE POSITION 카드. Q1·Q2 1위에 띄우면 폴처럼 보인다 (인게임 퀄리 1240초)
+  if (isPoleStage(state.session?.sessionType)) {
     const top = bestLapRanking(state)[0];
     if (top && top.carIndex === carIndex) return { kind: 'pole', time: formatLapTime(top.lap.lapMs), tyre: letter === '?' ? null : tyreLabel(letter) };
   }

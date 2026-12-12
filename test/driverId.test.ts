@@ -29,8 +29,9 @@ test('driver ID info: leader / race story / gap to car ahead / number outside ra
   const g = driverIdInfo(st, 1) as any;
   assert.equal(g.kind, 'gap'); assert.equal(g.value, '+0.129'); assert.equal(g.name, 'NORRIS');
   assert.deepEqual(driverIdInfo(st, 3), { kind: 'story', started: '8TH', now: '4TH' });
-  st.session.sessionType = 13;
+  st.session.sessionType = 6; // Q2: 폴 카드는 마지막 단계에서만
   assert.deepEqual(driverIdInfo(st, 1), { kind: 'number', raceNumber: 11 });
+  assert.deepEqual(driverIdInfo(st, 0), { kind: 'number', raceNumber: 10 });
 });
 
 test('driver ID info: pole card in qualifying, live gap trend colour', async () => {

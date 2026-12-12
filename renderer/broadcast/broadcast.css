@@ -1043,6 +1043,13 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
   background-image: conic-gradient(#111 25%, transparent 0 50%, #111 0 75%, transparent 0); background-size: 11px 13px; /* 2×2 칸 반복 = 체커 */
   animation: side-in 130ms linear both; }
 @keyframes side-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* 실측 (카타르 Q1 s_00235, 720p×1.5): P/체커 탭은 타워 몸통 오른쪽 끝(337)에 바로 붙고, 폭 19.5, 높이 = 행 간격 - 1.5 (행마다 거의 맞닿음).
+   P 글자는 10.5×13.5로 좁고 칸 가운데보다 4px 위. 인게임 퀄리 1260초에서는 9px 떨어진 22×26이었다 */
+.row .bdg:has(> .pit:first-child), .row .bdg:has(> .flag:first-child) { top: 0; height: calc(var(--row-h) - 1.5px); margin: 0 0 0 -6px; }
+.row .bdg > .pit:first-child, .row .bdg > .flag:first-child { width: 19.5px; height: 100%; }
+.row .bdg > .pit:first-child { font-size: 0; line-height: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 5px; box-sizing: border-box; }
+.row .bdg > .pit:first-child::before { content: 'P'; font-size: 19px; display: block; transform: scaleX(.88); }
+.row .bdg > .flag:first-child { background-size: 10px 12px; }
 /* 시계가 끝나면 0:00 빨강 (Q3 0:00) */
 .lap.clock b.zero { color: #e10600; }
 /* 강조 행: 팀 로고 칸을 팀 색으로 (Q3 RUSSELL 청록, Q2 NORRIS 주황) */
