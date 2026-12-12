@@ -421,6 +421,8 @@ body.has-timing-sponsor .lt-tag { display: block; }
 /* ───────── 최고 섹터 플래그 (중계 3-3) ───────── */
 .sector-flag-layer { position: absolute; left: 380px; top: 42px; } /* 카타르 실측(1294s): 380–773 × 42–109, 보라 칸 142px */
 .sf { position: absolute; left: 0; top: 0; width: 394px; height: 68px; --purple: #a51fd8; }
+.sf.sf-s2 { left: 383px; } /* 사용자 요청: 섹터가 뒤로 갈수록 오른쪽에서 (S1 380 · S2 가운데 763 · S3 1146, 간격 383) */
+.sf.sf-s3 { left: 766px; }
 .sf-sec {
   position: absolute; left: 0; top: 0; width: 394px; height: 46px; overflow: hidden; /* 04b enter f90 실측: 펼치기 전 382–773 × 42–87 */
   background-color: var(--purple);

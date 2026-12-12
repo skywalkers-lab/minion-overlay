@@ -673,7 +673,7 @@ function renderSectorFlag(f) {
   }
   if (!f) return;
   if (!sfCur) {
-    const root = el('div', 'sf');
+    const root = el('div', `sf sf-s${f.sector}`);
     const sec = el('div', 'sf-sec');
     const lbl = el('div', 'lbl', `SECTOR ${f.sector}`);
     const t = el('div', 't', f.time);
