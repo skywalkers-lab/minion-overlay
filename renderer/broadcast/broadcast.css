@@ -769,12 +769,13 @@ body.has-speed-sponsor .h-spons { display: grid; }
 /* 09 investigation_enter 실측: 상세 문구는 784px 폭에서 줄바꿈(3줄, 배너 85px), 글자는 플립 마스크로만 드러남,
    하프톤은 빨강(f72–78) → 남색으로 식음(f81–87), 노란 '!' 탭은 f90 선 → f105까지 넓어짐 */
 .tb-raceControl { height: auto; min-height: 65px; width: max-content; transform: translate(-50%, calc(32px - 50%)); } /* 실측: 3줄일 때 위아래로 커짐(중심 y≈77) */
-.tb-raceControl .tb-fia { width: 122px; flex: none; } .tb-raceControl .tb-fia img { transform: translateX(-8px); } /* 실측: 배너 왼끝 → 글자 118px */
+.tb-raceControl .tb-fia { width: 114px; flex: none; } .tb-raceControl .tb-fia img { transform: translateX(-4px); } /* 실측: 배너 왼끝 → 글자 118–121px (라스베이거스 118, 멕시코 f_00078 121; 122는 패딩 6을 더해 128이 됐음) */
 .tb-raceControl .tb-long { max-width: 806px; padding: 10px 18px 6px 6px; } /* 실측: 글자 오른쪽 여백 18px */
+.tb-raceControl .tb-long .l1 { letter-spacing: -.03em; } /* 멕시코 f_00078: FIA STEWARDS … INCIDENT 577px */
 .tb-raceControl .tb-long .l2 { white-space: normal; letter-spacing: -.052em; } /* 실측 TURN 8 … UNDER = 753px */
 .tb-raceControl .tb-long .l1, .tb-raceControl .tb-long .l2 { animation: none; }
 .tb-raceControl > .tb-led { background-color: color-mix(in srgb, #d0102a 50%, transparent); animation: led-cool 150ms linear 270ms both; }
-.tb-raceControl .tb-bang { flex: none; margin-left: 0; font-size: 56px; animation: tb-bang-in 250ms var(--out) 450ms both; }
+.tb-raceControl .tb-bang { flex: none; margin-left: 3px; font-size: 56px; animation: tb-bang-in 250ms var(--out) 450ms both; }
 
 .tb-penalty.expanded .tb-long { padding: 4px 21px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
 /* 드라이버 경고 태그 (OFF TRACK 2346초 / STOPPED 2606초): 높이 63, 왼쪽 노랑·검정 사선 + 경고 삼각형 + 노랑 글자, 오른쪽 이름 */
