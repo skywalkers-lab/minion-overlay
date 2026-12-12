@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { parsePacket, PacketParseError } from './parser/packets.ts';
 import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
-import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, QualiCarryTracker, type TowerControls } from './logic/tower.ts';
+import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, QualiCarryTracker, FeatureEventTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
 import { OVERLAY_OPTIONS, SESSION_GRAPHICS, SESSION_SHOW, sessionKind } from './settings.ts';
@@ -50,6 +50,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly warnings = new WarningTracker();
   private readonly pitPhase = new PitPhaseTracker();
   private readonly qualiCarry = new QualiCarryTracker();
+  private readonly featureEvents = new FeatureEventTracker();
   private readonly speedTrap = new SpeedTrapDirector();
   private readonly sessionInfo = new SessionInfoDirector();
   private readonly trackMap = new TrackMapDirector();
@@ -123,7 +124,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     // 비추는 차 위주 (사용자 2026-12-12: 관전·1인칭 모두 관련 없는 정보가 아래에 뜨면 정신없다)
     const only = OVERLAY_OPTIONS.focusOnly ? focus : null;
     const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null);
-    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state));
+    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state), this.featureEvents.update(this.state));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;
@@ -149,7 +150,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       trackMap: this.trackMap.build(this.state, hl),
     };
     vm.pitStopTimer = this.pitStopTimer.build(this.state, only);
-    vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer);
+    vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer?.length);
     // 세션별 표시 설정 (설정 앱 '세션별 그래픽'): 꺼진 세션에서는 그 그래픽을 비운다
     const kind = sessionKind(this.state.session?.sessionType);
     if (kind) {

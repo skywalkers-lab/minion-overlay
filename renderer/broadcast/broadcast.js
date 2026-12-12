@@ -1612,31 +1612,56 @@ function renderPitWindow(w) {
 }
 
 // ───────── PIT STOP TIMER (멕시코 레이스 실측: 오른쪽 아래, 순위·로고·성 / IN PIT·STOP 시간) ─────────
-let pstCur = null;
-function renderPitStopTimer(p) {
+// 최대 4개를 세로로 쌓는다: 새 타이머는 맨 아래, 기존 타이머는 위로 밀려 올라간다 (FLIP로 미끄러지게)
+const pstCards = new Map(); // id → { el, label, time, pos }
+function pstMake(p) {
+  const root = el('div', 'pst');
+  root.style.setProperty('--team', p.teamColor);
+  const head = el('div', 'pst-head');
+  const logo = el('span', 'pst-logo');
+  if (teamLogoOk.get(p.teamKey)) { const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); } else logo.append(el('i', 'chip'));
+  head.append(el('b', 'pst-pos', String(p.position)), logo, el('span', 'pst-name', p.lastName));
+  const body = el('div', 'pst-body');
+  body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));
+  root.append(head, body);
+  root.classList.toggle('final', /\.\d{3}$/.test(p.time));
+  return { el: root, label: body.querySelector('.pst-label'), time: body.querySelector('.pst-time'), pos: head.querySelector('.pst-pos') };
+}
+function renderPitStopTimer(list) {
   const layer = $('pitStopTimer');
-  if (pstCur && (!p || p.id !== pstCur.id)) { const old = pstCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); pstCur = null; }
-  if (!p) return;
-  if (!pstCur) {
-    const root = el('div', 'pst');
-    root.style.setProperty('--team', p.teamColor);
-    const head = el('div', 'pst-head');
-    const logo = el('span', 'pst-logo');
-    if (teamLogoOk.get(p.teamKey)) { const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); } else logo.append(el('i', 'chip'));
-    head.append(el('b', 'pst-pos', String(p.position)), logo, el('span', 'pst-name', p.lastName));
-    const body = el('div', 'pst-body');
-    body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));
-    root.append(head, body);
-    layer.append(root);
-    pstCur = { id: p.id, el: root, label: body.querySelector('.pst-label'), time: body.querySelector('.pst-time'), pos: head.querySelector('.pst-pos') };
+  const items = list ?? [];
+  const ids = new Set(items.map((p) => p.id));
+  const before = new Map();
+  for (const [id, c] of pstCards) before.set(id, c.el.getBoundingClientRect().top);
+  let changed = false;
+  for (const [id, c] of pstCards) {
+    if (ids.has(id)) continue;
+    // 퇴장: 흐름에서 빼서 제자리에서 페이드 (남은 타이머는 아래로 내려와 빈자리를 메운다)
+    const old = c.el; const bottom = layer.clientHeight - old.offsetTop - old.offsetHeight;
+    old.style.position = 'absolute'; old.style.bottom = `${bottom}px`; old.style.left = '0';
+    old.classList.add('leaving'); setTimeout(() => old.remove(), 220);
+    pstCards.delete(id); changed = true;
   }
-  if (pstCur.label.dataset.v !== p.label) {
-    pstCur.label.dataset.v = p.label;
-    pstCur.label.innerHTML = p.label === 'STOP TIME' ? 'STOP<br>TIME' : 'IN PIT';
-    pstCur.el.classList.toggle('stop', p.label === 'STOP TIME');
+  for (const p of items) {
+    let c = pstCards.get(p.id);
+    // 순서는 바뀌지 않는다 (새 타이머만 맨 아래에 붙음). 이미 있는 노드를 다시 붙이면 등장 애니메이션이 다시 돈다
+    if (!c) { c = pstMake(p); pstCards.set(p.id, c); layer.append(c.el); changed = true; }
+    if (c.label.dataset.v !== p.label) {
+      c.label.dataset.v = p.label;
+      c.label.innerHTML = p.label === 'STOP TIME' ? 'STOP<br>TIME' : 'IN PIT';
+      c.el.classList.toggle('stop', p.label === 'STOP TIME');
+    }
+    if (c.time.textContent !== p.time) { c.time.textContent = p.time; c.el.classList.toggle('final', /\.\d{3}$/.test(p.time)); }
+    const pos = String(p.position); if (c.pos.textContent !== pos) c.pos.textContent = pos;
   }
-  if (pstCur.time.textContent !== p.time) { pstCur.time.textContent = p.time; pstCur.el.classList.toggle('final', /\.\d{3}$/.test(p.time)); }
-  const pos = String(p.position); if (pstCur.pos.textContent !== pos) pstCur.pos.textContent = pos;
+  if (!changed) return;
+  for (const [id, c] of pstCards) {
+    const was = before.get(id);
+    if (was === undefined) continue;
+    const dy = was - c.el.getBoundingClientRect().top;
+    if (Math.abs(dy) < 0.5) continue;
+    c.el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
 }
 
 // ───────── PIT STOPS +12s TIME LOST UNDER SC / VSC (멕시코 7랩 실측, 피트 스톱 타이머 자리) ─────────

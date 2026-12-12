@@ -252,12 +252,13 @@ function qualifyingValue(state: RaceState, car: CarState): RowValue {
  * 2. 온보드 스위치가 켜져 있으면 그 기준 차 (레이스 온보드 화면 → 타워 칸에 그 드라이버)
  * 3. 퀄리 마지막 단계(Q3·SQ3)나 단판 퀄리 시계가 0이 되면 1위 (Q3 0:00 RUSSELL 장면)
  */
-export function featuredCar(state: RaceState, controls: TowerControls): { carIndex: number; reason: TowerFeatureVM['reason'] } | null {
+export function featuredCar(state: RaceState, controls: TowerControls, event: FeatureEvent | null = null): { carIndex: number; reason: TowerFeatureVM['reason'] } | null {
   if (controls.highlightCarIndex !== null) return { carIndex: controls.highlightCarIndex, reason: 'highlight' };
   if (controls.onboard) {
     const idx = focusCarIndex(state, null);
     if (idx !== null) return { carIndex: idx, reason: 'onboard' };
   }
+  if (event) return event;
   const st = state.session?.sessionType;
   if (isPoleStage(st) && state.session && state.session.sessionTimeLeft <= 0) {
     const top = bestLapRanking(state)[0];
@@ -333,6 +334,69 @@ export interface QualiCarry {
   order: number[];
 }
 
+export interface FeatureEvent {
+  carIndex: number;
+  reason: 'p1' | 'escape';
+}
+
+/**
+ * 연습·퀄리에서 기록 순간 행 확장 카드 (중계 규칙, 사용자 관찰 2026-12-12 + Qatar Q2 NORRIS 장면):
+ * - 방금 마친 랩으로 1위가 되면 'p1'
+ * - Q1·Q2에서 탈락 구역(또는 기록 없음)에 있다가 통과 마지막 두 자리(cutoff-1, cutoff)로 올라오면 'escape'
+ * 카드는 holdMs 동안. 게임의 최고 랩(Session History)이 랩 완료보다 늦게 올 수 있어 잠시 기다렸다 판단한다.
+ */
+export class FeatureEventTracker {
+  static holdMs = 8000;
+  private static waitS = 4;
+  private seen = new Map<number, number>();
+  private ranks = new Map<number, number>();
+  private pending: { carIndex: number; lapMs: number; prevRank: number | null; t: number }[] = [];
+  private current: (FeatureEvent & { until: number }) | null = null;
+  private uid: unknown = null;
+
+  update(state: RaceState): FeatureEvent | null {
+    const st = state.session?.sessionType;
+    if (!isTimedSession(st) || isPoleStage(st) && state.session!.sessionTimeLeft <= 0) { this.reset(); return null; }
+    if (state.sessionUID !== this.uid) { this.reset(); this.uid = state.sessionUID; }
+    const now = state.sessionTime;
+    const ranking = bestLapRanking(state);
+    const listedCount = state.cars.filter(isListed).length;
+    const cutoff = eliminationCutoff(qualiStage(st), listedCount);
+
+    for (const car of state.cars) {
+      const fin = car.timing?.lastFinished;
+      if (!fin || this.seen.get(car.index) === fin.sessionTime) continue;
+      const first = !this.seen.has(car.index);
+      this.seen.set(car.index, fin.sessionTime);
+      // 처음 본 기록(중간에 켜짐)이나 무효 랩은 이벤트가 아니다
+      if (first && now - fin.sessionTime > 1) continue;
+      if (!fin.valid) continue;
+      this.pending.push({ carIndex: car.index, lapMs: fin.lapMs, prevRank: this.ranks.get(car.index) ?? null, t: now });
+    }
+
+    const rankOf = new Map(ranking.map((r, i) => [r.carIndex, i + 1]));
+    this.pending = this.pending.filter((p) => {
+      if (now - p.t > FeatureEventTracker.waitS) return false;
+      const r = ranking.find((x) => x.carIndex === p.carIndex);
+      if (!r || r.lap.lapMs !== p.lapMs) return true; // 게임 최고 랩이 아직 안 바뀜 (또는 이 랩이 최고가 아님 → 시간 지나면 버림)
+      const rank = rankOf.get(p.carIndex)!;
+      let reason: FeatureEvent['reason'] | null = null;
+      if (rank === 1 && p.prevRank !== 1) reason = 'p1';
+      else if (cutoff !== null && rank >= cutoff - 1 && rank <= cutoff && (p.prevRank === null || p.prevRank > cutoff)) reason = 'escape';
+      if (reason) this.current = { carIndex: p.carIndex, reason, until: now + FeatureEventTracker.holdMs / 1000 };
+      return false;
+    });
+
+    this.ranks = rankOf;
+    if (this.current && (now >= this.current.until || now < this.current.until - FeatureEventTracker.holdMs / 1000 - 1)) this.current = null;
+    return this.current ? { carIndex: this.current.carIndex, reason: this.current.reason } : null;
+  }
+
+  private reset(): void {
+    this.seen.clear(); this.ranks.clear(); this.pending = []; this.current = null;
+  }
+}
+
 export class QualiCarryTracker {
   private stageType: number | null = null;
   private order: number[] = [];
@@ -393,7 +457,8 @@ function allIn(state: RaceState): boolean {
 }
 
 export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set(), pitPhase: TowerMode | null = null,
-  stewards: { investigating: Set<number>; hidden: Set<number> } = { investigating: new Set(), hidden: new Set() }, carry: QualiCarry | null = null): TowerVM {
+  stewards: { investigating: Set<number>; hidden: Set<number> } = { investigating: new Set(), hidden: new Set() }, carry: QualiCarry | null = null,
+  event: FeatureEvent | null = null): TowerVM {
   const useCarry = carry !== null && controls.mode === 'auto';
   const mode = useCarry ? 'names' : resolveMode(state, controls.mode, pitPhase);
   let listed = state.cars.filter(isListed);
@@ -411,7 +476,7 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
   const timed = isTimedSession(state.session?.sessionType);
   const cutoff = timed ? eliminationCutoff(qualiStage(state.session?.sessionType), listed.length) : null;
   const timedSet = timed ? new Set(bestLapRanking(state).map((r) => r.carIndex)) : null;
-  const feat = featuredCar(state, controls);
+  const feat = featuredCar(state, controls, event);
   const featCar = feat ? listed.find((c) => c.index === feat.carIndex && !OUT_STATUSES.has(c.lap.resultStatus)) : undefined;
   const rows: TowerRowVM[] = [...running, ...out].map((car, i) => {
     const isOut = OUT_STATUSES.has(car.lap.resultStatus);

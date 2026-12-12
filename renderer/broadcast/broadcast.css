@@ -1253,7 +1253,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 /* ───────── PIT STOP TIMER (멕시코 레이스 2026 실측, 1080p 환산: 박스 x1583–1830 × y903–1033)
    윗줄 44px: 순위 · 팀 로고 · 성(굵게), 팀 색 3px 선 / 아랫줄 86px: IN PIT(흰 숫자, 레인 경과) ↔ STOP / TIME 두 줄(팀 색 숫자).
    숫자는 KH Interference 굵게(사용자 확인 2026-12-10, 대문자 약 30px), STOP TIME 숫자는 자간을 넓게. 레인을 나가면 총 시간 0.001초. 등장 펴짐 13f, 퇴장 페이드 10f */
-.pst-layer { position: absolute; left: 1583px; top: 903px; }
+.pst-layer { position: absolute; left: 1583px; bottom: 47px; width: 247px; display: flex; flex-direction: column; gap: 6px; } /* 아래 끝 1033 고정, 위로 쌓임 (최대 4) */
 .pst { width: 247px; background: rgba(22, 21, 29, .94); color: #f2f2f6; overflow: hidden; transform-origin: 50% 100%;
   animation: pst-in 217ms var(--out) both; }
 @keyframes pst-in { 0% { transform: perspective(600px) rotateX(-70deg); opacity: 0; } 100% { transform: none; opacity: 1; } }

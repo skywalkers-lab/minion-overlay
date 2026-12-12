@@ -5,11 +5,13 @@
  *   아랫줄 "IN PIT" + 피트 레인 경과 시간 (0.1초, 계속 올라감; 멕시코 VER 1.7 → 11.7 → 21.7)
  *   정차가 끝나면 "STOP / TIME" 두 줄 + 정차 시간을 팀 색으로 stopShowMs 동안 (PIA 5.2 주황, HAM 2.5 빨강)
  *   레인을 나가면 피트 레인 총 시간을 0.001초까지 (PER 28.905) holdMs 동안 보여주고 사라진다.
- * 여러 대가 동시에 들어가면 순위가 가장 높은 차를 고른다. 보여주던 차가 레인에 있는 동안은 바꾸지 않는다.
+ * 여러 대가 들어가면 최대 maxStack개를 세로로 쌓는다 (사용자 요청 2026-12-12): 새로 들어온 차가 맨 아래,
+ * 먼저 있던 타이머는 위로 올라간다. 리타이어·실격 등 레이스에서 빠진 차는 피트 상태가 남아 있어도 띄우지 않는다
+ * (게임 녹화에서 아웃된 차에 0.0이 계속 떠 있던 것).
  */
 import type { RaceState, CarState } from '../state/raceState.ts';
 import type { PitStopTimerVM } from '../viewmodel/types.ts';
-import { PitStatus } from '../parser/constants.ts';
+import { PitStatus, ResultStatus } from '../parser/constants.ts';
 import { teamInfo } from '../shared/teams.ts';
 import { displaySurname } from './format.ts';
 
@@ -18,6 +20,8 @@ export const PIT_STOP_TIMER = {
   holdMs: 3000,
   /** 정차가 끝난 뒤 STOP TIME을 보여주는 시간 */
   stopShowMs: 4000,
+  /** 동시에 쌓는 최대 개수 */
+  maxStack: 4,
 } as const;
 
 function isRace(state: RaceState): boolean {
@@ -26,47 +30,43 @@ function isRace(state: RaceState): boolean {
 }
 
 function inLane(car: CarState | undefined): boolean {
-  return !!car?.lap && (car.lap.pitStatus !== PitStatus.None || car.lap.pitLaneTimerActive === 1);
+  if (!car?.lap || !car.participant) return false;
+  const rs = car.lap.resultStatus;
+  if (rs !== undefined && rs !== ResultStatus.Active) return false;
+  return car.lap.pitStatus !== PitStatus.None || car.lap.pitLaneTimerActive === 1;
 }
 
 const tenths = (ms: number) => (Math.max(0, ms) / 1000).toFixed(1);
 
-export class PitStopTimerDirector {
-  private carIndex: number | null = null;
-  private seq = 0;
+/** 차 한 대의 이번 피트 (레인에 들어와서 나간 뒤 holdMs까지) */
+class PitEntry {
   private stopped = false; // 이번 피트에서 박스(정차)에 들어갔는가
   private stopEndedAt: number | null = null;
   private stopMs = 0;
   private laneMs = 0;
   private last: Omit<PitStopTimerVM, 'id'> | null = null;
-  private leftAt: number | null = null;
+  leftAt: number | null = null;
   /** 레인 안에서 차가 멈춘 시각 (게임이 pitStatus 2·pitStopTimerInMS를 안 줄 때 대비) */
   private stillSince: number | null = null;
 
-  /** focus: 비추는 차만 (설정 focusOnly). null이면 레인에 있는 가장 앞선 차 */
-  build(state: RaceState, focus: number | null = null): PitStopTimerVM | null {
-    if (!isRace(state)) { this.reset(); return null; }
+  constructor(readonly carIndex: number, readonly id: string, readonly since: number) {}
+
+  /** null = 끝남 (지울 것) */
+  build(state: RaceState): PitStopTimerVM | null {
     const now = state.sessionTime;
-    let car = this.carIndex !== null ? state.cars[this.carIndex] : undefined;
-
+    const car = state.cars[this.carIndex];
     if (!inLane(car)) {
-      // 지금 레인에 있는 차 중 가장 앞선 차
-      const next = state.cars
-        .filter((c) => inLane(c) && c.participant && (c.lap?.carPosition ?? 0) > 0 && (focus === null || c.index === focus))
-        .sort((a, b) => a.lap!.carPosition - b.lap!.carPosition)[0];
-      const holding = this.leftAt !== null && now >= this.leftAt && (now - this.leftAt) * 1000 < PIT_STOP_TIMER.holdMs;
-      if (car && this.last && this.leftAt === null) this.leftAt = now; // 방금 나감
-      if (next && !(holding && this.last)) {
-        this.carIndex = next.index; this.seq++; this.stillSince = null; this.stopped = false; this.stopEndedAt = null; this.stopMs = 0; this.leftAt = null; this.last = null;
-        car = next;
-      } else if (this.last && this.leftAt !== null && now >= this.leftAt && (now - this.leftAt) * 1000 < PIT_STOP_TIMER.holdMs) {
-        return { id: `pst:${this.seq}`, ...this.last, ...(this.last.label === 'IN PIT' ? { time: (this.laneMs / 1000).toFixed(3) } : {}) };
-      } else {
-        this.reset();
-        return null;
+      if (!this.last) return null;
+      // 리타이어로 빠졌으면 마지막 값을 남기지 않는다
+      const rs = car?.lap?.resultStatus;
+      if (rs !== undefined && rs !== ResultStatus.Active) return null;
+      if (this.leftAt === null) this.leftAt = now; // 방금 나감
+      if (now >= this.leftAt && (now - this.leftAt) * 1000 < PIT_STOP_TIMER.holdMs) {
+        return { id: this.id, ...this.last, ...(this.last.label === 'IN PIT' ? { time: (this.laneMs / 1000).toFixed(3) } : {}) };
       }
+      return null;
     }
-
+    this.leftAt = null;
     const lap = car!.lap!;
     // 정차 판정: 게임의 pitStatus 2(박스) 또는 레인 안에서 속도 2km/h 미만. F1 25는 차에 따라 pitStatus가
     // 1에 머물거나 pitStopTimerInMS가 0으로 남는 일이 있어, 멈춘 시간을 직접 잰 값도 같이 쓴다.
@@ -90,10 +90,50 @@ export class PitStopTimerDirector {
     };
     this.last = vm;
     this.laneMs = lap.pitLaneTimeInLaneInMS;
-    return { id: `pst:${this.seq}`, ...vm };
+    return { id: this.id, ...vm };
   }
+}
 
-  private reset(): void {
-    this.carIndex = null; this.last = null; this.leftAt = null; this.stopped = false; this.stopEndedAt = null; this.stopMs = 0; this.stillSince = null;
+export class PitStopTimerDirector {
+  private entries: PitEntry[] = [];
+  private seq = 0;
+
+  /**
+   * 위에서 아래로 (먼저 들어온 차 → 새로 들어온 차). 없으면 null.
+   * focus: 비추는 차 (설정 focusOnly). 칸이 꽉 찼을 때 그 차는 밀려나지 않고, 들어오면 자리를 먼저 얻는다.
+   */
+  build(state: RaceState, focus: number | null = null): PitStopTimerVM[] | null {
+    if (!isRace(state)) { this.entries = []; return null; }
+    const now = state.sessionTime;
+    const out: PitStopTimerVM[] = [];
+    const keep: PitEntry[] = [];
+    for (const e of this.entries) {
+      const vm = e.build(state);
+      if (vm) { keep.push(e); out.push(vm); }
+    }
+    this.entries = keep;
+
+    // 새로 레인에 들어온 차 (같은 프레임이면 순위 순)
+    const have = new Set(this.entries.filter((e) => e.leftAt === null).map((e) => e.carIndex));
+    const fresh = state.cars
+      .filter((c) => inLane(c) && !have.has(c.index) && (c.lap?.carPosition ?? 0) > 0)
+      .sort((a, b) => (a.index === focus ? -1 : b.index === focus ? 1 : a.lap!.carPosition - b.lap!.carPosition));
+    for (const c of fresh) {
+      // 같은 차가 레인을 나간 뒤 보여주던 값이 남아 있으면 지우고 새로
+      const old = this.entries.findIndex((e) => e.carIndex === c.index);
+      if (old >= 0) { this.entries.splice(old, 1); out.splice(old, 1); }
+      if (this.entries.length >= PIT_STOP_TIMER.maxStack) {
+        // 이미 나간 차(마지막 값 표시 중) → 가장 오래된 차 순으로 비운다. 비추는 차는 남긴다.
+        let drop = this.entries.findIndex((e) => e.leftAt !== null && e.carIndex !== focus);
+        if (drop < 0) drop = this.entries.findIndex((e) => e.carIndex !== focus);
+        if (drop < 0 || c.index !== focus && this.entries.every((e) => e.leftAt === null)) continue; // 꽉 차면 새 차는 기다린다
+        this.entries.splice(drop, 1); out.splice(drop, 1);
+      }
+      const e = new PitEntry(c.index, `pst:${++this.seq}`, now);
+      const vm = e.build(state);
+      if (!vm) continue;
+      this.entries.push(e); out.push(vm);
+    }
+    return out.length ? out : null;
   }
 }
