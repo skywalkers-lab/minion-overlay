@@ -322,7 +322,10 @@ function setTowerVisible(on, rowCount) {
 // 진입: 흰 와이프 12f → (15f 뒤) 헤더가 내려오고 간격이 벌어짐 → 갭 칸 채움. 해제: 갭 칸 접힘·헤더 제거 → 흰 행이 붙은 채 32f → 사선으로 걷힘 15f
 const BATTLE_OPEN_AFTER = 330, BATTLE_UNWIPE_AT = 870, BATTLE_DONE_AT = 1120; // 08 enter 실측(25fps 녹화 비교): 갭 칸은 와이프 뒤 ≈0.33s에 열림
 let battleSince = 0, battleEndedAt = 0, lastBattle = null;
+const battleKey = (b) => `${b.from ?? 0}:${b.count}`;
 function battlePhase(bt, now) {
+  // 다른 배틀로 바뀌면(몬자 게임 녹화 204s: 14TH → 3RD) 옛 배틀을 먼저 끝까지 해제하고 나서 새 배틀을 연다. 바로 바꾸면 두 배틀 칸이 0.3초 겹쳤다
+  if (bt && lastBattle && battleKey(bt) !== battleKey(lastBattle)) bt = null;
   if (bt) {
     if (!lastBattle || battleEndedAt) { battleSince = now; battleEndedAt = 0; }
     lastBattle = bt;
@@ -348,7 +351,10 @@ setInterval(() => {
 }, 500);
 
 function render(vm) {
-  const t = vm.tower;
+  let t = vm.tower;
+  const bp = battlePhase(t.battle, performance.now());
+  // 옛 배틀을 해제하는 동안 새 배틀은 아직 없는 것처럼 그린다 (선두 배틀이면 제목 줄도)
+  if (t.battle && bp.bt !== t.battle) t = { ...t, battle: null, modeTitle: (t.battle.from ?? 0) === 0 ? null : t.modeTitle };
   const tower = $('tower');
   lastTowerClock = t.clock;
   setTowerVisible(!!t.visible, t.rows.length);
@@ -381,7 +387,6 @@ function render(vm) {
     if (t.status) renderStatus(t.status);
   }
   const now = performance.now();
-  const bp = battlePhase(t.battle, now);
   // 배틀 헤더는 간격이 벌어질 때 함께 내려온다
   const title = t.battle ? (bp.open ? t.modeTitle ?? '' : '') : bp.bt ? '' : t.modeTitle ?? '';
   if (title !== lastTitle) {
