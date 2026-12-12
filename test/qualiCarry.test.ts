@@ -64,3 +64,17 @@ test('퀄리 단계 사이: Q1 끝 풀네임 최종 순서, 기록이 비어도 
   assert.equal(t.visible, true);
   assert.equal(t.rows.length, 0);
 });
+
+test('퀄리 단계가 끝난 뒤 게임의 돌아가기 타이머(시계 다시 5분, 기록 일부만)에도 최종 순서와 0:00 유지', () => {
+  const tr = new QualiCarryTracker();
+  const times = NAMES.map((_, i) => 80_000 - i * 100);
+  tr.update(state(5, 120, times));
+  tr.update(state(5, 0, times)); // 시계 0, 아직 달리는 차 있음
+  const partial = NAMES.map(() => null) as (number | null)[]; partial[2] = 85_000;
+  const s = state(5, 162, partial); // 인게임 퀄리 900초: Q1 2:42, VER만 기록
+  const c = tr.update(s);
+  assert.equal(c?.kind, 'final');
+  const t = buildTower(s, defaultTowerControls, undefined, null, undefined, c);
+  assert.equal(t.rows[0]?.displayName, 'COLAPINTO');
+  assert.equal(t.clock?.text, '0:00');
+});

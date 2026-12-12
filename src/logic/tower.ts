@@ -337,11 +337,17 @@ export class QualiCarryTracker {
   private stageType: number | null = null;
   private order: number[] = [];
   private prev: { stage: 1 | 2 | 3; order: number[]; cutoff: number | null } | null = null;
+  /** 이 단계 시계가 0이 된 뒤 (게임은 세션이 끝나면 '돌아가기' 타이머로 시계를 다시 5분부터 세고 기록을 비운다) */
+  private ended = false;
+  private hitZero = false;
+  private uid: unknown = null;
 
   update(state: RaceState): QualiCarry | null {
     const st = state.session?.sessionType;
     if (!isTimedSession(st)) return null;
     const stage = qualiStage(st);
+    // 세션 재시작(새 sessionUID)은 처음부터
+    if (state.sessionUID !== this.uid) { if (this.uid !== null && st === this.stageType) { this.order = []; this.ended = false; this.hitZero = false; } this.uid = state.sessionUID; }
     if (st !== this.stageType) {
       if (this.stageType !== null && this.order.length > 0) {
         const ps = qualiStage(this.stageType);
@@ -349,18 +355,25 @@ export class QualiCarryTracker {
       }
       this.stageType = st ?? null;
       this.order = [];
+      this.ended = false;
+      this.hitZero = false;
     }
+    const left0 = state.session?.sessionTimeLeft ?? 1;
+    if (left0 <= 0) this.hitZero = true;
+    else if (this.hitZero) this.ended = true; // 0 뒤 시계가 다시 늘었다 = 돌아가기 타이머
+    // 끝난 단계는 단계가 바뀔 때까지 마지막 순서 그대로 (인게임 퀄리 870 → 900초: Q1 0:12 → 2:42, 기록 사라짐)
+    if (this.ended && this.order.length > 0) return { kind: 'final', order: this.order };
     const ranking = bestLapRanking(state).map((r) => r.carIndex);
     const left = state.session?.sessionTimeLeft ?? 1;
     if (ranking.length > 0) {
       // 기록이 있는 차 + 기록 없는 차(게임 순위 순)
       const rest = state.cars.filter(isListed).filter((c) => !ranking.includes(c.index)).sort((a, b) => a.lap.carPosition - b.lap.carPosition).map((c) => c.index);
       this.order = [...ranking, ...rest];
-      if (left <= 0 && allIn(state)) return { kind: 'final', order: this.order };
+      if (left <= 0 && allIn(state)) { this.ended = true; return { kind: 'final', order: this.order }; }
       return null;
     }
     // 기록이 사라졌는데 이 단계 순서를 알고 있으면 (시계 0 뒤 결과 화면) 그대로 최종 순서
-    if (this.order.length > 0 && left <= 0) return { kind: 'final', order: this.order };
+    if (this.order.length > 0 && left <= 0) { this.ended = true; return { kind: 'final', order: this.order }; }
     if (stage && this.prev && this.prev.stage === stage - 1) {
       // 카타르 Q2 실측 (quali s_00380–405): 15:00~11:17은 헤더만, 첫 차가 플라잉 랩에 들어간 뒤(10:52)부터
       // Q1 순서 풀네임 목록, 첫 기록이 나오면(8:47) 보통 퀄리 타워. Q3는 기록 전까지 헤더만
@@ -453,7 +466,7 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
       teamColor: teamInfo(featCar.participant.teamId).color,
       reason: feat.reason,
     } : null,
-    clock: timed && state.session ? clockOf(state.session.sessionType, state.session.sessionTimeLeft) : null,
+    clock: timed && state.session ? clockOf(state.session.sessionType, useCarry && carry.kind === 'final' ? 0 : state.session.sessionTimeLeft) : null,
     eliminationFrom: elimLive && rows.length > cutoff! ? cutoff! + 1 : null,
     battle: null,
   };
