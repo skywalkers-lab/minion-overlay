@@ -36,6 +36,8 @@ export const RACE_GRAPHICS = {
   battleOnMs: 1000,
   battleOffMs: 1500,
   battleArmMs: 3000,
+  /** 다른 자리 배틀로 갈아타기 전 최소 유지 (몬자 게임 녹화: 2랩 BATTLE FOR 14TH가 몇 초 만에 3RD로 바뀜. 실제는 한 번 띄우면 오래 유지) */
+  battleMinHoldMs: 20000,
   fastestLapHoldMs: 6500,
   battleCardHoldMs: 8000,
   battleCardDelayMs: 3000,
@@ -174,6 +176,7 @@ export class RaceGraphicsDirector {
   private battleSince: number | null = null;
   /** 배틀 앞차 순위 (1 = 선두 배틀) */
   private battleFrom = 1;
+  private battleShownAt: number | null = null;
   private duel: { key: string; cars: [number, number]; since: number; seq: number; shown: boolean; shownAt: number; offSince: number | null } | null = null;
   /** 내려간 쌍 → 다시 띄울 수 있는 시각 */
   private duelCool = new Map<string, number>();
@@ -569,6 +572,9 @@ export class RaceGraphicsDirector {
       if (want === null && gapBehind(1) <= thr(1)) want = 1;
     }
     const cur = this.battleOn ? this.battleFrom : null;
+    if (cur !== null && want !== null && want !== cur && this.battleShownAt !== null && (now - this.battleShownAt) * 1000 < RACE_GRAPHICS.battleMinHoldMs) {
+      want = gapBehind(cur) <= RACE_GRAPHICS.battleOffMs ? cur : null;
+    }
     if (!usable) {
       this.battleOn = false;
       this.battleSince = null;
@@ -576,7 +582,7 @@ export class RaceGraphicsDirector {
       if (this.battleSince === null) this.battleSince = now;
       if ((now - this.battleSince) * 1000 >= RACE_GRAPHICS.battleArmMs) {
         this.battleOn = want !== null;
-        if (want !== null) this.battleFrom = want;
+        if (want !== null) { this.battleFrom = want; this.battleShownAt = now; }
         this.battleSince = null;
       }
     } else {
