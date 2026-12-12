@@ -134,6 +134,12 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
         const car = state.cars[i];
         if (!car) return;
         updateTimingFromLap(car.timing, car.lap, lap, header.sessionTime);
+        // 순위가 바뀌는 순간 게임은 몇 프레임 동안 간격을 0으로 보낸다 → 타워·배틀 칸에 +0.000이 떴다 (몬자 레이스 게임 녹화).
+        // 2위 이하가 0을 받으면 직전 값을 유지한다.
+        if (car.lap && lap.carPosition > 1) {
+          if (lap.deltaToCarInFrontInMS === 0 && car.lap.deltaToCarInFrontInMS > 0) lap.deltaToCarInFrontInMS = car.lap.deltaToCarInFrontInMS;
+          if (lap.deltaToRaceLeaderInMS === 0 && car.lap.deltaToRaceLeaderInMS > 0) lap.deltaToRaceLeaderInMS = car.lap.deltaToRaceLeaderInMS;
+        }
         car.lap = lap;
       });
       break;

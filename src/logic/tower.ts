@@ -318,7 +318,7 @@ function badgesOf(state: RaceState, car: CarState, side: 'pit' | 'flag' | null, 
   else if (investigating) b.push({ kind: 'investigation' });
   if (warned && !penalty && !investigating) b.push({ kind: 'warning' });
   if (race && state.fastestLap?.carIndex === car.index) b.push({ kind: 'fastest' });
-  if (car.lap && car.lap.penalties > 0 && !penHidden) b.push({ kind: 'penTime', text: `${car.lap.penalties}s` });
+  // 시간 벌점 초(10s) 칸은 실제 중계에 없다: 빨간 '!'만 (몬자 레이스 게임 녹화 vs 라스베이거스·멕시코)
   return b;
 }
 
