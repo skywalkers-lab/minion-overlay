@@ -1060,7 +1060,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 /* 2026-12-12 사용자 "P박스가 너무 크다" → 브라질 FP3 HD(hd_1040 STR 행) 재실측: 337–354 × 25px (18×25), 행 가운데, P 글자 11×13 가운데 */
 .row .bdg:has(> .pit:first-child), .row .bdg:has(> .flag:first-child) { top: calc((var(--row-h) - 25px) / 2); height: 25px; margin: 0 0 0 -6px; }
 .row .bdg > .pit:first-child, .row .bdg > .flag:first-child { width: 18px; height: 100%; }
-.row .bdg > .pit:first-child { font-size: 0; line-height: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 1px; box-sizing: border-box; }
+.row .bdg > .pit:first-child { font-size: 0; line-height: 1; display: flex; align-items: center; justify-content: center; padding-top: 3px; box-sizing: border-box; } /* P 글자 위아래 가운데 (사용자 2026-12-12) */
 .row .bdg > .pit:first-child::before { content: 'P'; font-size: 17.5px; display: block; transform: scaleX(.9); }
 .row .bdg > .flag:first-child { background-size: 10px 12px; }
 /* 시계가 끝나면 0:00 빨강 (Q3 0:00) */
