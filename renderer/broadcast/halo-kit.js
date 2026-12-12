@@ -321,7 +321,7 @@
     const pl = makePlate(E, W, H, K2.crop, K2.arcC, () => false);
     // 위쪽 호와 겹치는 곳: 그림 2에는 위쪽 띠의 흐린 끝도 들어 있으니, 위쪽 배경판 알파만큼 빼서 두 번 어두워지지 않게
     // (그림 2 좌표 + (-6, +166) = 그림 1 좌표)
-    if (upper) {
+    if (upper && false) { // 2026-12-12: 아래 호만 보이는 모드가 되어 위쪽과 겹칠 일이 없다 (빼면 구멍이 났다)
       const uo = upper.out.data, lo = pl.out.data;
       for (let y = pl.y; y < pl.y + pl.h; y++) for (let x = pl.x; x < pl.x + pl.w; x++) {
         const ux = x - 6 - upper.x, uy = y + 166 - upper.y;

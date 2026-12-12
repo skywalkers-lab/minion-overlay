@@ -97,7 +97,7 @@ export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, 
   const lead = lap?.deltaToRaceLeaderInMS ?? 0;
   return {
     aero: gauge.ers,
-    gapToLeader: lap && lap.carPosition > 1 && lead > 0 ? `+${(lead / 1000).toFixed(3)}s` : null,
+    gapToLeader: lap && lap.carPosition > 1 && lead > 0 ? `+${(lead / 1000).toFixed(3)}s` : lap?.carPosition === 1 ? 'LEADER' : null,
     sector,
     sectorFrac: frac,
     sectorTime,
@@ -123,7 +123,8 @@ export class OnboardDirector {
   private sessionUID: bigint | null = null;
 
   build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle, trackPath?: () => string | null,
-    turnAt?: (lapDistance: number) => { number: number; dir: 'left' | 'right' } | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
+    turnAt?: (lapDistance: number) => { number: number; dir: 'left' | 'right' } | null,
+    mini?: (carIndex: number) => ('p' | 'g' | 'y' | null)[] | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.armedSince = this.shownSince = this.shownCar = null;
@@ -145,7 +146,7 @@ export class OnboardDirector {
       this.hide(now);
       const halo = gauge && onboard && car ? haloOf(state, car, gauge) : null;
       if (halo && car?.lap && turnAt) halo.turn = turnAt(car.lap.lapDistance);
-      if (halo && car && gauge && style === 'halo2') halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null);
+      if (halo && car && gauge && style === 'halo2') { halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null); halo.lower.mini = mini?.(car.index) ?? null; }
       return { liveSpeed: null, halo };
     }
     if (this.shownCar !== null && this.shownCar !== gauge.carIndex) this.hide(now);

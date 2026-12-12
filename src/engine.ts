@@ -16,6 +16,7 @@ import { FastestSectorsDirector } from './logic/fastestSectors.ts';
 import { SpeedTrapDirector } from './logic/speedTrap.ts';
 import { SessionInfoDirector } from './logic/sessionInfo.ts';
 import { TrackMapDirector } from './logic/trackMap.ts';
+import { MiniSectorTracker } from './logic/miniSectors.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
@@ -54,6 +55,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly speedTrap = new SpeedTrapDirector();
   private readonly sessionInfo = new SessionInfoDirector();
   private readonly trackMap = new TrackMapDirector();
+  private readonly miniSectors = new MiniSectorTracker();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
   private dirty = false;
@@ -124,6 +126,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     // 비추는 차 위주 (사용자 2026-12-12: 관전·1인칭 모두 관련 없는 정보가 아래에 뜨면 정신없다)
     const only = OVERLAY_OPTIONS.focusOnly ? focus : null;
     const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null);
+    this.miniSectors.update(this.state);
     const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state), this.featureEvents.update(this.state));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
@@ -138,7 +141,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       lapTimers: this.lapTimers.build(this.state, hl, only),
       driverId: this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box'),
       ...this.quali.build(this.state, hl ?? focus, only !== null),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (d) => this.trackMap.turnAt(this.state, d)),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (d) => this.trackMap.turnAt(this.state, d), (i) => this.miniSectors.colors(i)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),

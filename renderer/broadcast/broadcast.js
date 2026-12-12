@@ -641,6 +641,15 @@ function ltSetTime(slot, s) {
   box.append(n);
 }
 
+// 순위 숫자: 실시간 순위가 바뀌면 랩타임처럼 위로 넘어가고 새 숫자가 아래에서 올라온다 (사용자 2026-12-12)
+function ltSetPos(box, text) {
+  const cur = box.querySelector('span.cur');
+  if (!cur) { box.textContent = ''; box.append(el('span', 'cur', text)); return; }
+  if (cur.textContent === text) return;
+  cur.className = 'out up'; setTimeout(() => cur.remove(), 200);
+  box.append(el('span', 'cur in up', text));
+}
+
 function renderLapTimers(lt) {
   const seen = new Set();
   const table = lt.layout === 'practice' ? LT_COLUMNS_PRACTICE : LT_COLUMNS;
@@ -663,7 +672,7 @@ function renderLapTimers(lt) {
     const p = slot.parts;
     setClass(slot.el, `lt-slot${lt.layout === 'practice' ? ' practice' : ''} ${s.phase}${s.reference ? ' has-ref' : ''}${s.invalid ? ' invalid' : ''}${s.bigDelta ? ` big-delta ${s.delta?.tone ?? (s.delta?.faster ? 'faster' : 'slower')}` : ''}`);
     const posText = s.position ? String(s.position) : '-';
-    setText(p.pos, posText);
+    ltSetPos(p.pos, posText);
     setClass(p.pos, `lt-pos${s.position ? ' has-pos' : ''}${s.position === 1 ? ' p1' : ''}`);
     setText(p.tyre, s.tyre ?? '');
     setClass(p.tyre, `lt-tyre${s.tyre ? ` t-${s.tyre}` : ''}`);
@@ -906,9 +915,29 @@ function buildHaloLower(L, hk, upperPlate) {
   const mark = el('i', 'hk-mark');
   // 점선 눈금 x → 각도 (점선 호 중심 K2.dashC, 반지름 K2.dashR)
   const angOf = (x) => Math.asin((x - K2.dashC[0]) / K2.dashR);
-  low.append(hkImg(L.plate, 'hk-plate'), aero, pct, map, gap, ...labs, time, mark);
+  // 미니섹터: 점선 호 위에 섹터마다 N칸 색 호 (퍼플·그린·옐로). 색이 없는 칸은 그림의 흰 점선이 보인다
+  const ms = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ms.setAttribute('class', 'hk-mini'); ms.setAttribute('viewBox', '0 0 1920 1080');
+  const ang = K2.dashX.map(angOf);
+  const [mcx, mcy] = K2.dashC; const mr = K2.dashR - 1; const per = 8; const gapA = 2.5 / mr;
+  const pt = (a) => `${(mcx + mr * Math.sin(a)).toFixed(1)} ${(mcy - mr * Math.cos(a)).toFixed(1)}`;
+  const segs = [];
+  for (let k = 0; k < 3; k++) {
+    const pad = 9 / mr; const a0 = ang[k] + pad, a1 = ang[k + 1] - pad;
+    for (let i = 0; i < per; i++) {
+      const s0 = a0 + ((a1 - a0) * i) / per + gapA, s1 = a0 + ((a1 - a0) * (i + 1)) / per - gapA;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M${pt(s0)} A${mr} ${mr} 0 0 1 ${pt(s1)}`);
+      ms.append(path); segs.push(path);
+    }
+  }
+  const lp = hkImg(L.plate, 'hk-plate');
+  // 그림 2에 같이 찍힌 위쪽 헤일로 끝(기어 숫자·이름)은 띠 호 중심 반지름 밖이라 잘라 낸다
+  lp.style.clipPath = `circle(1438px at ${K2.arcC[0] - L.plate.x}px ${K2.arcC[1] - L.plate.y}px)`;
+  lp.style.maskImage = lp.style.webkitMaskImage = 'linear-gradient(to bottom, transparent 0, #000 110px)'; // 잘린 위 끝이 직선으로 안 보이게
+  low.append(lp, aero, pct, map, gap, ...labs, time, ms, mark);
   upperPlate.after(low); // 위쪽 배경판 바로 위, 위쪽 움직이는 부분(RPM 막대 등) 아래
-  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, time, mark, ang: K2.dashX.map(angOf), K2, path: null, sector: -1 };
+  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, time, mark, segs, miniKey: '', ang, K2, path: null, sector: -1 };
 }
 function updateHaloLower(c, v) {
   c.el.classList.toggle('on', !!v); if (!v) return;
@@ -922,7 +951,11 @@ function updateHaloLower(c, v) {
     const [a, b] = (v.sectorTime ?? '').split('.');
     c.time.append(a ?? ''); if (b !== undefined) { c.time.append(el('s', null, '.'), b); }
   }
-  if (c.sector !== v.sector) { c.sector = v.sector; c.labs.forEach((l, i) => l.classList.toggle('cur', i === v.sector)); }
+  const mk = (v.mini ?? []).map((x) => x ?? '-').join('');
+  if (c.miniKey !== mk) { c.miniKey = mk; c.segs.forEach((p, i) => p.setAttribute('class', v.mini?.[i] ?? '')); }
+  if (c.sector !== v.sector) { // 구간 시간은 지금 구간 줄 옆으로 (줄 간격 = 구간 이름 칸 간격)
+    const r0 = c.K2.sectors[0], rk = c.K2.sectors[v.sector] ?? r0; c.time.style.translate = `${rk[0] - r0[0]}px ${rk[1] - r0[1]}px`;
+    c.sector = v.sector; c.labs.forEach((l, i) => l.classList.toggle('cur', i === v.sector)); }
   // 노란 표시: 구간 안 진행만큼 두 눈금 사이 (눈금에서 반 칸씩 띄움)
   const k = v.sector; const pad = 16 / c.K2.dashR;
   const th = c.ang[k] + pad + (c.ang[k + 1] - c.ang[k] - 2 * pad) * Math.max(0, Math.min(1, v.sectorFrac));

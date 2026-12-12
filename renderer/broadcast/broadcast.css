@@ -190,7 +190,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row.hl::after { transform: none; }
 .row.hl .pos { color: #111; border-right: 1px solid #ddd; }
 .row.hl.p1 .pos { color: #fff; }
-.row.hl .tyre { height: 100%; display: grid; place-items: center; background: #15151f; }
+.row.hl .tyre { height: 100%; width: calc(34px / .86); justify-self: center; display: grid; place-items: center; background: #15151f; } /* 글자 scaleX(.86)에 검은 칸도 같이 줄어 양옆에 흰 띠가 보였다 (사용자 2026-12-12): 미리 넓혀서 줄어든 뒤 34px */
 
 .row.out { color: var(--muted); }
 .row.out .team { opacity: .5; filter: grayscale(1) brightness(1.6); } /* 멕시코 f_00405: 리타이어 행 팀 로고는 회색 */
@@ -363,6 +363,12 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-time span.out.up { animation: lt-roll-up-out 150ms ease-in both; animation-delay: 0ms; }
 @keyframes lt-roll-up-in { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes lt-roll-up-out { from { transform: none; } to { transform: translateY(-100%); } }
+.lt-pos { overflow: hidden; }
+.lt-pos > span { grid-area: 1 / 1; }
+.lt-pos > span.in.up { animation: lt-pos-in 150ms ease-out both; }
+.lt-pos > span.out.up { animation: lt-pos-out 150ms ease-in both; }
+@keyframes lt-pos-in { from { transform: translateY(46px); } to { transform: none; } }
+@keyframes lt-pos-out { from { transform: none; } to { transform: translateY(-46px); } }
 .lt-slot.invalid .lt-time { color: rgba(255,255,255,.45); text-decoration: line-through; text-decoration-thickness: 2px; }
 .lt-delta { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; animation: lt-fade 100ms both; }
 .lt-delta.faster { color: #2fd36b; }
@@ -1330,7 +1336,8 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 /* ───────── 헤일로 (사용자 디자인 그림 키트, halo-kit.js) ─────────
    .hk 안은 참고 그림 1 좌표(1920×1080, 원 중심 960,404)를 그대로 쓴다. 화면에는 ×0.74 (원 지름 267 → 198) */
 .hk-root { position: absolute; left: 0; top: 0; transition: transform .3s ease; }
-.hk-root.low { transform: translateY(-90px); } /* 아래 호까지 화면 안에 들어오게 (기본 원 중심 520 → 430) */
+.hk-root.low { transform: translateY(-300px); } /* 지도·미니섹터 모드 = 아래 호만 (사용자 2026-12-12 선택), 위 헤일로 자리로 올린다 */
+.hk-root.low .hk > :not(.hk-low) { visibility: hidden; }
 .hk { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(.74) translate(-960px, -404px); transform-origin: 0 0; pointer-events: none; }
 .hk > *, .hk-g > * { position: absolute; }
 .hk-plate { animation: hk-in 380ms cubic-bezier(.2,.8,.2,1) both; }
@@ -1383,7 +1390,10 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk-time { left: 1599px; top: 773.6px; transform: translate(-50%, -50%) rotate(22deg) translate(0, 3px); font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 43.5px; color: #fad301; line-height: 1; white-space: nowrap; }
 .hk-time s { text-decoration: none; margin: 0 -3.5px; }
 .hk-time { letter-spacing: 1.5px; }
-.hk-mark { left: 0; top: 0; width: 28px; height: 17px; margin: -8.5px 0 0 -14px; background: #fdd601; transform-origin: 14px 8.5px; }
+.hk-mini { left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+.hk-mini path { fill: none; stroke: transparent; stroke-width: 9px; transition: stroke 120ms linear; }
+.hk-mini path.p { stroke: #b23ce6; } .hk-mini path.g { stroke: #2fd04f; } .hk-mini path.y { stroke: #f2d200; } /* 미니섹터 (사용자 2026-12-12) */
+.hk-mark { left: 0; top: 0; width: 28px; height: 17px; margin: -8.5px 0 0 -14px; background: #fdd601; box-shadow: 0 0 0 3px #10182a; /* 미니섹터 노랑과 구분 */ transform-origin: 14px 8.5px; }
 
 /* ───────── PIT STOPS +12s TIME LOST UNDER SC / VSC (멕시코 1050초 실측, 1080p 1585–1830 × 749–946) ─────────
    어두운 판, 머리줄 42px + 가는 선, 빨간 +12s, 흰 두 줄, 연두 SC / VSC. 등장·퇴장은 피트 스톱 타이머와 같게 */

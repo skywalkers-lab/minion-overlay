@@ -260,6 +260,8 @@ export interface HaloLowerVM {
   sectorTime: string | null;
   /** 트랙 윤곽 (1000×1000 상자 좌표 'x,y x,y …'), 아직 못 배웠으면 null */
   trackPath: string | null;
+  /** 미니섹터 색 (섹터마다 8칸, 모두 24칸): 'p' 퍼플 / 'g' 그린 / 'y' 옐로 / null 아직 안 지남·색 없음 (estimated) */
+  mini?: ('p' | 'g' | 'y' | null)[] | null;
 }
 export interface HaloPairDriverVM { position: number; code: string; teamKey: string; teamColor: string }
 

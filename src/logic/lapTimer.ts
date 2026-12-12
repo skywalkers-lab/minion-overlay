@@ -20,7 +20,7 @@ import { displaySurname, formatDelta, formatLapTime, tyreLetter } from './format
 export const LAP_TIMER = {
   maxSlots: 3,
   /** 연습은 한두 명만 (브라질 FP2·FP3 실측, 2026-12-12 FP1 게임 녹화 비교) */
-  practiceMaxSlots: 2,
+  practiceMaxSlots: 3, // 사용자 2026-12-12: 한 번에 3개까지
   appearAfterMs: 2000,
   splitHoldMs: 4000,
   /** 퀄리 섹터 표시 유지 (카타르 퀄리 NORRIS S2 1314초: 약 5.0초) */
@@ -303,7 +303,7 @@ export class LapTimerDirector {
           delta: { text: gain === null ? formatLapTime(lastSplit.cumulativeMs, 3) : formatDelta(gain), faster: true, tone: 'overall' },
           bigDelta: true,
           reference: ref && refVM && (ref ? (lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2) : 0) > 0 ? { time: formatLapTime(lastSplit.sector === 1 ? ref.lap.s1 : ref.lap.s1 + ref.lap.s2, 3), name: refVM.name } : null,
-          position: practice ? car.lap.carPosition || null : null,
+          position: car.lap.carPosition || null, // 실시간 순위 (사용자 2026-12-12: 퀄리도 항상)
           invalid,
           sectors,
         };
@@ -317,7 +317,7 @@ export class LapTimerDirector {
         delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0, ...(practice && bigDelta && tone !== 'none' ? { tone } : {}) },
         bigDelta,
         reference: ref && refVM && refCum > 0 ? { time: formatLapTime(refCum, 3), name: refVM.name } : null,
-        position: practice ? car.lap.carPosition || null : null,
+        position: car.lap.carPosition || null, // 실시간 순위 (사용자 2026-12-12: 퀄리도 항상)
         invalid,
         sectors,
       };
@@ -331,7 +331,7 @@ export class LapTimerDirector {
       // 기준 열 = 지금 달리는 섹터 끝의 목표 (세션 최고 랩의 누적 구간: S1 / S1+S2 / 랩). 중계 FP2 실측.
       // 퀄리는 첫 섹터를 지난 뒤부터, 연습은 처음부터 보여 준다
       reference: ref && refVM && (practice || t.splits.length > 0) ? { time: formatLapTime(sectorIdx === 0 ? ref.lap.s1 : sectorIdx === 1 ? ref.lap.s1 + ref.lap.s2 : ref.lap.lapMs, 3), name: refVM.name } : null,
-      position: practice ? car.lap.carPosition || null : null,
+      position: car.lap.carPosition || null, // 실시간 순위 (사용자 2026-12-12: 퀄리도 항상)
       invalid,
       sectors,
     };
