@@ -94,7 +94,9 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
   { id: 'banners', label: '알림 배너 (리더·페널티·패스티스트 랩·섹터)', sel: ['topBanner', 'sectorFlag'], box: [380, 30, 1160, 110] },
   { id: 'lapsToGo', label: 'LAPS TO GO', sel: ['lapsToGo'], box: [1540, 40, 330, 90] },
   { id: 'pitTimer', label: '피트박스 타이머·SC 피트 손실', sel: ['pitStopTimer', 'scPitLoss'], box: [1583, 749, 247, 284] },
-  { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', sel: ['halo', 'liveSpeed'], box: [700, 300, 780, 460] },
+  // 헤일로와 속도 상자는 따로 옮긴다: 한 묶음일 때 헤일로를 내리면 속도 상자도 같이 내려가 MPH 줄이 화면 밖으로 잘렸다 (게임 녹화 2건, 약 127px)
+  { id: 'telemetry', label: '헤일로 HUD', sel: ['halo'], box: [700, 300, 780, 460] },
+  { id: 'liveSpeed', label: 'LIVE SPEED 상자', sel: ['liveSpeed'], box: [1586, 752, 244, 214] },
   { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
   { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
   { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1480, 560, 400, 300] },

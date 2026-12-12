@@ -362,7 +362,7 @@ const pages = {
     const box = el('section', 'box');
     box.append(el('h3', null, '텔레메트리 HUD'), el('p', 'note', '온보드 화면에서 속도·기어·RPM·배터리를 보여 줍니다. Ctrl+Alt+H로 켜고 끄고, Ctrl+Alt+B로 계기를 바꿉니다. 여기서는 처음 켤 때의 계기를 고릅니다.'));
     box.append(field('기본 계기', selectInput(o, 'onboardStyle', [['halo', '헤일로'], ['halo2', '헤일로 + 아래 호 (AERO·트랙맵·GAP)'], ['box', '속도 상자 (T-cam)']])));
-    return [box, layoutBox(['telemetry'])];
+    return [box, layoutBox(['telemetry', 'liveSpeed'])];
   },
   battle() {
     const o = settings.options;
