@@ -122,7 +122,8 @@ export class OnboardDirector {
   private count = 0;
   private sessionUID: bigint | null = null;
 
-  build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle, trackPath?: () => string | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
+  build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle, trackPath?: () => string | null,
+    turnAt?: (lapDistance: number) => { number: number; dir: 'left' | 'right' } | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.armedSince = this.shownSince = this.shownCar = null;
@@ -143,6 +144,7 @@ export class OnboardDirector {
     if (!gauge || onboard) {
       this.hide(now);
       const halo = gauge && onboard && car ? haloOf(state, car, gauge) : null;
+      if (halo && car?.lap && turnAt) halo.turn = turnAt(car.lap.lapDistance);
       if (halo && car && gauge && style === 'halo2') halo.lower = haloLowerOf(state, car, gauge, trackPath?.() ?? null);
       return { liveSpeed: null, halo };
     }

@@ -138,7 +138,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       lapTimers: this.lapTimers.build(this.state, hl, only),
       driverId: this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box'),
       ...this.quali.build(this.state, hl ?? focus, only !== null),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state)),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (d) => this.trackMap.turnAt(this.state, d)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),

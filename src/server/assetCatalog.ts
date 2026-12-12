@@ -29,6 +29,8 @@ const BRAND: AssetSlot[] = [
   { slot: 'brand/fastest-icon.png', label: '패스티스트 랩 아이콘', hint: '타워 보라 칸의 스톱워치', kind: 'image' },
   { slot: 'brand/sponsors/aws.png', label: '피트 창 아래 스폰서', hint: "PIT WINDOW 'powered by' 로고", kind: 'image' },
   { slot: 'brand/sponsors/pirelli.png', label: '폴 포지션 스폰서', hint: "드라이버 소개 자막 'PIRELLI POLE POSITION' 줄 로고", kind: 'image' },
+  { slot: 'design/halo-1.png', label: '헤일로 디자인 그림 1', hint: "Halo Design 1.png (1920×1080). 없으면 헤일로가 예전 CSS 모양으로 나옵니다", kind: 'image' },
+  { slot: 'design/halo-2.png', label: '헤일로 디자인 그림 2', hint: "Halo Design 2.png. 있어야 지도·미니섹터 아래 호 모드(halo2)가 켜집니다", kind: 'image' },
 ];
 
 const FONTS: AssetSlot[] = [
@@ -64,6 +66,7 @@ export function validSlot(slot: string): boolean {
   if (/^teams\/[a-z]{2,16}\.png$/.test(slot)) return Object.values(TEAMS).some((t) => slot === `teams/${t.key}.png`);
   if (/^drivers\/[A-Z]{2,24}\.png$/.test(slot)) return true;
   if (/^flags\/[a-z]{2}\.png$/.test(slot)) return true;
+  if (/^design\/halo-[12]\.png$/.test(slot)) return true;
   if (/^fonts\/[a-z-]+$/.test(slot)) return FONT_KEYS.has(slot.slice('fonts/'.length));
   return false;
 }

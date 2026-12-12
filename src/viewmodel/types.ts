@@ -245,6 +245,8 @@ export interface HaloVM {
   pair: { ahead: HaloPairDriverVM | null; me: HaloPairDriverVM; gap: string | null };
   /** 아래쪽 호 (사용자 디자인 그림 2, 온보드 스타일 'halo2'일 때만) */
   lower?: HaloLowerVM;
+  /** TURN 칸: 지금(또는 곧) 코너 번호와 방향. 배운 트랙 윤곽에서 찾은 추정 번호, 모르면 null */
+  turn?: { number: number; dir: 'left' | 'right' } | null;
 }
 export interface HaloLowerVM {
   /** AERO 막대 0..1 (게임이 날개 각도를 주지 않아 ERS 저장량을 쓴다, estimated). 모르면 null */

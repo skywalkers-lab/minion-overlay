@@ -652,7 +652,7 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .h-gears .rpm { position: absolute; left: 0; top: 0; overflow: visible; }
 .h-gears .rpm path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; }
 .h-gears .rpm .bg { stroke: #0b0d12; stroke-width: 6; } /* 참고 디자인: 주황 막대, 남은 부분 검정 */
-.h-gears .rpm .fg { stroke: #f47c1e; stroke-dashoffset: 1; transition: stroke-dashoffset 50ms linear; }
+.h-gears .rpm .fg { stroke: var(--accent, #f47c1e); stroke-dashoffset: 1; transition: stroke-dashoffset 50ms linear; }
 .h-gears .cap0, .h-gears .cap15 { position: absolute; font-size: 11px; font-weight: 700; color: rgba(255,255,255,.45); }
 .h-gears .cap0 { left: 274px; top: 82px; } .h-gears .cap15 { left: 520px; top: 228px; }
 .h-gears .lblG, .h-gears .lblR { position: absolute; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: #fff; transform: rotate(28deg); text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; }
@@ -1335,7 +1335,7 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk > *, .hk-g > * { position: absolute; }
 .hk-plate { animation: hk-in 380ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes hk-in { from { opacity: 0; clip-path: inset(0 45% 0 45%); } 30% { opacity: 1; } to { opacity: 1; clip-path: inset(0 0 0 0); } }
-.hk > :not(.hk-plate) { animation: lt-fade 250ms both; animation-delay: 300ms; }
+.hk > :not(.hk-plate):not(.hk-turn) { animation: lt-fade 250ms both; animation-delay: 300ms; }
 .hk-slat { background: transparent; }
 .hk-slat.brake.on { background: #ff2a1a; }
 .hk-slat.throttle.on { background: #00ff00; }
@@ -1344,7 +1344,7 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk-cap.dep { background: linear-gradient(188deg, rgb(30,81,122) 0 var(--e), transparent var(--e)); }
 .hk-batt { overflow: hidden; }
 .hk-batt i { position: absolute; inset: 0; background: rgb(30,81,122); transform-origin: 100% 50%; transform: scaleX(0); transition: transform .3s; }
-.hk-rpm { --a: 19deg; background: conic-gradient(from 0deg at var(--cx) var(--cy), #f5801f 0 var(--a), #262626 var(--a)); }
+.hk-rpm { --a: 19deg; background: conic-gradient(from 0deg at var(--cx) var(--cy), var(--accent, #f5801f) 0 var(--a), #262626 var(--a)); } /* 팀 색 (사용자 2026-12-12: 다 맥라렌 주황이었음) */
 .hk-boost.on { filter: brightness(2.2) saturate(1.4); }
 .hk-ot.none { filter: grayscale(1) brightness(.75); }
 .hk-ot.available { filter: grayscale(1) brightness(1.25); }
@@ -1470,3 +1470,15 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .did-info.k-number { width: 150px; overflow: hidden; }
 .did-info.k-number .num { position: relative; font-family: 'Number', 'Display'; font-weight: 700; font-size: 64px; color: var(--team); padding-right: 16px; }
 .did-info.k-number .ghost { position: absolute; right: -14px; top: 50%; transform: translateY(-50%); font-family: 'Number', 'Display'; font-weight: 700; font-size: 128px; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--team) 35%, transparent); }
+
+/* 헤일로 TURN 칸 (사용자 디자인 그림 2 실측, 키트 좌표 = 그림 2 - (6,-166)): 화살표 595–631 × 418–448, 'TURN' 590–653 × 460–484 (약 -12° 기울기),
+   번호 620–642 × 484–516. 코너를 모르면 숨기고 그림 1의 회색 TURN 글자만 보인다 */
+.hk-turn { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 150ms linear; color: #fff; }
+.hk-turn.on { opacity: 1; }
+.hk-turn .ar { position: absolute; left: 594px; top: 418px; width: 40px; height: 36px; overflow: visible; transform: rotate(-6deg); }
+.hk-turn.right .ar { transform: rotate(6deg) scaleX(-1); }
+.hk-turn .ar path { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+.hk-turn .ar .hd { fill: #fff; stroke: none; }
+.hk-turn .lb, .hk-turn .n { position: absolute; transform: translate(-50%, -50%) rotate(-12deg); font-family: 'Display', sans-serif; font-weight: 700; line-height: 1; white-space: nowrap; }
+.hk-turn .lb { left: 622px; top: 474px; font-size: 24px; padding: 2px 5px 1px; background: rgb(20,37,57); border-radius: 3px; letter-spacing: .02em; }
+.hk-turn .n { left: 630px; top: 501px; font-size: 41px; }

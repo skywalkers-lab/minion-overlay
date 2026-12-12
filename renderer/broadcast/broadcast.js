@@ -880,9 +880,12 @@ function buildHaloKit(h, kit) {
   const pairRow = (cls) => { const r = el('div', `r ${cls}`); const p = el('b', 'p'); const lg = el('span', 'lg'); const cd = el('span', 'cd'); r.append(p, lg, cd); pair.append(r); return { r, p, lg, cd, key: '' }; };
   const ahead = pairRow('ahead'), me = pairRow('me');
   const gap = el('div', 'hk-gap');
-  hk.append(plate, ...slatL, ...slatR, capL, capR, batt, rpm, boost, ot, ...gears, spd, mph, pair, gap);
+  // TURN 칸 (그림 2: 흰 'TURN', 위에 휘어진 화살표, 아래 큰 번호). 번호는 배운 트랙 윤곽에서 찾은 추정값
+  const turn = el('div', 'hk-turn');
+  turn.innerHTML = '<svg class="ar" viewBox="0 0 40 36"><path d="M32 34 V19 C32 10 27 7 20 7 H13" /><path class="hd" d="M16 -2 L1 7.5 L16 17 Z"/></svg><b class="lb">TURN</b><b class="n"></b>';
+  hk.append(plate, ...slatL, ...slatR, capL, capR, batt, rpm, boost, ot, ...gears, spd, mph, pair, gap, turn);
   root.append(hk);
-  const c = { id: h.id, el: root, kit: true, spd, mph, boost, ot, battEmpty, slatL, slatR, capL, capR, rpm, gears, ahead, me, gapEl: gap, lit: { br: -1, th: -1 }, gear: null, low: null };
+  const c = { id: h.id, el: root, kit: true, turn, turnN: turn.querySelector('.n'), turnKey: '', spd, mph, boost, ot, battEmpty, slatL, slatR, capL, capR, rpm, gears, ahead, me, gapEl: gap, lit: { br: -1, th: -1 }, gear: null, low: null };
   if (kit.lower) c.low = buildHaloLower(kit.lower, hk, plate);
   return c;
 }
@@ -927,6 +930,12 @@ function updateHaloLower(c, v) {
   c.mark.style.transform = `translate(${(cx + r * Math.sin(th)).toFixed(1)}px, ${(cy - r * Math.cos(th)).toFixed(1)}px) rotate(${(th * 180 / Math.PI).toFixed(2)}deg)`;
 }
 function updateHaloKit(h, c) {
+  const tk = h.turn ? `${h.turn.number}${h.turn.dir}` : '';
+  if (c.turn && c.turnKey !== tk) {
+    c.turnKey = tk; c.turn.classList.toggle('on', !!h.turn); c.turn.classList.toggle('right', h.turn?.dir === 'right');
+    setText(c.turnN, h.turn ? String(h.turn.number) : '');
+  }
+  if (c.accent !== h.gauge.teamColor) { c.accent = h.gauge.teamColor; c.el.style.setProperty('--accent', h.gauge.teamColor); } // RPM 막대 = 팀 색 (사용자 2026-12-12)
   if (c.low) { updateHaloLower(c.low, h.lower ?? null); c.el.classList.toggle('low', !!h.lower); }
   const g = h.gauge;
   setText(c.spd, String(g.speedKmh));
