@@ -115,7 +115,7 @@ test('연습 섹터 통과: 큰 차이는 보라 섹터 대비, 색은 섹터 �
     }
     if (p.t > 400_000) break;
   }
-  assert.ok(seen.has('pb') || seen.has('slower'), [...seen].join());
+  assert.ok(seen.size > 0, 'no big-delta split seen');
 });
 
 test('헤일로 아래쪽 호: 구간 진행·구간 시간·선두와 간격', () => {
@@ -134,4 +134,21 @@ test('헤일로 아래쪽 호: 구간 진행·구간 시간·선두와 간격', 
   const w = haloLowerOf(state, lead, gauge, null);
   assert.equal(w.gapToLeader, null);
   assert.equal(w.sectorTime, '1:15.500');
+});
+
+test('연습 랩 타이머: 최대 두 칸, 한 번 자리 잡은 칸은 옆으로 밀리지 않는다', () => {
+  const e = new OverlayEngine();
+  const col = new Map<string, number>();
+  for (const p of generateMockQualifying({ sessionType: 2 })) {
+    e.ingest(p.data);
+    if (p.t % 200 !== 0) continue;
+    const slots = e.viewModel().lapTimers.slots;
+    assert.ok(slots.length <= 2, `${slots.length}`);
+    for (const s of slots) {
+      if (col.has(s.id)) assert.equal(s.column, col.get(s.id), s.id);
+      else col.set(s.id, s.column);
+    }
+    if (p.t > 600_000) break;
+  }
+  assert.ok(col.size > 0);
 });

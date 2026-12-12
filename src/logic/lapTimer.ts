@@ -19,6 +19,8 @@ import { displaySurname, formatDelta, formatLapTime, tyreLetter } from './format
 
 export const LAP_TIMER = {
   maxSlots: 3,
+  /** 연습은 한두 명만 (브라질 FP2·FP3 실측, 2026-12-12 FP1 게임 녹화 비교) */
+  practiceMaxSlots: 2,
   appearAfterMs: 2000,
   splitHoldMs: 4000,
   finishHoldMs: 4000,
@@ -103,7 +105,7 @@ export class LapTimerDirector {
     const practice = isPracticeSession(state.session?.sessionType);
     const now = state.sessionTime;
     this.expire(state, now);
-    this.admit(state, highlightCarIndex);
+    this.admit(state, highlightCarIndex, practice);
 
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
@@ -130,8 +132,9 @@ export class LapTimerDirector {
     });
   }
 
-  private admit(state: RaceState, highlight: number | null): void {
-    if (this.slots.length >= LAP_TIMER.maxSlots) return;
+  private admit(state: RaceState, highlight: number | null, practice = false): void {
+    const max = practice ? LAP_TIMER.practiceMaxSlots : LAP_TIMER.maxSlots;
+    if (this.slots.length >= max) return;
     const shown = new Set(this.slots.map((s) => s.carIndex));
     const candidates = state.cars.filter(
       (c): c is CarState & { lap: NonNullable<CarState['lap']> } =>
@@ -147,9 +150,18 @@ export class LapTimerDirector {
       if (b.index === highlight) return 1;
       return (a.lap.carPosition || 99) - (b.lap.carPosition || 99);
     });
-    const room = LAP_TIMER.maxSlots - this.slots.length;
+    const room = max - this.slots.length;
     const added = candidates.slice(0, room);
-    // 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다
+    if (practice) {
+      // 연습: 칸 자리는 그대로, 새 차는 빈 칸에 (빠지는 칸만 사라지고 옆 칸이 밀리지 않음)
+      for (const c of added) {
+        const used = new Set(this.slots.map((x) => x.column));
+        let col = 0; while (used.has(col)) col++;
+        this.slots.push({ carIndex: c.index, lapNum: c.lap.currentLapNum, column: col, finishedAt: null });
+      }
+      return;
+    }
+    // 퀄리: 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다 (카타르 slot3_reflow)
     this.slots.forEach((s, i) => (s.column = i));
     for (const c of added) {
       this.slots.push({ carIndex: c.index, lapNum: c.lap.currentLapNum, column: this.slots.length, finishedAt: null });

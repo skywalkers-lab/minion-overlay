@@ -20,7 +20,7 @@ export const LIVE_SPEED = {
   dropKmh: 240,
   nameAfterMs: 2500,
   /** 이 시간 안에 다시 뜨지 않게 (같은 직선에서 깜빡임 방지) */
-  cooldownMs: 8000,
+  cooldownMs: 25000,
 } as const;
 
 /** ERS 저장 최대 (J). 명세에 최대값이 없어 규정값으로 나눈다 (estimated) */

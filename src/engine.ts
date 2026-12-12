@@ -156,7 +156,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       }
     }
     // 드라이버 소개 자막은 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
-    if (vm.battleCard || vm.batteryDuel || vm.lapTimers.slots.length > 0) vm.driverId = null;
+    if (vm.battleCard || vm.batteryDuel || vm.lapTimers.slots.length > 0) { vm.driverId = null; vm.sessionInfo = null; }
     return vm;
   }
 
