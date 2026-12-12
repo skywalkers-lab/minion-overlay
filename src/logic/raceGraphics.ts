@@ -38,6 +38,8 @@ export const RACE_GRAPHICS = {
   battleArmMs: 3000,
   /** 다른 자리 배틀로 갈아타기 전 최소 유지 (몬자 게임 녹화: 2랩 BATTLE FOR 14TH가 몇 초 만에 3RD로 바뀜. 실제는 한 번 띄우면 오래 유지) */
   battleMinHoldMs: 20000,
+  /** BATTLE FOR 예측 카드의 V 단계 길이 (추정값: 멕시코 10초 스틸 3540s V → 3550s BATTLE IN, 정확한 전환 시점은 미측정) */
+  forecastIntroMs: 4000,
   fastestLapHoldMs: 6500,
   battleCardHoldMs: 8000,
   battleCardDelayMs: 3000,
@@ -397,6 +399,7 @@ export class RaceGraphicsDirector {
         this.bottomFreeAt = Math.max(this.bottomFreeAt, now + G.bottomGapMs / 1000);
       } else {
         f.vm.gap = `+${(b!.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}s`;
+        f.vm.intro = (now - f.since) * 1000 < G.forecastIntroMs;
         return f.vm;
       }
     }
@@ -432,6 +435,7 @@ export class RaceGraphicsDirector {
       laps: c.laps,
       gap: `+${(c.b.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}s`,
       cars: [forecastDriver(c.a), forecastDriver(c.b)],
+      intro: true,
     };
     this.forecast = { vm, since: now, pair: [c.a.index, c.b.index] };
     return vm;

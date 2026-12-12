@@ -1377,10 +1377,16 @@ function renderBattleForecast(f) {
     const gap = el('div', 'bf-gap');
     mid.append(el('div', 'bf-in', 'BATTLE IN'), laps, gap);
     const a = bfSide(f.cars[0], 'a'), b = bfSide(f.cars[1], 'b');
-    root.append(bg, title, el('i', 'bf-bar'), mid, a.pos, a.name, b.pos, b.name);
+    // V 단계 (멕시코 3540s): 앞차 팀 색이 왼쪽에서 사선까지, 뒤차 팀 색이 사선에서 오른쪽으로 옅어짐, 가운데 큰 V, 머리 줄 오른쪽 흰 'powered by aws' 탭
+    root.style.setProperty('--ca', f.cars[0].teamColor); root.style.setProperty('--cb', f.cars[1].teamColor);
+    const vs = el('div', 'bf-vs'); vs.append(el('i', 'ha'), el('i', 'hb'), el('b', 'v', 'V'));
+    const aws = el('div', 'bf-aws'); aws.append(el('span', null, 'powered by'));
+    const ai = el('img'); ai.src = '/assets/brand/sponsors/aws.png'; ai.onerror = () => { ai.replaceWith(el('b', null, 'aws')); }; aws.append(ai);
+    root.append(bg, vs, title, el('i', 'bf-bar'), aws, mid, a.pos, a.name, b.pos, b.name);
     layer.append(root);
     bfCur = { id: f.id, el: root, tn, ln, lw, gap, sides: [a, b] };
   }
+  bfCur.el.classList.toggle('intro', !!f.intro);
   setText(bfCur.tn, `${f.position}${ordSuffix(f.position)}`);
   setText(bfCur.ln, String(f.laps));
   setText(bfCur.lw, f.laps === 1 ? 'LAP' : 'LAPS');

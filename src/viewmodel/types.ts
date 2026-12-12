@@ -394,6 +394,8 @@ export interface BattleForecastVM {
   laps: number;
   gap: string;
   cars: [BattleForecastDriverVM, BattleForecastDriverVM];
+  /** 첫 단계: 팀 색 두 칸 + 가운데 V + 'powered by aws' 탭 (멕시코 3540s). 그 뒤 순위·BATTLE IN 단계 (3550s) */
+  intro: boolean;
 }
 
 /** 스피드 트랩 순위 (VymaxCore Speed Trap) */
