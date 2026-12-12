@@ -4,7 +4,7 @@ import { teamInfo } from '../shared/teams.ts';
 import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerFeatureVM, TowerRowVM, TowerVM, TowerBadge } from '../viewmodel/types.ts';
 import { displaySurname, driverCode, formatDelta, formatGap, formatLapTime, formatLapped, tyreLabel, tyreLetter } from './format.ts';
 import { isTimedSession } from './lapTimer.ts';
-import { bestLapRanking, eliminationCutoff, formatClock, qualiStage, sessionLabel } from './quali.ts';
+import { bestLapRanking, eliminationCutoff, formatClock, isPoleStage, qualiStage, sessionLabel } from './quali.ts';
 import { focusCarIndex } from './onboard.ts';
 import { DriverStatus } from '../state/lapTiming.ts';
 
@@ -252,15 +252,15 @@ function qualifyingValue(state: RaceState, car: CarState): RowValue {
  * 2. 온보드 스위치가 켜져 있으면 그 기준 차 (레이스 온보드 화면 → 타워 칸에 그 드라이버)
  * 3. 퀄리 마지막 단계(Q3·SQ3)나 단판 퀄리 시계가 0이 되면 1위 (Q3 0:00 RUSSELL 장면)
  */
-export function featuredCar(state: RaceState, controls: TowerControls): { carIndex: number; reason: TowerFeatureVM['reason'] } | null {
+export function featuredCar(state: RaceState, controls: TowerControls, event: FeatureEvent | null = null): { carIndex: number; reason: TowerFeatureVM['reason'] } | null {
   if (controls.highlightCarIndex !== null) return { carIndex: controls.highlightCarIndex, reason: 'highlight' };
   if (controls.onboard) {
     const idx = focusCarIndex(state, null);
     if (idx !== null) return { carIndex: idx, reason: 'onboard' };
   }
+  if (event) return event;
   const st = state.session?.sessionType;
-  const last = qualiStage(st) === 3 || st === 8 || st === 9 || st === 13 || st === 14;
-  if (last && state.session && state.session.sessionTimeLeft <= 0) {
+  if (isPoleStage(st) && state.session && state.session.sessionTimeLeft <= 0) {
     const top = bestLapRanking(state)[0];
     if (top) return { carIndex: top.carIndex, reason: 'pole' };
   }
@@ -318,22 +318,165 @@ function badgesOf(state: RaceState, car: CarState, side: 'pit' | 'flag' | null, 
   else if (investigating) b.push({ kind: 'investigation' });
   if (warned && !penalty && !investigating) b.push({ kind: 'warning' });
   if (race && state.fastestLap?.carIndex === car.index) b.push({ kind: 'fastest' });
-  if (car.lap && car.lap.penalties > 0 && !penHidden) b.push({ kind: 'penTime', text: `${car.lap.penalties}s` });
+  // 시간 벌점 초(10s) 칸은 실제 중계에 없다: 빨간 '!'만 (몬자 레이스 게임 녹화 vs 라스베이거스·멕시코)
   return b;
 }
 
+/**
+ * 퀄리 단계 사이 순위표 (카타르 퀄리 실측, 2026-12-12 게임 녹화 버그):
+ * - 단계가 끝나 시계 0 + 모든 차가 들어오면 그 단계 최종 순서를 풀네임으로 보여 준다.
+ * - 게임은 단계가 끝나면(결과 화면·다음 단계) 랩 기록을 비워 22행이 모두 No Time이 됐다. 마지막 순서를 기억해 두고 쓴다.
+ * - 다음 단계(Q2)가 시작됐는데 아직 기록이 하나도 없으면 진출한 차만 1–16 풀네임 목록. Q3 시작은 헤더만.
+ */
+export interface QualiCarry {
+  /** 'final' = 이 단계 끝 (풀네임 최종 순서), 'next' = 다음 단계 시작 전 진출자 목록 */
+  kind: 'final' | 'next' | 'header';
+  order: number[];
+}
+
+export interface FeatureEvent {
+  carIndex: number;
+  reason: 'p1' | 'escape';
+}
+
+/**
+ * 연습·퀄리에서 기록 순간 행 확장 카드 (중계 규칙, 사용자 관찰 2026-12-12 + Qatar Q2 NORRIS 장면):
+ * - 방금 마친 랩으로 1위가 되면 'p1'
+ * - Q1·Q2에서 탈락 구역(또는 기록 없음)에 있다가 통과 마지막 두 자리(cutoff-1, cutoff)로 올라오면 'escape'
+ * 카드는 holdMs 동안. 게임의 최고 랩(Session History)이 랩 완료보다 늦게 올 수 있어 잠시 기다렸다 판단한다.
+ */
+export class FeatureEventTracker {
+  static holdMs = 8000;
+  private static waitS = 4;
+  private seen = new Map<number, number>();
+  private ranks = new Map<number, number>();
+  private pending: { carIndex: number; lapMs: number; prevRank: number | null; t: number }[] = [];
+  private current: (FeatureEvent & { until: number }) | null = null;
+  private uid: unknown = null;
+
+  update(state: RaceState): FeatureEvent | null {
+    const st = state.session?.sessionType;
+    if (!isTimedSession(st) || isPoleStage(st) && state.session!.sessionTimeLeft <= 0) { this.reset(); return null; }
+    if (state.sessionUID !== this.uid) { this.reset(); this.uid = state.sessionUID; }
+    const now = state.sessionTime;
+    const ranking = bestLapRanking(state);
+    const listedCount = state.cars.filter(isListed).length;
+    const cutoff = eliminationCutoff(qualiStage(st), listedCount);
+
+    for (const car of state.cars) {
+      const fin = car.timing?.lastFinished;
+      if (!fin || this.seen.get(car.index) === fin.sessionTime) continue;
+      const first = !this.seen.has(car.index);
+      this.seen.set(car.index, fin.sessionTime);
+      // 처음 본 기록(중간에 켜짐)이나 무효 랩은 이벤트가 아니다
+      if (first && now - fin.sessionTime > 1) continue;
+      if (!fin.valid) continue;
+      this.pending.push({ carIndex: car.index, lapMs: fin.lapMs, prevRank: this.ranks.get(car.index) ?? null, t: now });
+    }
+
+    const rankOf = new Map(ranking.map((r, i) => [r.carIndex, i + 1]));
+    this.pending = this.pending.filter((p) => {
+      if (now - p.t > FeatureEventTracker.waitS) return false;
+      const r = ranking.find((x) => x.carIndex === p.carIndex);
+      if (!r || r.lap.lapMs !== p.lapMs) return true; // 게임 최고 랩이 아직 안 바뀜 (또는 이 랩이 최고가 아님 → 시간 지나면 버림)
+      const rank = rankOf.get(p.carIndex)!;
+      let reason: FeatureEvent['reason'] | null = null;
+      if (rank === 1 && p.prevRank !== 1) reason = 'p1';
+      else if (cutoff !== null && rank >= cutoff - 1 && rank <= cutoff && (p.prevRank === null || p.prevRank > cutoff)) reason = 'escape';
+      if (reason) this.current = { carIndex: p.carIndex, reason, until: now + FeatureEventTracker.holdMs / 1000 };
+      return false;
+    });
+
+    this.ranks = rankOf;
+    if (this.current && (now >= this.current.until || now < this.current.until - FeatureEventTracker.holdMs / 1000 - 1)) this.current = null;
+    return this.current ? { carIndex: this.current.carIndex, reason: this.current.reason } : null;
+  }
+
+  private reset(): void {
+    this.seen.clear(); this.ranks.clear(); this.pending = []; this.current = null;
+  }
+}
+
+export class QualiCarryTracker {
+  private stageType: number | null = null;
+  private order: number[] = [];
+  private prev: { stage: 1 | 2 | 3; order: number[]; cutoff: number | null } | null = null;
+  /** 이 단계 시계가 0이 된 뒤 (게임은 세션이 끝나면 '돌아가기' 타이머로 시계를 다시 5분부터 세고 기록을 비운다) */
+  private ended = false;
+  private hitZero = false;
+  private uid: unknown = null;
+
+  update(state: RaceState): QualiCarry | null {
+    const st = state.session?.sessionType;
+    if (!isTimedSession(st)) return null;
+    const stage = qualiStage(st);
+    // 세션 재시작(새 sessionUID)은 처음부터
+    if (state.sessionUID !== this.uid) { if (this.uid !== null && st === this.stageType) { this.order = []; this.ended = false; this.hitZero = false; } this.uid = state.sessionUID; }
+    if (st !== this.stageType) {
+      if (this.stageType !== null && this.order.length > 0) {
+        const ps = qualiStage(this.stageType);
+        if (ps) this.prev = { stage: ps, order: this.order, cutoff: eliminationCutoff(ps, this.order.length) };
+      }
+      this.stageType = st ?? null;
+      this.order = [];
+      this.ended = false;
+      this.hitZero = false;
+    }
+    const left0 = state.session?.sessionTimeLeft ?? 1;
+    if (left0 <= 0) this.hitZero = true;
+    else if (this.hitZero) this.ended = true; // 0 뒤 시계가 다시 늘었다 = 돌아가기 타이머
+    // 끝난 단계는 단계가 바뀔 때까지 마지막 순서 그대로 (인게임 퀄리 870 → 900초: Q1 0:12 → 2:42, 기록 사라짐)
+    if (this.ended && this.order.length > 0) return { kind: 'final', order: this.order };
+    const ranking = bestLapRanking(state).map((r) => r.carIndex);
+    const left = state.session?.sessionTimeLeft ?? 1;
+    if (ranking.length > 0) {
+      // 기록이 있는 차 + 기록 없는 차(게임 순위 순)
+      const rest = state.cars.filter(isListed).filter((c) => !ranking.includes(c.index)).sort((a, b) => a.lap.carPosition - b.lap.carPosition).map((c) => c.index);
+      this.order = [...ranking, ...rest];
+      if (left <= 0 && allIn(state)) { this.ended = true; return { kind: 'final', order: this.order }; }
+      return null;
+    }
+    // 기록이 사라졌는데 이 단계 순서를 알고 있으면 (시계 0 뒤 결과 화면) 그대로 최종 순서
+    if (this.order.length > 0 && left <= 0) { this.ended = true; return { kind: 'final', order: this.order }; }
+    if (stage && this.prev && this.prev.stage === stage - 1) {
+      // 카타르 Q2 실측 (quali s_00380–405): 15:00~11:17은 헤더만, 첫 차가 플라잉 랩에 들어간 뒤(10:52)부터
+      // Q1 순서 풀네임 목록, 첫 기록이 나오면(8:47) 보통 퀄리 타워. Q3는 기록 전까지 헤더만
+      const flying = state.cars.some((c) => isListed(c) && c.lap.driverStatus === DriverStatus.FlyingLap);
+      if (stage === 3 || !flying) return { kind: 'header', order: [] };
+      const n = this.prev.cutoff ?? this.prev.order.length;
+      return { kind: 'next', order: this.prev.order.slice(0, n) };
+    }
+    return null;
+  }
+}
+
+/** 시계 0 뒤 모든 차가 마지막 랩을 마쳤는지 (체커기 탭 조건과 같다) */
+function allIn(state: RaceState): boolean {
+  const running = state.cars.filter(isListed).filter((c) => !OUT_STATUSES.has(c.lap.resultStatus));
+  return running.length > 0 && running.every((c) => sideTag(state, c) === 'flag');
+}
+
 export function buildTower(state: RaceState, controls: TowerControls, warned: Set<number> = new Set(), pitPhase: TowerMode | null = null,
-  stewards: { investigating: Set<number>; hidden: Set<number> } = { investigating: new Set(), hidden: new Set() }): TowerVM {
-  const mode = resolveMode(state, controls.mode, pitPhase);
-  const listed = state.cars.filter(isListed);
-  const running = listed.filter((c) => !OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
+  stewards: { investigating: Set<number>; hidden: Set<number> } = { investigating: new Set(), hidden: new Set() }, carry: QualiCarry | null = null,
+  event: FeatureEvent | null = null): TowerVM {
+  const useCarry = carry !== null && controls.mode === 'auto';
+  const mode = useCarry ? 'names' : resolveMode(state, controls.mode, pitPhase);
+  let listed = state.cars.filter(isListed);
+  if (useCarry) {
+    const rank = new Map(carry.order.map((ci, i) => [ci, i]));
+    listed = listed.filter((c) => rank.has(c.index));
+  }
+  const byPos = (a: CarState & { lap: NonNullable<CarState['lap']> }, b: CarState & { lap: NonNullable<CarState['lap']> }) => a.lap.carPosition - b.lap.carPosition;
+  const carryRank = useCarry ? new Map(carry.order.map((ci, i) => [ci, i])) : null;
+  const running = listed.filter((c) => !OUT_STATUSES.has(c.lap.resultStatus))
+    .sort(carryRank ? (a, b) => carryRank.get(a.index)! - carryRank.get(b.index)! : byPos);
   const out = listed.filter((c) => OUT_STATUSES.has(c.lap.resultStatus)).sort((a, b) => a.lap.carPosition - b.lap.carPosition);
   const leader = running.find((c) => c.lap.carPosition === 1) ?? running[0] ?? null;
 
   const timed = isTimedSession(state.session?.sessionType);
   const cutoff = timed ? eliminationCutoff(qualiStage(state.session?.sessionType), listed.length) : null;
   const timedSet = timed ? new Set(bestLapRanking(state).map((r) => r.carIndex)) : null;
-  const feat = featuredCar(state, controls);
+  const feat = featuredCar(state, controls, event);
   const featCar = feat ? listed.find((c) => c.index === feat.carIndex && !OUT_STATUSES.has(c.lap.resultStatus)) : undefined;
   const rows: TowerRowVM[] = [...running, ...out].map((car, i) => {
     const isOut = OUT_STATUSES.has(car.lap.resultStatus);
@@ -348,7 +491,7 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
     return {
       carIndex: car.index,
       position: i + 1,
-      ...(timedSet && !isOut && !timedSet.has(car.index) ? { noTime: true } : {}),
+      ...(timedSet && !useCarry && !isOut && !timedSet.has(car.index) ? { noTime: true } : {}),
       code: driverCode(car.participant.name),
       displayName: displaySurname(car.participant.name),
       teamName: team.name,
@@ -368,27 +511,27 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
   });
 
   // 탈락 구역은 그 안에 기록을 낸 차가 생긴 뒤부터 (카타르 Q1 시작 직후 14:14에는 없음; 2026-12-12 게임 녹화에서 시작부터 떠 있던 것)
-  const elimLive = cutoff !== null && rows.slice(cutoff).some((r) => !r.noTime && !r.out);
+  const elimLive = !useCarry && cutoff !== null && rows.slice(cutoff).some((r) => !r.noTime && !r.out);
   if (!elimLive) for (const r of rows) r.eliminated = false;
   const total = state.session?.totalLaps ?? 0;
   const lapNum = leader ? Math.min(leader.lap.currentLapNum, total || leader.lap.currentLapNum) : 0;
 
   return {
-    visible: rows.length > 0 && !controls.towerHidden,
+    visible: (rows.length > 0 || (useCarry && carry.kind === 'header')) && !controls.towerHidden,
     lap: !timed && total > 0 && lapNum > 0 ? { current: lapNum, total, text: `LAP ${lapNum} / ${total}` } : null,
     status: buildStatusBand(state),
     mode,
     modeSetting: controls.mode,
     modeTitle: MODE_TITLES[mode],
-    rows,
-    feature: feat && featCar ? {
+    rows: useCarry && carry.kind === 'header' ? [] : rows,
+    feature: useCarry ? null : feat && featCar ? {
       carIndex: featCar.index,
       photoName: displaySurname(featCar.participant.name),
       raceNumber: featCar.participant.raceNumber,
       teamColor: teamInfo(featCar.participant.teamId).color,
       reason: feat.reason,
     } : null,
-    clock: timed && state.session ? clockOf(state.session.sessionType, state.session.sessionTimeLeft) : null,
+    clock: timed && state.session ? clockOf(state.session.sessionType, useCarry && carry.kind === 'final' ? 0 : state.session.sessionTimeLeft) : null,
     eliminationFrom: elimLive && rows.length > cutoff! ? cutoff! + 1 : null,
     battle: null,
   };

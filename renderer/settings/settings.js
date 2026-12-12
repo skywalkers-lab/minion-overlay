@@ -139,6 +139,38 @@ function numInput(obj, key, min, max, step = 1, onSet) { const i = el('input'); 
 function selectInput(obj, key, choices) { const i = el('select'); for (const [v, t] of choices) { const o = el('option', null, t); o.value = v; i.append(o); } i.value = obj[key]; i.onchange = () => { obj[key] = i.value; saveSettings(); }; return i; }
 
 // ───── 배치 (그래픽 묶음별 표시·위치·크기) ─────
+// 앱 업데이트: GitHub 최신 릴리즈를 자동으로 받아 두고, 앱을 닫을 때 적용한다 (desktop/updater.cjs)
+function updateBox() {
+  const box = el('section', 'box');
+  box.append(el('h3', null, '앱 업데이트'), el('p', 'note', '새 버전이 GitHub에 올라오면 자동으로 받아 두었다가 앱을 닫을 때 바꿔 끼웁니다. 바로 적용하려면 "지금 업데이트"를 누르세요. 에셋·설정은 그대로 남습니다.'));
+  const st = el('span', 'status');
+  const check = el('button', 'btn', '지금 확인');
+  const apply = el('button', 'btn primary', '지금 업데이트 (다시 시작)');
+  apply.hidden = true;
+  const show = (u) => {
+    if (!u) return;
+    const map = {
+      idle: `v${u.current}`, checking: '확인 중…', latest: `v${u.current} · 최신 버전입니다`,
+      available: `새 버전 v${u.latest} · 소스로 실행 중이라 자동 적용이 안 됩니다 (git pull 뒤 npm run app, 또는 릴리즈의 exe 실행)`,
+      downloading: `v${u.latest} 받는 중… ${u.progress}%`,
+      ready: u.mode === 'launch' ? `v${u.latest} 받음 (${u.file}) · "지금 업데이트"를 누르면 새 exe로 다시 엽니다` : `v${u.latest} 준비됨 · 앱을 닫으면 적용됩니다`,
+      applying: '업데이트 적용 중… 잠시 뒤 다시 열립니다', error: `확인 실패: ${u.error}`,
+    };
+    st.textContent = map[u.status] ?? u.status;
+    st.className = `status${u.status === 'ready' || u.status === 'latest' ? ' ok' : ''}`;
+    apply.hidden = u.status !== 'ready';
+    check.disabled = u.status === 'checking' || u.status === 'downloading';
+  };
+  check.onclick = async () => show(await app.updateCheck());
+  apply.onclick = () => app.updateApply();
+  app.updateState().then(show).catch(() => {});
+  if (window._updOff) window._updOff();
+  window._updOff = app.onUpdateState ? app.onUpdateState((u) => { if (document.body.contains(st)) show(u); }) : null;
+  const row = el('div', 'field'); row.append(check, apply, st);
+  box.append(row);
+  return box;
+}
+
 function layoutBox(ids, note) {
   const box = el('section', 'box');
   box.append(el('h3', null, '표시·위치·크기'), el('p', 'note', note ?? '끄면 이 그래픽은 오버레이에 나오지 않습니다. 위치는 1920×1080 화면 기준 픽셀만큼 옮기고, 크기는 배율입니다. "배치" 메뉴에서 끌어서 옮길 수도 있습니다.'));
@@ -201,6 +233,11 @@ const pages = {
       run.append(a);
     }
     out.push(run);
+    if (app && app.updateState) out.push(updateBox());
+    const focus = el('section', 'box');
+    focus.append(el('h3', null, '비추는 차 위주'), el('p', 'note', '관전 중인 차(1인칭이면 내 차)와 관련된 것만 아래쪽에 띄웁니다: 배틀은 그 차가 낀 쌍만, 피트 타이머는 그 차만, 랩 타이머는 그 차가 플라잉 랩이면 다른 차를 새로 띄우지 않고, 퀄리 결과 카드는 그 차와 1위만.'));
+    focus.append(field('켜기', checkInput(settings.options, 'focusOnly')));
+    out.push(focus);
     const keys = el('section', 'box');
     keys.append(el('h3', null, '단축키 (오버레이 창이 켜져 있을 때, 게임 중에도 동작)'));
     const t = el('table', 'keys');
@@ -362,7 +399,7 @@ const pages = {
     const box = el('section', 'box');
     box.append(el('h3', null, '텔레메트리 HUD'), el('p', 'note', '온보드 화면에서 속도·기어·RPM·배터리를 보여 줍니다. Ctrl+Alt+H로 켜고 끄고, Ctrl+Alt+B로 계기를 바꿉니다. 여기서는 처음 켤 때의 계기를 고릅니다.'));
     box.append(field('기본 계기', selectInput(o, 'onboardStyle', [['halo', '헤일로'], ['halo2', '헤일로 + 아래 호 (AERO·트랙맵·GAP)'], ['box', '속도 상자 (T-cam)']])));
-    return [box, layoutBox(['telemetry'])];
+    return [box, layoutBox(['telemetry', 'liveSpeed'])];
   },
   battle() {
     const o = settings.options;

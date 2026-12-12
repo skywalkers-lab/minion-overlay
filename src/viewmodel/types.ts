@@ -86,8 +86,8 @@ export interface TowerFeatureVM {
   photoName: string;
   raceNumber: number;
   teamColor: string;
-  /** highlight: 운영자 강조 / onboard: 온보드 스위치의 기준 차 / pole: 퀄리 마지막 단계가 끝났을 때 1위 */
-  reason: 'highlight' | 'onboard' | 'pole';
+  /** highlight: 운영자 강조 / onboard: 온보드 스위치의 기준 차 / pole: 퀄리 마지막 단계가 끝났을 때 1위 / p1: 방금 랩으로 1위 / escape: Q1·Q2 탈락 직전 통과 */
+  reason: 'highlight' | 'onboard' | 'pole' | 'p1' | 'escape';
 }
 
 export interface TowerVM {
@@ -394,6 +394,8 @@ export interface BattleForecastVM {
   laps: number;
   gap: string;
   cars: [BattleForecastDriverVM, BattleForecastDriverVM];
+  /** 첫 단계: 팀 색 두 칸 + 가운데 V + 'powered by aws' 탭 (멕시코 3540s). 그 뒤 순위·BATTLE IN 단계 (3550s) */
+  intro: boolean;
 }
 
 /** 스피드 트랩 순위 (VymaxCore Speed Trap) */
@@ -501,7 +503,8 @@ export interface OverlayVM {
   trackMap: TrackMapVM | null;
   teamRadio: TeamRadioVM | null;
   pitWindow: PitWindowVM | null;
-  pitStopTimer: PitStopTimerVM | null;
+  /** 위 → 아래 = 먼저 들어온 차 → 새로 들어온 차 (최대 4) */
+  pitStopTimer: PitStopTimerVM[] | null;
   scPitLoss: ScPitLossVM | null;
   fastestSectors: FastestSectorsVM | null;
 }

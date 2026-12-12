@@ -9,4 +9,8 @@ contextBridge.exposeInMainWorld('minionApp', {
   openAssets: () => ipcRenderer.invoke('assets:open'),
   pickFolder: () => ipcRenderer.invoke('assets:pickFolder'),
   version: () => ipcRenderer.invoke('app:version'),
+  updateState: () => ipcRenderer.invoke('update:state'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateApply: () => ipcRenderer.invoke('update:apply'),
+  onUpdateState: (cb) => { const f = (_e, st) => cb(st); ipcRenderer.on('update:state', f); return () => ipcRenderer.removeListener('update:state', f); },
 });

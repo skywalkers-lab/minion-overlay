@@ -243,7 +243,7 @@ test('배지 줄 (VymaxCore 순위표): 최고 랩 보라, 페널티 ! + 초, �
   ]));
   t = buildTower(s, defaultTowerControls, wt.update(s));
   assert.deepEqual(t.rows.find((r) => r.code === 'RUS')!.badges, [{ kind: 'warning' }]);
-  assert.deepEqual(t.rows.find((r) => r.code === 'ALB')!.badges, [{ kind: 'penalty' }, { kind: 'penTime', text: '5s' }]);
+  assert.deepEqual(t.rows.find((r) => r.code === 'ALB')!.badges, [{ kind: 'penalty' }]);
 });
 
 test('레이스 자동 순환: INTERVAL → 이름 → GAINED/LOST → 이름 → LEADER → 이름 → CURRENT TYRE → 이름', async () => {
@@ -275,4 +275,16 @@ test('pit phase: a green-flag pit entry shows PIT STOPS two minutes later for 30
   t.update(mk(1220, 0));
   t.update(mk(1001 + PIT_PHASE_COOLDOWN_S, 1));
   assert.equal(t.update(mk(1001 + PIT_PHASE_COOLDOWN_S + 125, 0)), 'pitStops');
+});
+
+test('순위가 바뀌는 순간 게임이 보내는 간격 0은 직전 값을 유지 (+0.000 방지)', () => {
+  const s = feed(newState(), session(), participants, lapData());
+  feed(s, encodeLapData([
+    { carPosition: 2, currentLapNum: 10, deltaToCarInFrontInMS: 0, deltaToRaceLeaderInMS: 0, resultStatus: ResultStatus.Active },
+    { carPosition: 1, currentLapNum: 10, resultStatus: ResultStatus.Active },
+    { carPosition: 3, currentLapNum: 9, deltaToCarInFrontInMS: 61_250, deltaToRaceLeaderInMS: 62_000, resultStatus: ResultStatus.Active },
+    { carPosition: 4, currentLapNum: 3, resultStatus: ResultStatus.Active },
+  ]));
+  assert.equal(s.cars[0]!.lap!.deltaToCarInFrontInMS, 700);
+  assert.equal(s.cars[1]!.lap!.deltaToCarInFrontInMS, 0); // 선두는 그대로 0
 });

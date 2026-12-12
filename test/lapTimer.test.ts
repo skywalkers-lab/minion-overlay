@@ -5,6 +5,10 @@ import { generateMockRace } from '../src/mock/scenario.ts';
 import { OverlayEngine } from '../src/engine.ts';
 import { formatDelta, formatLapTime } from '../src/logic/format.ts';
 import type { LapTimersVM } from '../src/viewmodel/types.ts';
+import { OVERLAY_OPTIONS } from '../src/settings.ts';
+
+// 이 파일은 칸 배치 규칙을 본다: 비추는 차 우선(focusOnly)은 따로 시험
+OVERLAY_OPTIONS.focusOnly = false;
 
 function run(gen: Iterable<{ t: number; data: Buffer }>, every = 250): { t: number; lt: LapTimersVM }[] {
   const e = new OverlayEngine();
@@ -70,4 +74,13 @@ test('랩 타이머: 완료 후 4초 유지 뒤 빠지고, 빠질 때는 남은 
 test('레이스 세션에서는 랩 타이머가 없다', () => {
   const race = run(generateMockRace(), 1000);
   assert.ok(race.every((f) => f.lt.slots.length === 0));
+});
+
+test('랩 타이머 focusOnly: 비추는 차가 플라잉 랩이면 그 차만 새로 띄운다', async () => {
+  const { LapTimerDirector } = await import('../src/logic/lapTimer.ts');
+  const car = (i: number, flying: boolean) => ({ index: i, participant: { name: 'D' + i, teamId: 0, raceNumber: i }, lap: { carPosition: i + 1, driverStatus: flying ? 1 : 4, currentLapNum: 2, currentLapTimeInMS: 5000, sector: 0, currentLapInvalid: 0 }, status: null, timing: { bestLapNum: 0, bestSectorLapNums: [0, 0, 0], history: [], lastFinished: null, splits: [] } });
+  const st: any = { sessionUID: 1n, sessionTime: 10, session: { sessionType: 5 }, cars: [car(0, true), car(1, true), car(2, true), car(3, true)], laps: [] };
+  const d = new LapTimerDirector();
+  const vm = d.build(st, null, 3);
+  assert.deepEqual(vm.slots.map((s) => s.carIndex), [3]);
 });

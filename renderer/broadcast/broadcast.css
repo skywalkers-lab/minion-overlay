@@ -252,6 +252,9 @@ body.has-brand-logo .brand-fallback { display: none; }
 .tower.intro .row.p1 > .pos { animation: tw-reel calc(35 * var(--f)) var(--reel) both, p1-fill calc(102 * var(--f)) linear both; animation-delay: calc(67 * var(--f)), 0ms; }
 /* 퀄리 타워 등장 (04_tower_quali enter, 사용자 선택 2026-12-11: 실제 카타르 순서). 레이스는 위 AE 데모 방식 그대로.
    f52 패널이 위에서 내려옴(16f) → f64 빨간 두 줄(20f) → f84 이름이 아래에서 섞인 순서로 올라옴 → f100–124 제자리로 재정렬 → f116 순위 열 → f128–140 1위 빨강 */
+/* 헤더가 이미 떠 있는 채 목록만 등장 (퀄리 단계 사이 헤더만 → 목록, 카타르 Q2 10:52): 헤더는 그대로 두고 패널 드롭부터 */
+.tower.intro.keep-head .brand, .tower.intro.keep-head .brand::before, .tower.intro.keep-head .lap, .tower.intro.keep-head .mode-title, .tower.intro.keep-head .status { animation: none; }
+.tower.intro.keep-head .brand::after, .tower.intro.keep-head .lap::after { display: none; }
 .tower.intro.q-intro .rows { animation-duration: calc(16 * var(--f)); animation-delay: calc(52 * var(--f)); }
 .tower.intro.q-intro .rows::before { animation-duration: calc(20 * var(--f)); animation-delay: calc(64 * var(--f)); }
 .tower.intro.q-intro .row > *, .tower.intro.q-intro .row > .val, .tower.intro.q-intro .row > .tyre, .tower.intro.q-intro .row > .team, .tower.intro.q-intro .row > .code,
@@ -339,6 +342,11 @@ body.has-brand-logo .brand-fallback { display: none; }
 
 .lt-main { position: relative; height: 58px; padding-top: 4px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 14px; transition: padding .2s; }
 .lt-slot.has-ref .lt-main { justify-content: flex-start; padding-left: 46px; }
+/* 퀄리 3칸 + 1분 넘는 섹터 누적(1:02.099) + 델타 + 기준 열이면 칸이 모자라 큰 시간이 잘렸다 (인게임 퀄리 340초 '1:0(').
+   시간은 줄이지 않는다. 델타가 기준과의 차이를 말해 주므로 델타가 있는 동안은 기준 열을 접고 시간+델타를 가운데에 둔다 */
+.lt-time { flex: none; }
+.lt-slot.has-ref .lt-main:has(> .lt-delta:not(:empty)) { justify-content: center; padding-left: 9px; }
+.lt-slot.has-ref .lt-main:has(> .lt-delta:not(:empty)) > .lt-ref { display: none; }
 .lt-time { position: relative; height: 42px; display: inline-grid; overflow: hidden; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 39px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 0 50%; text-align: center; white-space: nowrap; }
 .lt-slot:not(.has-ref) .lt-time { transform-origin: 50% 50%; }
 .lt-time span { grid-area: 1 / 1; line-height: 44px; }
@@ -351,6 +359,10 @@ body.has-brand-logo .brand-fallback { display: none; }
   100% { transform: none; color: #fff; }
 }
 @keyframes lt-roll-out { from { transform: none; } to { transform: translateY(100%); } }
+.lt-time span.in.up { animation: lt-roll-up-in 150ms ease-out both; animation-delay: 0ms; }
+.lt-time span.out.up { animation: lt-roll-up-out 150ms ease-in both; animation-delay: 0ms; }
+@keyframes lt-roll-up-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes lt-roll-up-out { from { transform: none; } to { transform: translateY(-100%); } }
 .lt-slot.invalid .lt-time { color: rgba(255,255,255,.45); text-decoration: line-through; text-decoration-thickness: 2px; }
 .lt-delta { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; animation: lt-fade 100ms both; }
 .lt-delta.faster { color: #2fd36b; }
@@ -769,12 +781,13 @@ body.has-speed-sponsor .h-spons { display: grid; }
 /* 09 investigation_enter 실측: 상세 문구는 784px 폭에서 줄바꿈(3줄, 배너 85px), 글자는 플립 마스크로만 드러남,
    하프톤은 빨강(f72–78) → 남색으로 식음(f81–87), 노란 '!' 탭은 f90 선 → f105까지 넓어짐 */
 .tb-raceControl { height: auto; min-height: 65px; width: max-content; transform: translate(-50%, calc(32px - 50%)); } /* 실측: 3줄일 때 위아래로 커짐(중심 y≈77) */
-.tb-raceControl .tb-fia { width: 122px; flex: none; } .tb-raceControl .tb-fia img { transform: translateX(-8px); } /* 실측: 배너 왼끝 → 글자 118px */
+.tb-raceControl .tb-fia { width: 114px; flex: none; } .tb-raceControl .tb-fia img { transform: translateX(-4px); } /* 실측: 배너 왼끝 → 글자 118–121px (라스베이거스 118, 멕시코 f_00078 121; 122는 패딩 6을 더해 128이 됐음) */
 .tb-raceControl .tb-long { max-width: 806px; padding: 10px 18px 6px 6px; } /* 실측: 글자 오른쪽 여백 18px */
+.tb-raceControl .tb-long .l1 { letter-spacing: -.03em; } /* 멕시코 f_00078: FIA STEWARDS … INCIDENT 577px */
 .tb-raceControl .tb-long .l2 { white-space: normal; letter-spacing: -.052em; } /* 실측 TURN 8 … UNDER = 753px */
 .tb-raceControl .tb-long .l1, .tb-raceControl .tb-long .l2 { animation: none; }
 .tb-raceControl > .tb-led { background-color: color-mix(in srgb, #d0102a 50%, transparent); animation: led-cool 150ms linear 270ms both; }
-.tb-raceControl .tb-bang { flex: none; margin-left: 0; font-size: 56px; animation: tb-bang-in 250ms var(--out) 450ms both; }
+.tb-raceControl .tb-bang { flex: none; margin-left: 3px; font-size: 56px; animation: tb-bang-in 250ms var(--out) 450ms both; }
 
 .tb-penalty.expanded .tb-long { padding: 4px 21px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
 /* 드라이버 경고 태그 (OFF TRACK 2346초 / STOPPED 2606초): 높이 63, 왼쪽 노랑·검정 사선 + 경고 삼각형 + 노랑 글자, 오른쪽 이름 */
@@ -1042,6 +1055,13 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
   background-image: conic-gradient(#111 25%, transparent 0 50%, #111 0 75%, transparent 0); background-size: 11px 13px; /* 2×2 칸 반복 = 체커 */
   animation: side-in 130ms linear both; }
 @keyframes side-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* 실측 (카타르 Q1 s_00235, 720p×1.5): P/체커 탭은 타워 몸통 오른쪽 끝(337)에 바로 붙고, 폭 19.5, 높이 = 행 간격 - 1.5 (행마다 거의 맞닿음).
+   P 글자는 10.5×13.5로 좁고 칸 가운데보다 4px 위. 인게임 퀄리 1260초에서는 9px 떨어진 22×26이었다 */
+.row .bdg:has(> .pit:first-child), .row .bdg:has(> .flag:first-child) { top: 0; height: calc(var(--row-h) - 1.5px); margin: 0 0 0 -6px; }
+.row .bdg > .pit:first-child, .row .bdg > .flag:first-child { width: 19.5px; height: 100%; }
+.row .bdg > .pit:first-child { font-size: 0; line-height: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 5px; box-sizing: border-box; }
+.row .bdg > .pit:first-child::before { content: 'P'; font-size: 19px; display: block; transform: scaleX(.88); }
+.row .bdg > .flag:first-child { background-size: 10px 12px; }
 /* 시계가 끝나면 0:00 빨강 (Q3 0:00) */
 .lap.clock b.zero { color: #e10600; }
 /* 강조 행: 팀 로고 칸을 팀 색으로 (Q3 RUSSELL 청록, Q2 NORRIS 주황) */
@@ -1101,8 +1121,10 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
    주황 숫자 76px + LAPS 45px, 흰 간격 39px. 양옆 순위 79px 주황 + 접미사 38px, 이름 37px 흰색 / 성 51px 팀 색.
    등장: 가운데에서 폭이 열림(폭×2/초 = 0.5초 선형) + 투명도 0→100 (200/초 = 0.5초). 퇴장은 거꾸로.
    바탕 사선 줄무늬(Franja)는 3.5초마다 기울기가 바뀌고 4% 불투명 */
-.bf-layer { position: absolute; left: 359px; top: 770px; width: 1202px; height: 264px; transform: scale(.75); transform-origin: 50% 100%; }
-.bf { position: absolute; inset: 0; color: #fff; font-family: 'Display', sans-serif; overflow: hidden;
+/* 멕시코 실측(f_00354–355): 카드 560–1360 × 860–1032 (800×172, 가운데 x960). 원본 1202×264 → ×0.6656.
+   줄이는 건 안쪽 .bf에서 한다: 레이어에 transform을 두면 설정 '배치'의 크기 조절이 transform-origin을 바꿔 카드가 왼쪽으로 밀렸다 (몬자 게임 녹화 약 100px) */
+.bf-layer { position: absolute; left: 359px; top: 771px; width: 1202px; height: 264px; }
+.bf { position: absolute; inset: 0; color: #fff; font-family: 'Display', sans-serif; overflow: hidden; transform: scale(.6656); transform-origin: 50% 100%;
   animation: bf-in 500ms linear both; }
 .bf.leaving { animation: bf-out 500ms linear both; }
 @keyframes bf-in { from { clip-path: inset(0 50% 0 50%); opacity: 0; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
@@ -1123,11 +1145,13 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
   transform: skewX(-45deg); animation: bf-skew 7s ease-out infinite; animation-delay: calc(var(--k) * 120ms); }
 @keyframes bf-skew { 0%, 49.9% { transform: skewX(-45deg); } 50%, 100% { transform: skewX(-71deg); } }
 @keyframes bf-slide { 0%, 49.9% { transform: translateX(0); } 50%, 100% { transform: translateX(-200px); } }
-.bf-title { position: absolute; left: 14px; top: 7px; height: 49px; line-height: 52px; font-size: 34px; font-weight: 400; white-space: nowrap; }
+.bf-title { position: absolute; left: 17px; top: 7px; height: 49px; line-height: 52px; font-size: 32.5px; font-weight: 400; white-space: nowrap; }
 .bf-title span { margin-left: 6px; }
-.bf-bar { position: absolute; left: 0; top: 62px; width: 100%; height: 6px; background: #fb9c02; }
+.bf-bar { position: absolute; left: 0; top: 62px; width: 786px; height: 5px; background: #fb9c02; } /* 사용자 참고 (2026-12-12): 주황 줄은 aws 탭 앞 사선에서 끝나고 사선을 따라 반쯤 올라간다 */
+.bf-bar::after { content: ''; position: absolute; left: 0; bottom: 0; width: 830px; height: 41px; background: #fb9c02;
+  clip-path: polygon(814px 0, 822px 0, 786px 100%, 778px 100%); }
 .bf-mid { position: absolute; left: 450px; top: 76px; width: 301px; height: 176px; text-align: center; }
-.bf-in { height: 46px; line-height: 50px; background: #fb9c02; color: #000; font-size: 31px; font-weight: 900; letter-spacing: .01em; }
+.bf-in { height: 46px; line-height: 50px; background: #fb9c02; color: #000; font-size: 28px; font-weight: 700; letter-spacing: .01em; }
 .bf-laps { position: relative; height: 70px; line-height: 74px; color: #fb9c02; white-space: nowrap; }
 .bf-laps b { font-family: 'Position', 'Display', sans-serif; font-size: 76px; font-weight: 700; vertical-align: top; }
 .bf-laps span { font-size: 45px; font-weight: 700; margin-left: 10px; vertical-align: top; }
@@ -1137,11 +1161,25 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .bf-pos.b { right: 22px; }
 .bf-pos b { font-size: 79px; font-weight: 700; }
 .bf-pos sup { font-size: 38px; font-weight: 700; vertical-align: top; position: relative; top: -14px; margin-left: 2px; }
-.bf-name { position: absolute; top: 140px; width: 420px; line-height: 1; }
-.bf-name.a { left: 14px; text-align: left; }
-.bf-name.b { right: 14px; text-align: right; }
-.bf-name .fn { font-size: 37px; font-weight: 400; margin-bottom: 4px; }
-.bf-name .ln { font-size: 51px; font-weight: 700; letter-spacing: .01em; }
+.bf-name { position: absolute; top: 161px; width: 420px; line-height: 1; } /* 멕시코 f_00355: 이름 덩어리가 순위 아래로 더 떨어져 있음 */
+.bf-name.a { left: 26px; text-align: left; }
+.bf-name.b { right: 26px; text-align: right; }
+.bf-name .fn { font-size: 35px; font-weight: 400; margin-bottom: 4px; }
+.bf-name .ln { font-size: 48px; font-weight: 700; letter-spacing: .01em; }
+/* V 단계 (멕시코 f_00354, 원본 ×1.5025 좌표): 사선은 위 x811 → 아래 x526, V 높이 약 68, aws 탭 796–1202 × 0–62 왼쪽 사선 */
+.bf-vs { position: absolute; left: 0; right: 0; top: 68px; bottom: 0; opacity: 0; transition: opacity 300ms linear; }
+.bf-vs .ha, .bf-vs .hb { position: absolute; inset: 0; }
+.bf-vs .ha { background: linear-gradient(90deg, transparent 12%, color-mix(in srgb, var(--ca) 80%, transparent) 62%); clip-path: polygon(0 0, 811px 0, 526px 100%, 0 100%); }
+.bf-vs .hb { background: linear-gradient(90deg, color-mix(in srgb, var(--cb) 80%, transparent) 40%, transparent 92%); clip-path: polygon(811px 0, 100% 0, 100% 100%, 526px 100%); }
+.bf-vs .v { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); font-weight: 900; font-size: 98px; line-height: 1; color: #fff; }
+.bf-aws { position: absolute; right: 0; top: 0; width: 401px; height: 67px; background: #fff; color: #232f3e; display: flex; align-items: center; justify-content: center; gap: 12px;
+  clip-path: polygon(61px 0, 100% 0, 100% 100%, 0 100%); padding-left: 40px; box-sizing: border-box; font-family: system-ui, 'Segoe UI', sans-serif; font-size: 27px; }
+/* 사용자 요청 2026-12-12: 'powered by aws' 탭은 V 단계뿐 아니라 카드 내내 (참고 이미지 BATTLE FOR 2nd 머리 줄) */
+.bf-aws img { height: 40px; filter: brightness(0) opacity(.85); } /* 실측: 탭 위 aws 글자·미소 모두 어두운 색 */ .bf-aws b { font-size: 34px; }
+.bf.intro .bf-vs { opacity: 1; }
+.bf-pos, .bf-mid { transition: opacity 300ms linear; }
+.bf.intro .bf-pos, .bf.intro .bf-mid { opacity: 0; }
+.bf-name { transition: transform 300ms var(--out); } .bf.intro .bf-name { transform: translateY(-45px); } /* V 단계에서는 이름이 30px 위 (3540s Lando y128 → 3550s y158) */
 /* 등장 중에는 배틀 간격 칸이 행이 거의 자리잡은 뒤(80f) 나타난다 */
 .tower.intro .rows .battle-gap { animation: tw-show calc(12 * var(--f)) linear both; animation-delay: calc(80 * var(--f)); }
 @keyframes tw-show { from { opacity: 0; } to { opacity: 1; } }
@@ -1218,7 +1256,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 /* ───────── PIT STOP TIMER (멕시코 레이스 2026 실측, 1080p 환산: 박스 x1583–1830 × y903–1033)
    윗줄 44px: 순위 · 팀 로고 · 성(굵게), 팀 색 3px 선 / 아랫줄 86px: IN PIT(흰 숫자, 레인 경과) ↔ STOP / TIME 두 줄(팀 색 숫자).
    숫자는 KH Interference 굵게(사용자 확인 2026-12-10, 대문자 약 30px), STOP TIME 숫자는 자간을 넓게. 레인을 나가면 총 시간 0.001초. 등장 펴짐 13f, 퇴장 페이드 10f */
-.pst-layer { position: absolute; left: 1583px; top: 903px; }
+.pst-layer { position: absolute; left: 1583px; bottom: 47px; width: 247px; display: flex; flex-direction: column; gap: 6px; } /* 아래 끝 1033 고정, 위로 쌓임 (최대 4) */
 .pst { width: 247px; background: rgba(22, 21, 29, .94); color: #f2f2f6; overflow: hidden; transform-origin: 50% 100%;
   animation: pst-in 217ms var(--out) both; }
 @keyframes pst-in { 0% { transform: perspective(600px) rotateX(-70deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -1254,7 +1292,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .bb-layer { position: absolute; left: 457px; top: 945px; }
 .bb { position: absolute; left: 0; top: 0; width: 1006px; height: 88px; color: #fff; }
 .bb.leaving { animation: fade-out 200ms linear both; }
-.bb-tag { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; width: 203px; height: 44px; box-sizing: border-box; padding: 11px 0 0 9px; background: #000; display: none; }
+.bb-tag { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; width: 220px; height: 44px; box-sizing: border-box; padding: 11px 0 0 10px; /* 로고 22px 높이 = 200px 폭: 203px 칸에서 오른쪽이 삐져나왔다 (사용자 지적) */ background: #000; display: none; }
 .bb-tag img { height: 22px; }
 body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linear both; animation-delay: 1050ms; }
 .bb-body { position: relative; height: 100%; background: #113745; overflow: hidden; transform-origin: 50% 100%; animation: flip-in 250ms var(--out) both; }

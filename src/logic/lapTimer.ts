@@ -23,6 +23,8 @@ export const LAP_TIMER = {
   practiceMaxSlots: 2,
   appearAfterMs: 2000,
   splitHoldMs: 4000,
+  /** 퀄리 섹터 표시 유지 (카타르 퀄리 NORRIS S2 1314초: 약 5.0초) */
+  qualiSplitHoldMs: 5000,
   finishHoldMs: 4000,
 } as const;
 
@@ -93,7 +95,7 @@ export class LapTimerDirector {
   private slots: Slot[] = [];
   private sessionUID: bigint | null = null;
 
-  build(state: RaceState, highlightCarIndex: number | null): LapTimersVM {
+  build(state: RaceState, highlightCarIndex: number | null, focusOnly: number | null = null): LapTimersVM {
     if (state.sessionUID !== this.sessionUID) {
       this.slots = [];
       this.sessionUID = state.sessionUID;
@@ -105,7 +107,7 @@ export class LapTimerDirector {
     const practice = isPracticeSession(state.session?.sessionType);
     const now = state.sessionTime;
     this.expire(state, now);
-    this.admit(state, highlightCarIndex, practice);
+    this.admit(state, highlightCarIndex ?? focusOnly, practice, focusOnly);
 
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
@@ -132,8 +134,22 @@ export class LapTimerDirector {
     });
   }
 
-  private admit(state: RaceState, highlight: number | null, practice = false): void {
+  private admit(state: RaceState, highlight: number | null, practice = false, focus: number | null = null): void {
     const max = practice ? LAP_TIMER.practiceMaxSlots : LAP_TIMER.maxSlots;
+    // 비추는 차 위주: 그 차가 플라잉 랩이면 칸이 차 있어도 그 차를 넣고 (끝난 칸부터 비움), 그동안 다른 차는 새로 띄우지 않는다
+    const fc = focus !== null ? state.cars[focus] : undefined;
+    const focusFlying = !!fc?.lap && !!fc.participant && fc.lap.driverStatus === DriverStatus.FlyingLap && fc.lap.currentLapTimeInMS >= LAP_TIMER.appearAfterMs;
+    if (focusFlying && !this.slots.some((s) => s.carIndex === focus)) {
+      if (this.slots.length >= max) {
+        const drop = this.slots.findIndex((s) => s.finishedAt !== null);
+        this.slots.splice(drop >= 0 ? drop : 0, 1);
+      }
+      if (!practice) this.slots.forEach((s, i) => (s.column = i));
+      const used = new Set(this.slots.map((x) => x.column));
+      let col = practice ? 0 : this.slots.length; if (practice) while (used.has(col)) col++;
+      this.slots.push({ carIndex: focus!, lapNum: fc!.lap!.currentLapNum, column: col, finishedAt: null });
+    }
+    if (focusFlying) return;
     if (this.slots.length >= max) return;
     const shown = new Set(this.slots.map((s) => s.carIndex));
     const candidates = state.cars.filter(
@@ -211,7 +227,7 @@ export class LapTimerDirector {
     const lap = car.lap;
     const sectorIdx = Math.min(2, Math.max(0, lap.sector));
     const lastSplit = t.splits[t.splits.length - 1] ?? null;
-    const inSplit = lastSplit !== null && (now - lastSplit.sessionTime) * 1000 < LAP_TIMER.splitHoldMs;
+    const inSplit = lastSplit !== null && (now - lastSplit.sessionTime) * 1000 < (practice ? LAP_TIMER.splitHoldMs : LAP_TIMER.qualiSplitHoldMs);
     const invalid = lap.currentLapInvalid !== 0;
     const sectors: LapTimerSectorVM[] = [0, 1, 2].map((i) => {
       const split = t.splits.find((p) => p.sector === i + 1);
@@ -230,13 +246,16 @@ export class LapTimerDirector {
       const purple = bestSectorAt(state, overall, lastSplit.sector, lastSplit.sessionTime, s.carIndex);
       const secDelta = Number.isFinite(purple) && purple > 0 && !invalid ? lastSplit.sectorMs - purple : null;
       const tone = sectors[lastSplit.sector - 1]!.status;
-      const bigDelta = practice && secDelta !== null;
-      const delta = bigDelta ? secDelta : cumDelta;
+      // 퀄리: 기준(세션 1위) 기록이 있으면 큰 숫자 자리에 그 1위의 같은 섹터까지 누적과의 차이를 보여 준다.
+      // 색은 빠르면 초록, 느리면 노랑이고 섹터 판정(보라 등)과는 따로 간다 (카타르 NORRIS S1 1290초: 보라 섹터에 초록 -0.079).
+      // 기준이 아직 없으면 그 섹터까지의 누적 시간(흰색) (카타르 ALONSO S1 457초: 31.424)
+      const bigDelta = practice ? secDelta !== null : cumDelta !== null && !invalid;
+      const delta = practice ? (bigDelta ? secDelta : cumDelta) : cumDelta;
       return {
         ...base,
         phase: 'split',
-        time: bigDelta ? formatDelta(secDelta!) : formatLapTime(lastSplit.cumulativeMs, 3),
-        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0, ...(bigDelta && tone !== 'none' ? { tone } : {}) },
+        time: bigDelta ? formatDelta(delta!) : formatLapTime(lastSplit.cumulativeMs, 3),
+        delta: delta === null ? null : { text: formatDelta(delta), faster: delta < 0, ...(practice && bigDelta && tone !== 'none' ? { tone } : {}) },
         bigDelta,
         reference: ref && refVM && refCum > 0 ? { time: formatLapTime(refCum, 3), name: refVM.name } : null,
         position: practice ? car.lap.carPosition || null : null,

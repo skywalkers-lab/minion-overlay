@@ -85,6 +85,8 @@ export interface OverlayOptions {
   duelStyle: 'battery' | 'china' | 'classic';
   /** 리더·카드 사진을 얼마나 위쪽(상반신)으로 자를지. 1 = 그대로 */
   photoBust: number;
+  /** 아래쪽 그래픽은 비추는 차(관전 차·플레이어 차) 위주: 배틀은 그 차가 낀 것만, 피트 타이머는 그 차만, 랩 타이머는 그 차가 플라잉 랩이면 다른 차를 새로 띄우지 않음 */
+  focusOnly: boolean;
 }
 
 /** 설정 창 '배치'에서 옮길 수 있는 그래픽 묶음. sel = 렌더러의 요소 id */
@@ -93,8 +95,10 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
   { id: 'lapTimer', label: '랩 타이머·결과 카드', sel: ['lapTimers', 'resultCard'], box: [388, 880, 1144, 150] },
   { id: 'banners', label: '알림 배너 (리더·페널티·패스티스트 랩·섹터)', sel: ['topBanner', 'sectorFlag'], box: [380, 30, 1160, 110] },
   { id: 'lapsToGo', label: 'LAPS TO GO', sel: ['lapsToGo'], box: [1540, 40, 330, 90] },
-  { id: 'pitTimer', label: '피트박스 타이머·SC 피트 손실', sel: ['pitStopTimer', 'scPitLoss'], box: [1583, 749, 247, 284] },
-  { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', sel: ['halo', 'liveSpeed'], box: [700, 300, 780, 460] },
+  { id: 'pitTimer', label: '피트박스 타이머·SC 피트 손실', sel: ['pitStopTimer', 'scPitLoss'], box: [1583, 495, 247, 538] },
+  // 헤일로와 속도 상자는 따로 옮긴다: 한 묶음일 때 헤일로를 내리면 속도 상자도 같이 내려가 MPH 줄이 화면 밖으로 잘렸다 (게임 녹화 2건, 약 127px)
+  { id: 'telemetry', label: '헤일로 HUD', sel: ['halo'], box: [700, 300, 780, 460] },
+  { id: 'liveSpeed', label: 'LIVE SPEED 상자', sel: ['liveSpeed'], box: [1586, 752, 244, 214] },
   { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
   { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
   { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1480, 560, 400, 300] },
@@ -103,7 +107,7 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9 };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
@@ -158,6 +162,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       onboardStyle: pick(o.onboardStyle, d.options.onboardStyle, ['halo', 'halo2', 'box'] as const),
       duelStyle: pick(o.duelStyle, d.options.duelStyle, ['battery', 'china', 'classic'] as const),
       photoBust: Math.round(num(o.photoBust, d.options.photoBust, 0.5, 1.2) * 100) / 100,
+      focusOnly: bool(o.focusOnly, d.options.focusOnly),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};

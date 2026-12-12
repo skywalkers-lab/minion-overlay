@@ -183,12 +183,13 @@ class Row {
     }
     const now = performance.now();
     // ▲▼: 레이스(06_tower_swap)·연습(FP3)만. 퀄리 중계에는 없음. 기록 없는 차, 세션 전환처럼 한꺼번에 바뀔 때는 생략
-    if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk) {
+    // 몬자 레이스 게임 녹화(f_00008·f_00094·f_00100): 풀네임 모드·배틀 행에서는 실제 중계처럼 순위 숫자를 그대로 둔다
+    if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk && t.mode !== 'names' && battle !== true) {
       this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
       this.fxUntil = now + 3000; // ▲▼ 약 3초 유지 (06_tower_swap)
     }
     this.prevPos = r.position;
-    const fx = this.fxUntil > now ? ` ${this.fxClass}` : '';
+    const fx = this.fxUntil > now && t.mode !== 'names' && battle !== true ? ` ${this.fxClass}` : '';
     if (this.mode !== t.mode) {
       // 모드 전환: 값·이름·타이어가 0.4초에 걸쳐 새로 떠오른다 (VymaxCore inertia 250/s, 처음 그릴 때는 생략)
       if (this.mode !== undefined) { this.li.classList.remove('mswap'); void this.li.offsetWidth; this.mswapUntil = now + 400; }
@@ -217,7 +218,8 @@ class Row {
         setTimeout(fit, 450); // 모드 전환 애니메이션(0.4초)이 끝난 뒤 다시 잰다
       }
     }
-    this.pit.hidden = !(r.inPit && !r.out) || !!r.sideTag || r.value?.kind === 'pit' || r.value?.kind === 'tyre'; // 타이어 모드는 가운데 타이어 글자와 겹치므로 PIT 표시를 숨긴다
+    // 이름 옆 작은 PIT 글자는 실제 중계에 없다 (사용자 지적 2026-12-12, 레이스 PIT STOPS 모드의 BOT). 피트는 퀄리·연습 P 탭, 레이스 간격 모드의 IN PIT 칸으로만 보인다
+    this.pit.hidden = true;
     const badges = r.badges ?? [];
     const bkey = badges.map((b) => b.kind + (b.text ?? '')).join('|');
     if (bkey !== this.bdgKey) {
@@ -292,14 +294,27 @@ function renderStatus(s) {
 }
 
 // 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
-let towerShown = false, towerTimer = 0, lastTowerClock = null;
+let towerShown = false, towerTimer = 0, lastTowerClock = null, lastTowerRows = 0;
 function setTowerVisible(on, rowCount) {
   const tower = $('tower');
+  const prevRows = lastTowerRows;
+  lastTowerRows = rowCount;
+  // 퀄리 단계 사이 헤더만 → 목록이 생길 때 (카타르 Q2 11:17 → 10:52, 04_tower_quali와 같은 '헤더가 있는 채' 등장)
+  if (on && towerShown && prevRows === 0 && rowCount > 0 && lastTowerClock) {
+    clearTimeout(towerTimer);
+    tower.style.setProperty('--n', rowCount);
+    tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head');
+    void tower.offsetWidth;
+    tower.classList.add('intro', 'q-intro', 'keep-head');
+    requestAnimationFrame(() => tower.style.setProperty('--rows-h', `${tower.querySelector('.rows')?.offsetHeight || rowCount * 39}px`));
+    towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head'), 2500);
+    return;
+  }
   if (on === towerShown) return;
   towerShown = on;
   clearTimeout(towerTimer);
   tower.style.setProperty('--n', rowCount);
-  tower.classList.remove('intro', 'outro');
+  tower.classList.remove('intro', 'outro', 'keep-head');
   void tower.offsetWidth;
   if (on) {
     tower.hidden = false;
@@ -321,7 +336,10 @@ function setTowerVisible(on, rowCount) {
 // 진입: 흰 와이프 12f → (15f 뒤) 헤더가 내려오고 간격이 벌어짐 → 갭 칸 채움. 해제: 갭 칸 접힘·헤더 제거 → 흰 행이 붙은 채 32f → 사선으로 걷힘 15f
 const BATTLE_OPEN_AFTER = 330, BATTLE_UNWIPE_AT = 870, BATTLE_DONE_AT = 1120; // 08 enter 실측(25fps 녹화 비교): 갭 칸은 와이프 뒤 ≈0.33s에 열림
 let battleSince = 0, battleEndedAt = 0, lastBattle = null;
+const battleKey = (b) => `${b.from ?? 0}:${b.count}`;
 function battlePhase(bt, now) {
+  // 다른 배틀로 바뀌면(몬자 게임 녹화 204s: 14TH → 3RD) 옛 배틀을 먼저 끝까지 해제하고 나서 새 배틀을 연다. 바로 바꾸면 두 배틀 칸이 0.3초 겹쳤다
+  if (bt && lastBattle && battleKey(bt) !== battleKey(lastBattle)) bt = null;
   if (bt) {
     if (!lastBattle || battleEndedAt) { battleSince = now; battleEndedAt = 0; }
     lastBattle = bt;
@@ -347,7 +365,10 @@ setInterval(() => {
 }, 500);
 
 function render(vm) {
-  const t = vm.tower;
+  let t = vm.tower;
+  const bp = battlePhase(t.battle, performance.now());
+  // 옛 배틀을 해제하는 동안 새 배틀은 아직 없는 것처럼 그린다 (선두 배틀이면 제목 줄도)
+  if (t.battle && bp.bt !== t.battle) t = { ...t, battle: null, modeTitle: (t.battle.from ?? 0) === 0 ? null : t.modeTitle };
   const tower = $('tower');
   lastTowerClock = t.clock;
   setTowerVisible(!!t.visible, t.rows.length);
@@ -380,7 +401,6 @@ function render(vm) {
     if (t.status) renderStatus(t.status);
   }
   const now = performance.now();
-  const bp = battlePhase(t.battle, now);
   // 배틀 헤더는 간격이 벌어질 때 함께 내려온다
   const title = t.battle ? (bp.open ? t.modeTitle ?? '' : '') : bp.bt ? '' : t.modeTitle ?? '';
   if (title !== lastTitle) {
@@ -611,9 +631,11 @@ function ltSetTime(slot, s) {
     if (cur && cur.textContent !== s.time) cur.textContent = s.time;
     return;
   }
-  // 단계가 바뀌면 세로 롤 (랩 완료는 내려앉기)
-  for (const old of [...box.children]) { old.className = 'out'; setTimeout(() => old.remove(), 320); }
-  const n = el('span', 'in', s.time);
+  // 단계가 바뀌면 세로 롤 (랩 완료는 내려앉기). 섹터 표시가 끝나고 달리는 시간으로 돌아갈 때는 반대로 위로 롤
+  // (카타르 퀄리 NORRIS S2 1314초: [델타 / 타이머] 릴이 내려왔다가 약 5초 뒤 다시 올라감, 각 9f)
+  const up = slot.phase === 'split' && s.phase === 'running';
+  for (const old of [...box.children]) { old.className = up ? 'out up' : 'out'; setTimeout(() => old.remove(), 320); }
+  const n = el('span', up ? 'in up' : 'in', s.time);
   box.append(n);
 }
 
@@ -1371,10 +1393,16 @@ function renderBattleForecast(f) {
     const gap = el('div', 'bf-gap');
     mid.append(el('div', 'bf-in', 'BATTLE IN'), laps, gap);
     const a = bfSide(f.cars[0], 'a'), b = bfSide(f.cars[1], 'b');
-    root.append(bg, title, el('i', 'bf-bar'), mid, a.pos, a.name, b.pos, b.name);
+    // V 단계 (멕시코 3540s): 앞차 팀 색이 왼쪽에서 사선까지, 뒤차 팀 색이 사선에서 오른쪽으로 옅어짐, 가운데 큰 V, 머리 줄 오른쪽 흰 'powered by aws' 탭
+    root.style.setProperty('--ca', f.cars[0].teamColor); root.style.setProperty('--cb', f.cars[1].teamColor);
+    const vs = el('div', 'bf-vs'); vs.append(el('i', 'ha'), el('i', 'hb'), el('b', 'v', 'V'));
+    const aws = el('div', 'bf-aws'); aws.append(el('span', null, 'powered by'));
+    const ai = el('img'); ai.src = '/assets/brand/sponsors/aws.png'; ai.onerror = () => { ai.replaceWith(el('b', null, 'aws')); }; aws.append(ai);
+    root.append(bg, vs, title, el('i', 'bf-bar'), aws, mid, a.pos, a.name, b.pos, b.name);
     layer.append(root);
     bfCur = { id: f.id, el: root, tn, ln, lw, gap, sides: [a, b] };
   }
+  bfCur.el.classList.toggle('intro', !!f.intro);
   setText(bfCur.tn, `${f.position}${ordSuffix(f.position)}`);
   setText(bfCur.ln, String(f.laps));
   setText(bfCur.lw, f.laps === 1 ? 'LAP' : 'LAPS');
@@ -1584,31 +1612,56 @@ function renderPitWindow(w) {
 }
 
 // ───────── PIT STOP TIMER (멕시코 레이스 실측: 오른쪽 아래, 순위·로고·성 / IN PIT·STOP 시간) ─────────
-let pstCur = null;
-function renderPitStopTimer(p) {
+// 최대 4개를 세로로 쌓는다: 새 타이머는 맨 아래, 기존 타이머는 위로 밀려 올라간다 (FLIP로 미끄러지게)
+const pstCards = new Map(); // id → { el, label, time, pos }
+function pstMake(p) {
+  const root = el('div', 'pst');
+  root.style.setProperty('--team', p.teamColor);
+  const head = el('div', 'pst-head');
+  const logo = el('span', 'pst-logo');
+  if (teamLogoOk.get(p.teamKey)) { const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); } else logo.append(el('i', 'chip'));
+  head.append(el('b', 'pst-pos', String(p.position)), logo, el('span', 'pst-name', p.lastName));
+  const body = el('div', 'pst-body');
+  body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));
+  root.append(head, body);
+  root.classList.toggle('final', /\.\d{3}$/.test(p.time));
+  return { el: root, label: body.querySelector('.pst-label'), time: body.querySelector('.pst-time'), pos: head.querySelector('.pst-pos') };
+}
+function renderPitStopTimer(list) {
   const layer = $('pitStopTimer');
-  if (pstCur && (!p || p.id !== pstCur.id)) { const old = pstCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); pstCur = null; }
-  if (!p) return;
-  if (!pstCur) {
-    const root = el('div', 'pst');
-    root.style.setProperty('--team', p.teamColor);
-    const head = el('div', 'pst-head');
-    const logo = el('span', 'pst-logo');
-    if (teamLogoOk.get(p.teamKey)) { const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); } else logo.append(el('i', 'chip'));
-    head.append(el('b', 'pst-pos', String(p.position)), logo, el('span', 'pst-name', p.lastName));
-    const body = el('div', 'pst-body');
-    body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));
-    root.append(head, body);
-    layer.append(root);
-    pstCur = { id: p.id, el: root, label: body.querySelector('.pst-label'), time: body.querySelector('.pst-time'), pos: head.querySelector('.pst-pos') };
+  const items = list ?? [];
+  const ids = new Set(items.map((p) => p.id));
+  const before = new Map();
+  for (const [id, c] of pstCards) before.set(id, c.el.getBoundingClientRect().top);
+  let changed = false;
+  for (const [id, c] of pstCards) {
+    if (ids.has(id)) continue;
+    // 퇴장: 흐름에서 빼서 제자리에서 페이드 (남은 타이머는 아래로 내려와 빈자리를 메운다)
+    const old = c.el; const bottom = layer.clientHeight - old.offsetTop - old.offsetHeight;
+    old.style.position = 'absolute'; old.style.bottom = `${bottom}px`; old.style.left = '0';
+    old.classList.add('leaving'); setTimeout(() => old.remove(), 220);
+    pstCards.delete(id); changed = true;
   }
-  if (pstCur.label.dataset.v !== p.label) {
-    pstCur.label.dataset.v = p.label;
-    pstCur.label.innerHTML = p.label === 'STOP TIME' ? 'STOP<br>TIME' : 'IN PIT';
-    pstCur.el.classList.toggle('stop', p.label === 'STOP TIME');
+  for (const p of items) {
+    let c = pstCards.get(p.id);
+    // 순서는 바뀌지 않는다 (새 타이머만 맨 아래에 붙음). 이미 있는 노드를 다시 붙이면 등장 애니메이션이 다시 돈다
+    if (!c) { c = pstMake(p); pstCards.set(p.id, c); layer.append(c.el); changed = true; }
+    if (c.label.dataset.v !== p.label) {
+      c.label.dataset.v = p.label;
+      c.label.innerHTML = p.label === 'STOP TIME' ? 'STOP<br>TIME' : 'IN PIT';
+      c.el.classList.toggle('stop', p.label === 'STOP TIME');
+    }
+    if (c.time.textContent !== p.time) { c.time.textContent = p.time; c.el.classList.toggle('final', /\.\d{3}$/.test(p.time)); }
+    const pos = String(p.position); if (c.pos.textContent !== pos) c.pos.textContent = pos;
   }
-  if (pstCur.time.textContent !== p.time) { pstCur.time.textContent = p.time; pstCur.el.classList.toggle('final', /\.\d{3}$/.test(p.time)); }
-  const pos = String(p.position); if (pstCur.pos.textContent !== pos) pstCur.pos.textContent = pos;
+  if (!changed) return;
+  for (const [id, c] of pstCards) {
+    const was = before.get(id);
+    if (was === undefined) continue;
+    const dy = was - c.el.getBoundingClientRect().top;
+    if (Math.abs(dy) < 0.5) continue;
+    c.el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
 }
 
 // ───────── PIT STOPS +12s TIME LOST UNDER SC / VSC (멕시코 7랩 실측, 피트 스톱 타이머 자리) ─────────

@@ -36,6 +36,10 @@ export const RACE_GRAPHICS = {
   battleOnMs: 1000,
   battleOffMs: 1500,
   battleArmMs: 3000,
+  /** 다른 자리 배틀로 갈아타기 전 최소 유지 (몬자 게임 녹화: 2랩 BATTLE FOR 14TH가 몇 초 만에 3RD로 바뀜. 실제는 한 번 띄우면 오래 유지) */
+  battleMinHoldMs: 20000,
+  /** BATTLE FOR 예측 카드의 V 단계 길이 (추정값: 멕시코 10초 스틸 3540s V → 3550s BATTLE IN, 정확한 전환 시점은 미측정) */
+  forecastIntroMs: 4000,
   fastestLapHoldMs: 6500,
   battleCardHoldMs: 8000,
   battleCardDelayMs: 3000,
@@ -58,6 +62,12 @@ export const RACE_GRAPHICS = {
   raceControlShortHoldMs: 5000,
   /** 같은 두 차의 접촉은 이 시간 안에 다시 알리지 않는다 */
   collisionCooldownMs: 30000,
+  /**
+   * 게임은 살짝 닿기만 해도 COLL을 보낸다 (2026-12-12 카타르 게임 녹화: 거의 모든 장면에 조사 배너).
+   * 그래서 접촉만으로 조사 배너를 여는 것은 비추는 차가 낀 접촉뿐이고, 그것도 이 간격에 한 번.
+   * 다른 접촉은 collisionPenaltyWindowMs 안에 처벌이 나올 때만 조사 → 처벌 연출로 보여준다.
+   */
+  collisionInvestigationGapMs: 90000,
   /** 드라이버 경고 태그 (OFF TRACK 2346초, STOPPED 2606초) */
   alertHoldMs: 4500,
   /** 네 바퀴가 모두 트랙 밖(잔디·자갈·모래 등)에 이만큼 있으면 OFF TRACK */
@@ -174,6 +184,7 @@ export class RaceGraphicsDirector {
   private battleSince: number | null = null;
   /** 배틀 앞차 순위 (1 = 선두 배틀) */
   private battleFrom = 1;
+  private battleShownAt: number | null = null;
   private duel: { key: string; cars: [number, number]; since: number; seq: number; shown: boolean; shownAt: number; offSince: number | null } | null = null;
   /** 내려간 쌍 → 다시 띄울 수 있는 시각 */
   private duelCool = new Map<string, number>();
@@ -185,6 +196,9 @@ export class RaceGraphicsDirector {
   private cardDue: { pair: [number, number]; due: number; speed?: boolean } | null = null;
   private cardSeq = 0;
   private lastCollision = new Map<string, number>();
+  /** 조사 배너 없이 기억만 해 둔 접촉 (처벌이 따라오면 그 접촉 제목으로 조사를 연다) */
+  private quietCollisions: { cars: number[]; title: string; lap: number; at: number }[] = [];
+  private lastCollisionInv = -Infinity;
   private offSince = new Map<number, number>();
   private lastOffAlert = new Map<number, number>();
   /** 차별 랩 시작 순간의 앞차 간격 기록 (배틀 예고용) */
@@ -196,7 +210,7 @@ export class RaceGraphicsDirector {
   private invs: Investigation[] = [];
   private invSeq = 0;
 
-  build(state: RaceState, focus: number | null = null, duelMode = true): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
+  build(state: RaceState, focus: number | null = null, duelMode = true, focusOnly = false): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.leader = null;
@@ -217,7 +231,7 @@ export class RaceGraphicsDirector {
       this.cardPair = null;
       this.card = null;
       this.cardDue = null;
-      this.lastCollision.clear();
+      this.lastCollision.clear(); this.quietCollisions = []; this.lastCollisionInv = -Infinity;
       this.offSince.clear();
       this.lastOffAlert.clear();
       this.gapLog.clear();
@@ -266,7 +280,15 @@ export class RaceGraphicsDirector {
           this.lastCollision.set(key, e.sessionTime);
           if (STEWARDS.enabled) {
             const lap = state.cars[d.vehicle1Idx]?.lap?.currentLapNum ?? 0;
-            this.openInvestigation([d.vehicle1Idx, d.vehicle2Idx], 'collision', `${a}, ${b} INCIDENT`, lap, 'COLLISION', e.sessionTime);
+            const cars = [d.vehicle1Idx, d.vehicle2Idx];
+            const focusHit = focus !== null && cars.includes(focus);
+            if (focusHit && (e.sessionTime - this.lastCollisionInv) * 1000 >= RACE_GRAPHICS.collisionInvestigationGapMs) {
+              this.lastCollisionInv = e.sessionTime;
+              this.openInvestigation(cars, 'collision', `${a}, ${b} INCIDENT`, lap, 'COLLISION', e.sessionTime);
+            } else {
+              this.quietCollisions = this.quietCollisions.filter((q) => (e.sessionTime - q.at) * 1000 <= STEWARDS.collisionPenaltyWindowMs);
+              this.quietCollisions.push({ cars, title: `${a}, ${b} INCIDENT`, lap, at: e.sessionTime });
+            }
           } else rc(`${a}, ${b} INCIDENT`, 'COLLISION - NOTED');
         }
       }
@@ -357,9 +379,12 @@ export class RaceGraphicsDirector {
 
     const battle = this.battle(state, order, now, focus);
     // 하단 가운데는 한 번에 하나: 배터리 카드 모드에서는 고전 두 카드·속도 카드를 띄우지 않는다
-    const battleCard = duelMode ? this.battleCard(state, order, false, now) : this.battleCard(state, order, !!battle, now);
-    const batteryDuel = duelMode ? this.batteryDuel(state, order, focus, now, !!this.forecast) : null;
-    const battleForecast = this.battleForecast(state, order, focus, now, !!(battleCard || batteryDuel || this.cardDue));
+    // focusOnly: 아래쪽 배틀 그래픽은 비추는 차가 낀 쌍만 (선두 쌍 대신 띄우지 않는다)
+    const only = focusOnly && focus !== null ? focus : null;
+    const leadPairHasFocus = only === null || (order[0]?.index === only || order[1]?.index === only);
+    const battleCard = duelMode ? this.battleCard(state, order, false, now) : this.battleCard(state, order, !!battle && leadPairHasFocus, now);
+    const batteryDuel = duelMode ? this.batteryDuel(state, order, focus, now, !!this.forecast, only !== null) : null;
+    const battleForecast = this.battleForecast(state, order, focus, now, !!(battleCard || batteryDuel || this.cardDue), only !== null);
     return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle, battleCard, batteryDuel, battleForecast };
   }
 
@@ -368,7 +393,7 @@ export class RaceGraphicsDirector {
    * 같은 앞차 기준 최근 forecastWindowLaps 랩 동안 줄어든 평균 속도로 1초 안까지 남은 랩을 낸다.
    * 기준 차가 낀 쌍을 먼저, 없으면 가장 빨리 붙는 쌍. 하단 배틀 카드가 떠 있으면 기다린다.
    */
-  private battleForecast(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, bottomBusy: boolean): BattleForecastVM | null {
+  private battleForecast(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, bottomBusy: boolean, focusOnly = false): BattleForecastVM | null {
     const G = RACE_GRAPHICS;
     for (let i = 1; i < order.length; i++) {
       const car = order[i]!, ahead = order[i - 1]!;
@@ -394,6 +419,7 @@ export class RaceGraphicsDirector {
         this.bottomFreeAt = Math.max(this.bottomFreeAt, now + G.bottomGapMs / 1000);
       } else {
         f.vm.gap = `+${(b!.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}s`;
+        f.vm.intro = (now - f.since) * 1000 < G.forecastIntroMs;
         return f.vm;
       }
     }
@@ -417,7 +443,9 @@ export class RaceGraphicsDirector {
       const laps = Math.ceil((gapMs / 1000 - G.battleOnMs / 1000) / rate);
       const remaining = total - b.lap!.currentLapNum;
       if (laps < 1 || laps > G.forecastMaxLaps || laps > remaining) continue;
-      cands.push({ a, b, laps, focus: focus !== null && (a.index === focus || b.index === focus) });
+      const hasFocus = focus !== null && (a.index === focus || b.index === focus);
+      if (focusOnly && !hasFocus) continue;
+      cands.push({ a, b, laps, focus: hasFocus });
     }
     if (!cands.length) return null;
     cands.sort((x, y) => Number(y.focus) - Number(x.focus) || x.laps - y.laps || x.a.lap!.carPosition - y.a.lap!.carPosition);
@@ -429,6 +457,7 @@ export class RaceGraphicsDirector {
       laps: c.laps,
       gap: `+${(c.b.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}s`,
       cars: [forecastDriver(c.a), forecastDriver(c.b)],
+      intro: true,
     };
     this.forecast = { vm, since: now, pair: [c.a.index, c.b.index] };
     return vm;
@@ -495,6 +524,12 @@ export class RaceGraphicsDirector {
       && (x.cause === 'penalty' || (at - x.openedAt) * 1000 <= STEWARDS.collisionPenaltyWindowMs));
     const p = { carIndex: car, penalty, infringement };
     if (open) { open.penalties.push(p); return; }
+    const coll = this.quietCollisions.find((q) => q.cars.includes(car) && at - q.at >= 0 && (at - q.at) * 1000 <= STEWARDS.collisionPenaltyWindowMs);
+    if (coll) {
+      this.quietCollisions = this.quietCollisions.filter((q) => q !== coll);
+      this.openInvestigation(coll.cars, 'collision', coll.title, coll.lap, 'COLLISION', coll.at).penalties.push(p);
+      return;
+    }
     const pt = state.cars[car]?.participant;
     if (!pt) { this.queue.push({ kind: 'penalty', due: at, ...p }); return; }
     const inv = this.openInvestigation([car], 'penalty', displaySurname(pt.name), lapNum || (state.cars[car]?.lap?.currentLapNum ?? 0), infringement, at);
@@ -569,6 +604,9 @@ export class RaceGraphicsDirector {
       if (want === null && gapBehind(1) <= thr(1)) want = 1;
     }
     const cur = this.battleOn ? this.battleFrom : null;
+    if (cur !== null && want !== null && want !== cur && this.battleShownAt !== null && (now - this.battleShownAt) * 1000 < RACE_GRAPHICS.battleMinHoldMs) {
+      want = gapBehind(cur) <= RACE_GRAPHICS.battleOffMs ? cur : null;
+    }
     if (!usable) {
       this.battleOn = false;
       this.battleSince = null;
@@ -576,7 +614,7 @@ export class RaceGraphicsDirector {
       if (this.battleSince === null) this.battleSince = now;
       if ((now - this.battleSince) * 1000 >= RACE_GRAPHICS.battleArmMs) {
         this.battleOn = want !== null;
-        if (want !== null) this.battleFrom = want;
+        if (want !== null) { this.battleFrom = want; this.battleShownAt = now; }
         this.battleSince = null;
       }
     } else {
@@ -600,7 +638,7 @@ export class RaceGraphicsDirector {
    * 기준 차(강조·관전·플레이어)가 앞차(없으면 뒤차)와 1초 안이면 그 쌍, 아니면 선두 쌍.
    * duelArmMs 동안 이어지면 뜨고, 간격이 벌어지거나 duelMaxMs가 지나면 내려간다. 앞차가 왼쪽.
    */
-  private batteryDuel(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, forecastOn: boolean): BatteryDuelVM | null {
+  private batteryDuel(state: RaceState, order: RaceState['cars'], focus: number | null, now: number, forecastOn: boolean, focusOnly = false): BatteryDuelVM | null {
     const G = RACE_GRAPHICS;
     const sc = state.session?.safetyCarStatus ?? 0;
     const usable = sc === SafetyCarStatus.None && !!order[0] && order[0].lap!.currentLapNum >= 2 && !state.redFlag.active;
@@ -642,7 +680,7 @@ export class RaceGraphicsDirector {
     const fpos = focus !== null ? order.findIndex((c) => c.index === focus) + 1 : 0;
     if (fpos > 1 && ok(fpos - 1)) from = fpos - 1;
     else if (fpos >= 1 && ok(fpos)) from = fpos;
-    else if (ok(1)) from = 1;
+    else if (!focusOnly && ok(1)) from = 1;
     if (from === null) { this.duel = null; return null; }
     const a = order[from - 1]!, b = order[from]!;
     const key = pairKey(a.index, b.index);

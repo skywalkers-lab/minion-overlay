@@ -9,6 +9,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
+const { createUpdater } = require('./updater.cjs');
 
 const argv = process.argv.slice(2);
 const arg = (name, def) => { const i = argv.indexOf(`--${name}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : def; };
@@ -147,6 +148,7 @@ function updateTray() {
     { label: overlayWin ? '오버레이 끄기' : '오버레이 시작', click: () => (overlayWin ? stopOverlay() : startOverlay()) },
     { label: overlayVisible ? '오버레이 숨기기 (Ctrl+Alt+O)' : '오버레이 보이기 (Ctrl+Alt+O)', enabled: !!overlayWin, click: toggleOverlay },
     { type: 'separator' },
+    ...(updater.isReady() ? [{ label: `v${updater.state().latest}로 업데이트하고 다시 시작`, click: () => { if (updater.apply(true)) { app.isQuitting = true; app.quit(); } } }] : []),
     { label: '종료', click: () => { app.isQuitting = true; app.quit(); } },
   ]));
 }
@@ -162,6 +164,23 @@ ipcMain.handle('assets:pickFolder', async () => {
 });
 ipcMain.handle('app:version', () => require(path.join(root, 'package.json')).version);
 
+// 앱 안 업데이트 (desktop/updater.cjs): GitHub 최신 릴리즈를 받아 두었다가 앱을 닫을 때 바꿔 끼운다
+const updater = createUpdater({
+  app,
+  version: require(path.join(root, 'package.json')).version,
+  onChange: (st) => {
+    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('update:state', st);
+    if (st.status === 'ready' && tray && !updater._told) {
+      updater._told = true;
+      try { tray.displayBalloon({ title: 'MINION Overlay', content: `새 버전 v${st.latest}을 받았습니다. 앱을 닫으면 자동으로 적용됩니다.` }); } catch {}
+      updateTray();
+    }
+  },
+});
+ipcMain.handle('update:state', () => updater.state());
+ipcMain.handle('update:check', () => updater.check());
+ipcMain.handle('update:apply', () => { if (updater.apply(true)) { app.isQuitting = true; app.quit(); return true; } return false; });
+
 app.whenReady().then(async () => {
   await ensureServer();
   createSettings();
@@ -171,6 +190,7 @@ app.whenReady().then(async () => {
   tray.setToolTip('MINION Overlay');
   tray.on('click', showSettings);
   updateTray();
+  if (!arg('selftest', null)) updater.start();
   // 점검용: --selftest <폴더> 이면 설정 창과 오버레이 창을 그림으로 저장하고 끝낸다
   const st = arg('selftest', null);
   if (st) {
@@ -188,7 +208,11 @@ app.whenReady().then(async () => {
   }
 });
 
-app.on('before-quit', () => { app.isQuitting = true; });
+app.on('before-quit', () => {
+  app.isQuitting = true;
+  // 받아 둔 업데이트가 있으면 닫을 때 적용한다 (다시 실행은 하지 않음)
+  if (updater.isReady()) updater.apply(false);
+});
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   if (server) { try { if (process.platform === 'win32') spawn('taskkill', ['/pid', String(server.pid), '/t', '/f']); else server.kill(); } catch {} }

@@ -14,6 +14,11 @@ export function qualiStage(sessionType: number | undefined): 1 | 2 | 3 | null {
   }
 }
 
+/** 폴 포지션이 정해지는 마지막 단계 (Q3, 원샷·스프린트 슛아웃 마지막). */
+export function isPoleStage(sessionType: number | undefined): boolean {
+  return qualiStage(sessionType) === 3 || sessionType === 8 || sessionType === 9 || sessionType === 13 || sessionType === 14;
+}
+
 /**
  * 다음 단계로 올라가는 마지막 순위 (이 순위 다음부터 탈락 구역). 계산 값.
  * Q2 진출은 10대 고정이고, 나머지를 Q1·Q2에서 반씩 탈락시킨다 (22대 → 16, 10 / 20대 → 15, 10).
