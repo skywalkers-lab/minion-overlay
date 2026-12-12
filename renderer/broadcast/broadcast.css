@@ -342,6 +342,11 @@ body.has-brand-logo .brand-fallback { display: none; }
 
 .lt-main { position: relative; height: 58px; padding-top: 4px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 14px; transition: padding .2s; }
 .lt-slot.has-ref .lt-main { justify-content: flex-start; padding-left: 46px; }
+/* 퀄리 3칸 + 1분 넘는 섹터 누적(1:02.099) + 델타 + 기준 열이면 칸이 모자라 큰 시간이 잘렸다 (인게임 퀄리 340초 '1:0(').
+   시간은 줄이지 않는다. 델타가 기준과의 차이를 말해 주므로 델타가 있는 동안은 기준 열을 접고 시간+델타를 가운데에 둔다 */
+.lt-time { flex: none; }
+.lt-slot.has-ref .lt-main:has(> .lt-delta:not(:empty)) { justify-content: center; padding-left: 9px; }
+.lt-slot.has-ref .lt-main:has(> .lt-delta:not(:empty)) > .lt-ref { display: none; }
 .lt-time { position: relative; height: 42px; display: inline-grid; overflow: hidden; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 39px; letter-spacing: -.04em; transform: scaleX(.9); transform-origin: 0 50%; text-align: center; white-space: nowrap; }
 .lt-slot:not(.has-ref) .lt-time { transform-origin: 50% 50%; }
 .lt-time span { grid-area: 1 / 1; line-height: 44px; }
