@@ -1101,8 +1101,10 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
    주황 숫자 76px + LAPS 45px, 흰 간격 39px. 양옆 순위 79px 주황 + 접미사 38px, 이름 37px 흰색 / 성 51px 팀 색.
    등장: 가운데에서 폭이 열림(폭×2/초 = 0.5초 선형) + 투명도 0→100 (200/초 = 0.5초). 퇴장은 거꾸로.
    바탕 사선 줄무늬(Franja)는 3.5초마다 기울기가 바뀌고 4% 불투명 */
-.bf-layer { position: absolute; left: 359px; top: 770px; width: 1202px; height: 264px; transform: scale(.75); transform-origin: 50% 100%; }
-.bf { position: absolute; inset: 0; color: #fff; font-family: 'Display', sans-serif; overflow: hidden;
+/* 멕시코 실측(f_00354–355): 카드 560–1360 × 860–1032 (800×172, 가운데 x960). 원본 1202×264 → ×0.6656.
+   줄이는 건 안쪽 .bf에서 한다: 레이어에 transform을 두면 설정 '배치'의 크기 조절이 transform-origin을 바꿔 카드가 왼쪽으로 밀렸다 (몬자 게임 녹화 약 100px) */
+.bf-layer { position: absolute; left: 359px; top: 768px; width: 1202px; height: 264px; }
+.bf { position: absolute; inset: 0; color: #fff; font-family: 'Display', sans-serif; overflow: hidden; transform: scale(.6656); transform-origin: 50% 100%;
   animation: bf-in 500ms linear both; }
 .bf.leaving { animation: bf-out 500ms linear both; }
 @keyframes bf-in { from { clip-path: inset(0 50% 0 50%); opacity: 0; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
