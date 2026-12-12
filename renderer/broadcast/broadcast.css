@@ -1479,13 +1479,13 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .did { transition: transform 270ms cubic-bezier(.4,0,.2,1); }
 .did.morph-pre { transform: translateX(157px); } /* 차 번호 카드로 먼저 (가운데 맞춤), 약 2.8초 뒤 레이스 스토리로 넓어진다 */
 .did-info.gone { position: absolute; right: 0; top: 0; animation: did-out 220ms linear both; }
-.did-info.k-story { width: 330px; padding-right: 31px; box-sizing: content-box; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 2px; }
+.did-info.k-story { width: 330px; padding-right: 33px; box-sizing: content-box; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 2px; }
 /* Race Story.mp4 (사용자 2026-12-12) 실측, 판 793×88 기준: RACE STORY 대문자 y7–19 / STARTED: y46–59 / 숫자 KH 굵게 높이 37 (y36–73), TH 17 (y39–56) */
 .did-info.k-story .hd { color: #e2dc3a; font-size: 18.5px; line-height: 20px; margin-top: 3px; transform: translateX(22px); }
 .did-info.k-story .did-st { display: flex; align-items: flex-start; white-space: nowrap; margin-top: 0; height: 60px; }
 .did-info.k-story .did-st .lab { font-size: 19px; line-height: 20px; margin-top: 19px; margin-right: 7px; }
 .did-info.k-story .did-st b { font-family: 'Position', 'Display'; font-weight: 700; font-size: 56px; line-height: 52px; margin-top: 9px; transform: scaleX(.9) scaleY(.97); transform-origin: 0 50%; margin-right: -3px; } /* AE: 순위 숫자 KH Interference Bold */
-.did-info.k-story .did-st sup { font-family: 'Position', 'Display'; font-weight: 700; font-size: 26px; line-height: 20px; margin: 15px 0 0 1px; transform: scaleX(.85); transform-origin: 0 50%; }
+.did-info.k-story .did-st sup { font-family: 'Display', sans-serif; font-weight: 700; font-size: 24px; line-height: 20px; margin: 14px -6px 0 1px; transform: scaleX(.74); letter-spacing: 1px; transform-origin: 0 50%; }
 .did-info.k-story .did-st .gap { margin-left: 33px; }
 .did.gb { --w: 1002px; }
 .did.gb .did-plate { width: 1002px; height: 87px; }
@@ -1523,7 +1523,7 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .cl-layer { position: absolute; right: 360px; top: 984px; }
 .cl { display: flex; align-items: flex-end; gap: 9px; color: rgba(232, 230, 236, .92); text-shadow: 0 0 6px rgba(0,0,0,.35); white-space: nowrap; animation: cl-in 100ms linear both; }
 .cl .w { font-family: 'Display', sans-serif; font-weight: 400; font-size: 27px; line-height: 27px; letter-spacing: .03em; -webkit-text-stroke: .9px currentColor; }
-.cl .n { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 64px; line-height: 46px; }
+.cl .n { font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 64px; line-height: 46px; letter-spacing: 3px; text-shadow: 2.6px 0.0px 0 currentColor, 2.4px 1.0px 0 currentColor, 1.8px 1.8px 0 currentColor, 1.0px 2.4px 0 currentColor, 0.0px 2.6px 0 currentColor, -1.0px 2.4px 0 currentColor, -1.8px 1.8px 0 currentColor, -2.4px 1.0px 0 currentColor, -2.6px 0.0px 0 currentColor, -2.4px -1.0px 0 currentColor, -1.8px -1.8px 0 currentColor, -1.0px -2.4px 0 currentColor, -0.0px -2.6px 0 currentColor, 1.0px -2.4px 0 currentColor, 1.8px -1.8px 0 currentColor, 2.4px -1.0px 0 currentColor; } /* 녹화 숫자 = KH Regular 모양(6 위가 열린 갈고리, 7 아래 발)을 굵게 */
 .cl.leaving { animation: cl-out 120ms linear both; }
 @keyframes cl-in { from { clip-path: inset(0 100% 0 0); opacity: .6; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 @keyframes cl-out { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 100% 0 0); } }
