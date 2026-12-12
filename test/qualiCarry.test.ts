@@ -39,8 +39,12 @@ test('퀄리 단계 사이: Q1 끝 풀네임 최종 순서, 기록이 비어도 
   c = tr.update(s);
   assert.equal(c?.kind, 'final');
   assert.equal(buildTower(s, defaultTowerControls, undefined, null, undefined, c).rows[0]?.displayName, 'COLAPINTO');
-  // Q2 시작, 기록 없음 → Q1 진출자만 (12대: 컷 11)
+  // Q2 시작, 모두 차고 → 헤더만 (카타르 Q2 14:12)
   s = state(6, 900, NAMES.map(() => null));
+  s.cars.forEach((car: any) => { car.lap.driverStatus = 0; });
+  assert.equal(tr.update(s)?.kind, 'header');
+  // 한 대가 플라잉 랩 → Q1 진출자 풀네임 목록 (12대: 컷 11, 카타르 Q2 10:52)
+  s.cars[0].lap.driverStatus = 1;
   c = tr.update(s);
   assert.equal(c?.kind, 'next');
   t = buildTower(s, defaultTowerControls, undefined, null, undefined, c);

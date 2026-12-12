@@ -293,14 +293,27 @@ function renderStatus(s) {
 }
 
 // 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
-let towerShown = false, towerTimer = 0, lastTowerClock = null;
+let towerShown = false, towerTimer = 0, lastTowerClock = null, lastTowerRows = 0;
 function setTowerVisible(on, rowCount) {
   const tower = $('tower');
+  const prevRows = lastTowerRows;
+  lastTowerRows = rowCount;
+  // 퀄리 단계 사이 헤더만 → 목록이 생길 때 (카타르 Q2 11:17 → 10:52, 04_tower_quali와 같은 '헤더가 있는 채' 등장)
+  if (on && towerShown && prevRows === 0 && rowCount > 0 && lastTowerClock) {
+    clearTimeout(towerTimer);
+    tower.style.setProperty('--n', rowCount);
+    tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head');
+    void tower.offsetWidth;
+    tower.classList.add('intro', 'q-intro', 'keep-head');
+    requestAnimationFrame(() => tower.style.setProperty('--rows-h', `${tower.querySelector('.rows')?.offsetHeight || rowCount * 39}px`));
+    towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head'), 2500);
+    return;
+  }
   if (on === towerShown) return;
   towerShown = on;
   clearTimeout(towerTimer);
   tower.style.setProperty('--n', rowCount);
-  tower.classList.remove('intro', 'outro');
+  tower.classList.remove('intro', 'outro', 'keep-head');
   void tower.offsetWidth;
   if (on) {
     tower.hidden = false;

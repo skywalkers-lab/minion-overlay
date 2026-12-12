@@ -362,7 +362,10 @@ export class QualiCarryTracker {
     // 기록이 사라졌는데 이 단계 순서를 알고 있으면 (시계 0 뒤 결과 화면) 그대로 최종 순서
     if (this.order.length > 0 && left <= 0) return { kind: 'final', order: this.order };
     if (stage && this.prev && this.prev.stage === stage - 1) {
-      if (stage === 3) return { kind: 'header', order: [] };
+      // 카타르 Q2 실측 (quali s_00380–405): 15:00~11:17은 헤더만, 첫 차가 플라잉 랩에 들어간 뒤(10:52)부터
+      // Q1 순서 풀네임 목록, 첫 기록이 나오면(8:47) 보통 퀄리 타워. Q3는 기록 전까지 헤더만
+      const flying = state.cars.some((c) => isListed(c) && c.lap.driverStatus === DriverStatus.FlyingLap);
+      if (stage === 3 || !flying) return { kind: 'header', order: [] };
       const n = this.prev.cutoff ?? this.prev.order.length;
       return { kind: 'next', order: this.prev.order.slice(0, n) };
     }

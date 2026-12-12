@@ -252,6 +252,9 @@ body.has-brand-logo .brand-fallback { display: none; }
 .tower.intro .row.p1 > .pos { animation: tw-reel calc(35 * var(--f)) var(--reel) both, p1-fill calc(102 * var(--f)) linear both; animation-delay: calc(67 * var(--f)), 0ms; }
 /* 퀄리 타워 등장 (04_tower_quali enter, 사용자 선택 2026-12-11: 실제 카타르 순서). 레이스는 위 AE 데모 방식 그대로.
    f52 패널이 위에서 내려옴(16f) → f64 빨간 두 줄(20f) → f84 이름이 아래에서 섞인 순서로 올라옴 → f100–124 제자리로 재정렬 → f116 순위 열 → f128–140 1위 빨강 */
+/* 헤더가 이미 떠 있는 채 목록만 등장 (퀄리 단계 사이 헤더만 → 목록, 카타르 Q2 10:52): 헤더는 그대로 두고 패널 드롭부터 */
+.tower.intro.keep-head .brand, .tower.intro.keep-head .brand::before, .tower.intro.keep-head .lap, .tower.intro.keep-head .mode-title, .tower.intro.keep-head .status { animation: none; }
+.tower.intro.keep-head .brand::after, .tower.intro.keep-head .lap::after { display: none; }
 .tower.intro.q-intro .rows { animation-duration: calc(16 * var(--f)); animation-delay: calc(52 * var(--f)); }
 .tower.intro.q-intro .rows::before { animation-duration: calc(20 * var(--f)); animation-delay: calc(64 * var(--f)); }
 .tower.intro.q-intro .row > *, .tower.intro.q-intro .row > .val, .tower.intro.q-intro .row > .tyre, .tower.intro.q-intro .row > .team, .tower.intro.q-intro .row > .code,
