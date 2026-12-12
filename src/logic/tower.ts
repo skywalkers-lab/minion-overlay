@@ -178,11 +178,14 @@ export function buildStatusBand(state: RaceState): StatusBandVM | null {
   return null;
 }
 
-/** totalDistance 차이로 몇 랩 뒤졌는지 계산 (계산 값). trackLength를 모르면 0 */
-function lapsBehind(state: RaceState, ahead: CarState, car: CarState): number {
-  const len = state.session?.trackLength ?? 0;
-  if (len <= 0 || !ahead.lap || !car.lap) return 0;
-  return Math.max(0, Math.floor((ahead.lap.totalDistance - car.lap.totalDistance) / len));
+/**
+ * 몇 랩 뒤졌는지: 랩 번호 차이에서, 앞차가 아직 이 차보다 랩 안쪽 거리가 짧으면 1을 뺀다.
+ * totalDistance는 플래시백·트랙 복귀·세션 재시작 뒤에 크게 어긋나는 일이 있어(+51 Laps) 쓰지 않는다.
+ */
+function lapsBehind(_state: RaceState, ahead: CarState, car: CarState): number {
+  if (!ahead.lap || !car.lap) return 0;
+  const laps = ahead.lap.currentLapNum - car.lap.currentLapNum - (ahead.lap.lapDistance < car.lap.lapDistance ? 1 : 0);
+  return Math.max(0, laps);
 }
 
 function rowValue(state: RaceState, mode: TowerMode, car: CarState, leader: CarState | null, ahead: CarState | null): RowValue {
