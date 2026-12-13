@@ -127,6 +127,22 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
    * 설정 창 API. 읽기는 누구나, 쓰기는 이 PC에서만 (다른 기기 미리보기에서는 못 바꾼다).
    * 쓰기 요청은 'X-Minion: 1' 머리글이 있어야 한다: 다른 웹사이트가 몰래 보내는 요청(CSRF)을 막는다.
    */
+  /** 묶음(zip 또는 풀어 둔 폴더)의 파일을 에셋 폴더 제자리에 넣는다. settings.json이 있으면 설정도 바꾼다 */
+  function restore(entries: ZipEntry[]): { count: number; skipped: number; settings: boolean } {
+    let count = 0, skipped = 0, hasSettings = false;
+    for (const e of entries) {
+      const dest = safePackPath(assetsRoot, e.name);
+      if (!dest) { skipped++; continue; }
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, e.data);
+      count++;
+      if (path.relative(assetsRoot, dest) === 'settings.json') hasSettings = true;
+    }
+    if (hasSettings) { settings = loadSettings(assetsRoot); applySettings(settings); broadcast({ type: 'settings', settings }); }
+    broadcast({ type: 'assetsChanged', slot: '*' });
+    return { count, skipped, settings: hasSettings };
+  }
+
   async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
     const route = url.pathname.slice('/api/'.length);
     const write = req.method !== 'GET';
@@ -176,7 +192,18 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       // 폴더에서 한 번에 가져오기 (npm run assets 와 같은 규칙: 'F1 Logo.png', 'Team Logos/Ferrari.png', 'Photos/George Russell.png' 등)
       let dir = '';
       try { dir = String(JSON.parse((await readBody(req, 8 * 1024)).toString('utf8')).dir ?? ''); } catch { /* 아래에서 거절 */ }
+      dir = dir.trim().replace(/^"(.*)"$/, '$1');
+      // 에셋 묶음 zip 경로를 넣었거나, 묶음을 풀어 둔 폴더(settings.json · teams/ · fonts/ ...)를 골랐으면 그대로 되돌린다 (2026-12-13: 친구 PC에서 묶음 적용이 안 됨)
+      if (dir && fs.existsSync(dir) && fs.statSync(dir).isFile() && dir.toLowerCase().endsWith('.zip')) {
+        try { return json(res, 200, { ...restore(readZip(fs.readFileSync(dir))), pack: true }); } catch (e) { return json(res, 400, { error: `묶음 파일을 읽지 못했습니다: ${(e as Error).message}` }); }
+      }
       if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return json(res, 400, { error: '폴더를 찾지 못했습니다' });
+      { // 묶음을 푼 폴더: 안에 또 한 겹 폴더가 있어도(압축 풀기 기본 동작) 찾는다
+        const looksPack = (d: string) => fs.existsSync(path.join(d, 'settings.json')) || ['teams', 'drivers', 'brand', 'fonts', 'design'].filter((x) => fs.existsSync(path.join(d, x))).length >= 2;
+        let root = looksPack(dir) ? dir : null;
+        if (!root) { const subs = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()); if (subs.length === 1 && looksPack(path.join(dir, subs[0]!.name))) root = path.join(dir, subs[0]!.name); }
+        if (root && path.resolve(root) !== assetsRoot) return json(res, 200, { ...restore(packFiles(root)), pack: true });
+      }
       const done = importAssets([dir], assetsRoot);
       broadcast({ type: 'assetsChanged', slot: '*' });
       return json(res, 200, { count: done.length, targets: done.map((d) => d.target) });
@@ -196,18 +223,8 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       // 에셋 묶음 가져오기: 같은 경로의 파일은 덮어쓰고, 묶음에 없는 파일은 그대로 둔다. settings.json이 있으면 설정도 바꾼다
       let entries: ZipEntry[];
       try { entries = readZip(await readBody(req, MAX_PACK)); } catch (e) { return json(res, 400, { error: `묶음 파일을 읽지 못했습니다: ${(e as Error).message}` }); }
-      let count = 0, skipped = 0, hasSettings = false;
-      for (const e of entries) {
-        const dest = safePackPath(assetsRoot, e.name);
-        if (!dest) { skipped++; continue; }
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, e.data);
-        count++;
-        if (path.relative(assetsRoot, dest) === 'settings.json') hasSettings = true;
-      }
-      if (hasSettings) { settings = loadSettings(assetsRoot); applySettings(settings); broadcast({ type: 'settings', settings }); }
-      broadcast({ type: 'assetsChanged', slot: '*' });
-      return json(res, 200, { count, skipped, settings: hasSettings });
+      const r = restore(entries);
+      return json(res, 200, r);
     }
     if (route === 'assets' && (req.method === 'PUT' || req.method === 'DELETE')) {
       const slot = url.searchParams.get('slot') ?? '';

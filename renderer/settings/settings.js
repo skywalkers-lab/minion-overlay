@@ -253,7 +253,7 @@ const pages = {
     if (app) { const b = el('button', 'btn', '폴더 열기'); b.style.marginLeft = '12px'; b.onclick = () => app.openAssets(); info.append(b); }
     out.push(info);
     const imp = el('section', 'box');
-    imp.append(el('h3', null, '폴더에서 한 번에 가져오기'), el('p', 'note', "공식 서체·로고·사진을 모아 둔 폴더를 고르면 이름을 보고 알맞은 칸에 넣습니다 (예: 'F1 Logo.png', 'FIA Logo.png', 'Team Logos/Ferrari.png', 'Photos/George Russell.png', 'Fonts/Formula1-Display-Bold.otf'). 같은 칸에 있던 파일은 바뀝니다."));
+    imp.append(el('h3', null, '폴더에서 한 번에 가져오기'), el('p', 'note', "공식 서체·로고·사진을 모아 둔 폴더를 고르면 이름을 보고 알맞은 칸에 넣습니다 (예: 'F1 Logo.png', 'FIA Logo.png', 'Team Logos/Ferrari.png', 'Photos/George Russell.png', 'Fonts/Formula1-Display-Bold.otf'). 같은 칸에 있던 파일은 바뀝니다. 에셋 묶음 zip 파일 경로나 그 zip을 푼 폴더를 넣어도 됩니다."));
     const path = el('input'); path.type = 'text'; path.placeholder = 'H:\\F1_font_and_logos'; path.style.width = '420px';
     const go = el('button', 'btn primary', '가져오기');
     const res = el('span', 'status');
@@ -262,7 +262,7 @@ const pages = {
       const r = await fetch('/api/import', { method: 'POST', headers: { ...W, 'Content-Type': 'application/json' }, body: JSON.stringify({ dir }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { res.textContent = j.error ?? '가져오지 못했습니다'; res.className = 'status err'; return; }
-      res.textContent = `${j.count}개를 가져왔습니다.`; res.className = 'status ok';
+      res.textContent = j.pack ? `${j.count}개 파일을 적용했습니다${j.settings ? ' (설정 포함)' : ''}.` : `${j.count}개를 가져왔습니다.`; res.className = 'status ok';
       await load();
     };
     go.onclick = () => path.value.trim() && runImport(path.value.trim());
@@ -480,17 +480,14 @@ const pages = {
     const dl = el('a', 'btn primary', '묶음 파일 저장…'); dl.href = '/api/pack'; dl.setAttribute('download', '');
     const r1 = el('div', 'field'); r1.append(dl); ex.append(r1);
     const im = el('section', 'box');
-    im.append(el('h3', null, '묶음 파일 가져오기'), el('p', 'note', '내보낸 zip 파일을 고르면 안의 파일을 모두 제자리에 넣고 설정도 그대로 적용합니다. 같은 이름의 파일은 바뀌고, 묶음에 없는 파일은 그대로 남습니다.'));
+    im.append(el('h3', null, '묶음 파일 가져오기'), el('p', 'note', '내보낸 zip 파일을 고르면 안의 파일을 모두 제자리에 넣고 설정도 그대로 적용합니다. 같은 이름의 파일은 바뀌고, 묶음에 없는 파일은 그대로 남습니다. zip 파일을 이 창에 끌어다 놓아도 됩니다. 압축을 풀 필요는 없습니다.'));
     const file = el('input'); file.type = 'file'; file.accept = '.zip,application/zip';
     const res = el('span', 'status');
     file.onchange = async () => {
       const f = file.files?.[0]; if (!f) return;
       res.textContent = '가져오는 중…'; res.className = 'status';
-      const r = await fetch('/api/pack', { method: 'POST', headers: { ...W, 'Content-Type': 'application/zip' }, body: await f.arrayBuffer() }).catch(() => null);
-      const j = r ? await r.json().catch(() => ({})) : {};
-      if (!r || !r.ok) { res.textContent = j.error ?? '가져오지 못했습니다'; res.className = 'status err'; return; }
-      res.textContent = `${j.count}개 파일을 적용했습니다${j.settings ? ' (설정 포함)' : ''}.`; res.className = 'status ok';
-      await load(); toast('묶음 파일을 적용했습니다.');
+      const j = await applyPackFile(f);
+      res.textContent = j ? `${j.count}개 파일을 적용했습니다${j.settings ? ' (설정 포함)' : ''}.` : '가져오지 못했습니다'; res.className = `status ${j ? 'ok' : 'err'}`;
     };
     file.hidden = true; const pick = el('button', 'btn primary', '묶음 파일 고르기…'); pick.onclick = () => file.click();
     const r2 = el('div', 'field'); r2.append(pick, file, res); im.append(r2);
@@ -524,6 +521,21 @@ function render() {
   const title = PAGES.find((p) => Array.isArray(p) && p[0] === current)[1];
   m.append(el('h2', null, title), ...pages[current]());
 }
+
+// 에셋 묶음 zip을 설정 창 아무 데나 끌어다 놓으면 바로 적용 (2026-12-13)
+async function applyPackFile(f) {
+  toast('묶음 파일을 적용하는 중…');
+  const r = await fetch('/api/pack', { method: 'POST', headers: { ...W, 'Content-Type': 'application/zip' }, body: await f.arrayBuffer() }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok) { toast(j.error ?? '가져오지 못했습니다', true); return null; }
+  await load(); render(); toast(`${j.count}개 파일을 적용했습니다${j.settings ? ' (설정 포함)' : ''}.`);
+  return j;
+}
+addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.items ?? [])].some((i) => i.kind === 'file')) e.preventDefault(); });
+addEventListener('drop', (e) => {
+  const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.name.toLowerCase().endsWith('.zip'));
+  if (!f) return; e.preventDefault(); applyPackFile(f);
+});
 
 (async () => {
   if (app) app.version().then((v) => ($('ver').textContent = `v${v}`)).catch(() => {});
