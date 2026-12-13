@@ -1509,7 +1509,7 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .did.gb .did-team img { height: 16px; }
 .gb-side .did-pos.red { background: #e10600; }
 .gb-side.a .did-txt { padding-left: 12px; }
-.gb-side.b .did-txt { padding: 10px 12px 0 0; text-align: right; }
+.gb-side.b .did-txt { padding: 10px 12px 0 0; text-align: right; display: flex; flex-direction: column; align-items: flex-end; } /* 이름·성·팀 오른쪽 끝 맞춤 */
 .gb-side.b .did-team { justify-content: flex-end; }
 .gb-mid { position: absolute; left: 350px; width: 304px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center;
   border-left: 2px solid rgba(0,0,0,.3); border-right: 2px solid rgba(0,0,0,.3); box-sizing: border-box; animation: did-txt 220ms linear 220ms both; }

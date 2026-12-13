@@ -14,10 +14,12 @@ const LAYOUT_GROUPS = window.MINION_LAYOUT ?? [];
 /** 긴 글자를 칸 폭에 맞춰 가로로만 줄인다 (긴 이름이 칸 밖으로 잘리던 것, 사용자 2026-12-12 전체 점검) */
 function squeeze(node, max, origin = '0 50%') {
   let tries = 0;
+  // 원래 걸려 있던 여백(예: 오른쪽 정렬용 margin-left:auto)은 지우지 않고 되돌린다 (2026-12-13: 간격 카드 HADJAR가 왼쪽으로 붙음)
+  const baseL = node.style.marginLeft, baseR = node.style.marginRight;
   const run = () => {
     // 아직 화면에 안 붙었거나(display:none 포함) 폭이 0이면 다음 프레임에 다시
     if (!node.isConnected || node.getClientRects().length === 0) { if (tries++ < 120) requestAnimationFrame(run); return; }
-    node.style.transform = ''; node.style.transformOrigin = origin; node.style.marginLeft = node.style.marginRight = '';
+    node.style.transform = ''; node.style.transformOrigin = origin; node.style.marginLeft = baseL; node.style.marginRight = baseR;
     const w = node.scrollWidth;
     if (w <= max) return;
     node.style.transform = `scaleX(${(max / w).toFixed(4)})`;
