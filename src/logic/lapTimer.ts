@@ -12,6 +12,7 @@
  * 슬롯 목록을 기억해야 해서 클래스로 둔다. 시간은 모두 sessionTime 기준이라 재생 배속과 무관하다.
  */
 import type { RaceState, CarState } from '../state/raceState.ts';
+import { bestLapRanking, eliminationCutoff, qualiStage } from './quali.ts';
 import { bestLap, bestSectors, DriverStatus, type LapRecord } from '../state/lapTiming.ts';
 import { teamInfo } from '../shared/teams.ts';
 import type { LapTimerSectorVM, LapTimerSlotVM, LapTimersVM, SectorStatus } from '../viewmodel/types.ts';
@@ -52,6 +53,8 @@ interface Slot {
   since: number;
   /** 같은 차가 바로 앞 랩에도 칸에 있었던 횟수 (연속 랩). 1 이상이면 새 차에게 칸을 내줄 수 있다 */
   streak: number;
+  /** Q1·Q2: 랩을 시작할 때 탈락권(또는 기록 없음)이었으면 기준을 1위 대신 탈락 경계(마지막 진출 순위) 기록으로 */
+  chaseCut: boolean;
 }
 
 interface Reference {
@@ -66,6 +69,23 @@ function sessionReference(state: RaceState): Reference | null {
     if (b && (!ref || b.lapMs < ref.lap.lapMs)) ref = { carIndex: car.index, lap: b };
   }
   return ref;
+}
+
+/** Q1·Q2 탈락 경계: 진출 마지막 순위(cutoff)와 최고 랩 순위. 경계 순위까지 기록이 다 차지 않았으면 null */
+function cutContext(state: RaceState): { cutoff: number; ranking: ReturnType<typeof bestLapRanking> } | null {
+  const stage = qualiStage(state.session?.sessionType);
+  if (stage !== 1 && stage !== 2) return null;
+  const listed = state.cars.filter((c) => c.participant && c.lap && c.lap.carPosition > 0).length;
+  const cutoff = eliminationCutoff(stage, listed);
+  if (cutoff === null) return null;
+  const ranking = bestLapRanking(state);
+  return ranking.length >= cutoff ? { cutoff, ranking } : null;
+}
+
+/** 탈락권 차의 목표: 자기를 뺀 순위에서 경계 순위(예: 22대 Q1이면 16위)의 최고 랩 (사용자 2026-12-13) */
+function cutReference(cut: { cutoff: number; ranking: ReturnType<typeof bestLapRanking> }, self: number): Reference | null {
+  const t = cut.ranking.filter((r) => r.carIndex !== self)[cut.cutoff - 1];
+  return t ? { carIndex: t.carIndex, lap: t.lap } : null;
 }
 
 function sessionBestSectors(state: RaceState): [number, number, number] {
@@ -90,6 +110,17 @@ function bestSectorAt(state: RaceState, history: [number, number, number], secto
     }
   }
   return best;
+}
+
+/**
+ * 이번 랩에서 실제로 끝낸 구간의 기록만 (지금 달리는 구간보다 앞이고, 이번 랩 시작 뒤에 찍힌 것).
+ * 앞 랩(아웃 랩) 기록이 남아 플라잉 랩 처음부터 색이 칠해지던 문제 방지.
+ */
+function currentSplit(car: CarState, sector: number, now: number) {
+  const lap = car.lap;
+  if (!lap || sector > lap.sector) return undefined;
+  const lapStart = now - lap.currentLapTimeInMS / 1000 - 0.5;
+  return car.timing.splits.find((p) => p.sector === sector && p.sessionTime >= lapStart);
 }
 
 function sectorStatus(ms: number, overall: number, personal: number): SectorStatus {
@@ -132,7 +163,8 @@ export class LapTimerDirector {
 
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
-    const slots = this.slots.map((s) => this.slotVM(state, s, ref, overall, now, practice)).filter((s): s is LapTimerSlotVM => s !== null);
+    const cut = cutContext(state);
+    const slots = this.slots.map((s) => this.slotVM(state, s, s.chaseCut && cut ? cutReference(cut, s.carIndex) ?? ref : ref, overall, now, practice)).filter((s): s is LapTimerSlotVM => s !== null);
     const columns = slots.reduce((m, s) => Math.max(m, s.column + 1), 0);
     return { columns, slots, layout: practice ? 'practice' : 'quali' };
   }
@@ -157,11 +189,13 @@ export class LapTimerDirector {
     for (const s of before) if (!this.slots.includes(s)) this.ended.set(s.carIndex, { at: now, streak: s.streak });
   }
 
-  private newSlot(carIndex: number, lapNum: number, column: number, now: number): Slot {
+  private newSlot(carIndex: number, lapNum: number, column: number, now: number, state?: RaceState): Slot {
+    const cut = state ? cutContext(state) : null;
+    const chaseCut = cut !== null && !cut.ranking.slice(0, cut.cutoff).some((r) => r.carIndex === carIndex);
     const e = this.ended.get(carIndex);
     // 앞 랩 칸이 빠진 지 얼마 안 됐으면 연속 랩 (아웃 랩을 끼면 2분 가까이 비므로 60초 안만)
     const streak = e && now - e.at < 60 ? e.streak + 1 : 0;
-    return { carIndex, lapNum, column, finishedAt: null, since: now, streak };
+    return { carIndex, lapNum, column, finishedAt: null, since: now, streak, chaseCut };
   }
 
   /**
@@ -209,13 +243,13 @@ export class LapTimerDirector {
         const col = this.slots[drop]!.column;
         this.slots.splice(drop, 1);
         // 연습은 칸 자리가 그대로라 빠진 칸에 넣는다. 퀄리는 아래에서 다시 채운다
-        this.slots.push(this.newSlot(c.index, c.lap.currentLapNum, practice ? col : -1, now));
+        this.slots.push(this.newSlot(c.index, c.lap.currentLapNum, practice ? col : -1, now, state));
         added = true;
         continue;
       }
       let col = -1;
       if (practice) { const used = new Set(this.slots.map((x) => x.column)); col = 0; while (used.has(col)) col++; }
-      this.slots.push(this.newSlot(c.index, c.lap.currentLapNum, col, now));
+      this.slots.push(this.newSlot(c.index, c.lap.currentLapNum, col, now, state));
       added = true;
     }
     // 퀄리: 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다 (카타르 slot3_reflow)
@@ -264,11 +298,11 @@ export class LapTimerDirector {
 
     const lap = car.lap;
     const sectorIdx = Math.min(2, Math.max(0, lap.sector));
-    const lastSplit = t.splits[t.splits.length - 1] ?? null;
+    const lastSplit = currentSplit(car, 2, now) ?? currentSplit(car, 1, now) ?? null;
     const inSplit = lastSplit !== null && (now - lastSplit.sessionTime) * 1000 < (practice ? LAP_TIMER.splitHoldMs : LAP_TIMER.qualiSplitHoldMs);
     const invalid = lap.currentLapInvalid !== 0;
     const sectors: LapTimerSectorVM[] = [0, 1, 2].map((i) => {
-      const split = t.splits.find((p) => p.sector === i + 1);
+      const split = currentSplit(car, i + 1, now);
       return {
         label: inSplit && lastSplit!.sector === i + 1 ? `SECTOR ${i + 1}` : `S${i + 1}`,
         status: split && !invalid ? sectorStatus(split.sectorMs, bestSectorAt(state, overall, split.sector, split.sessionTime, s.carIndex), personal[i]!) : 'none',
@@ -330,7 +364,7 @@ export class LapTimerDirector {
       delta: null,
       // 기준 열 = 지금 달리는 섹터 끝의 목표 (세션 최고 랩의 누적 구간: S1 / S1+S2 / 랩). 중계 FP2 실측.
       // 퀄리는 첫 섹터를 지난 뒤부터, 연습은 처음부터 보여 준다
-      reference: ref && refVM && (practice || t.splits.length > 0) ? { time: formatLapTime(sectorIdx === 0 ? ref.lap.s1 : sectorIdx === 1 ? ref.lap.s1 + ref.lap.s2 : ref.lap.lapMs, 3), name: refVM.name } : null,
+      reference: ref && refVM && (practice || lastSplit !== null) ? { time: formatLapTime(sectorIdx === 0 ? ref.lap.s1 : sectorIdx === 1 ? ref.lap.s1 + ref.lap.s2 : ref.lap.lapMs, 3), name: refVM.name } : null,
       position: car.lap.carPosition || null, // 실시간 순위 (사용자 2026-12-12: 퀄리도 항상)
       invalid,
       sectors,
@@ -353,7 +387,7 @@ export function liveSectorStatuses(state: RaceState, carIndex: number, showFinis
   }
   const invalid = car.lap.currentLapInvalid !== 0;
   return [0, 1, 2].map((i) => {
-    const split = t.splits.find((p) => p.sector === i + 1);
+    const split = currentSplit(car, i + 1, state.sessionTime);
     return split && !invalid ? sectorStatus(split.sectorMs, bestSectorAt(state, overall, split.sector, split.sessionTime, carIndex), personal[i]!) : 'none';
   });
 }

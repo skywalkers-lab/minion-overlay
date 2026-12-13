@@ -118,3 +118,17 @@ test('랩 타이머: 보라 섹터 첫 기록은 그 섹터까지 시간, 그 �
   s = d.build(mk(29500, 150, 30000) as any, null).slots[0]!;
   assert.deepEqual([s.phase, s.time, s.delta?.tone], ['split', '-0.500', 'overall']);
 });
+
+test('랩 타이머: 아직 안 끝낸 구간(지금 구간과 그 뒤)은 색이 없다', () => {
+  for (const f of quali) for (const s of f.lt.slots) {
+    if (s.phase === 'finished') continue;
+    const act = s.sectors.findIndex((x) => x.active);
+    s.sectors.forEach((x, i) => { if (i >= act) assert.equal(x.status, 'none', `${f.t}s ${s.name} S${i + 1}`); });
+  }
+});
+
+test('랩 타이머 Q1: 경계 순위까지 기록이 차면 탈락권 차의 기준은 1위가 아닌 탈락 경계 기록', () => {
+  const p1Names = new Set(['VERSTAPPEN', 'RUSSELL']);
+  const cut = quali.some((f) => f.lt.slots.some((s) => s.reference && !p1Names.has(s.reference.name)));
+  assert.ok(cut);
+});

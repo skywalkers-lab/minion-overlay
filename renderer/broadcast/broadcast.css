@@ -374,7 +374,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lt-delta.faster { color: #2fd36b; }
 .lt-delta.slower { color: #ffd600; }
 .lt-delta:empty { display: none; }
-.lt-ref { margin-left: auto; padding-right: 21px; text-align: center; line-height: 1.1; animation: lt-fade 200ms both; }
+.lt-ref { margin-left: auto; padding-right: 21px; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.1; animation: lt-fade 200ms both; } /* 기준 시간 위, 이름 아래 (2026-12-13: 칸이 넓으면 한 줄에 붙어 '1:01.859NORRIS'가 됐음) */
 .lt-ref:empty { display: none; }
 .lt-ref .t { display: inline-block; font-size: 20.6px; font-weight: 700; letter-spacing: 0; } /* FP3 실측: 56.255 = 80×14, VERSTAPPEN 위 가운데 */
 .lt-ref .n { display: inline-block; white-space: nowrap; font-size: 17.6px; color: rgba(255,255,255,.72); font-weight: 700; letter-spacing: .01em; }
