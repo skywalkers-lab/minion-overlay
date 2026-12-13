@@ -36,6 +36,7 @@ const PAGES = [
   ['fonts', '글꼴'],
   '도구',
   ['remote', '다른 기기에서 보기'],
+  ['pack', '에셋 묶음 (백업·옮기기)'],
   ['diag', '진단 정보'],
   ['preview', '미리보기'],
 ];
@@ -471,6 +472,29 @@ const pages = {
       if (!n.addrs.length) list.append(el('p', 'note', '공유기에 연결된 네트워크를 찾지 못했습니다.'));
     });
     return [box];
+  },
+  pack() {
+    // 사용자 2026-12-13: 넣어 둔 에셋 전부를 파일 하나로 묶어 한 번에 다시 적용
+    const ex = el('section', 'box');
+    ex.append(el('h3', null, '묶음 파일로 내보내기'), el('p', 'note', '지금 넣어 둔 로고·사진·글꼴·헤일로 디자인과 설정(배치, 옵션, 팀 색)을 zip 파일 하나로 저장합니다. 새로 설치하거나 다른 PC로 옮길 때 이 파일 하나만 가져오면 됩니다. 공식 에셋이 들어 있으니 남에게 공유하지 마세요.'));
+    const dl = el('a', 'btn primary', '묶음 파일 저장…'); dl.href = '/api/pack'; dl.setAttribute('download', '');
+    const r1 = el('div', 'field'); r1.append(dl); ex.append(r1);
+    const im = el('section', 'box');
+    im.append(el('h3', null, '묶음 파일 가져오기'), el('p', 'note', '내보낸 zip 파일을 고르면 안의 파일을 모두 제자리에 넣고 설정도 그대로 적용합니다. 같은 이름의 파일은 바뀌고, 묶음에 없는 파일은 그대로 남습니다.'));
+    const file = el('input'); file.type = 'file'; file.accept = '.zip,application/zip';
+    const res = el('span', 'status');
+    file.onchange = async () => {
+      const f = file.files?.[0]; if (!f) return;
+      res.textContent = '가져오는 중…'; res.className = 'status';
+      const r = await fetch('/api/pack', { method: 'POST', headers: { ...W, 'Content-Type': 'application/zip' }, body: await f.arrayBuffer() }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) : {};
+      if (!r || !r.ok) { res.textContent = j.error ?? '가져오지 못했습니다'; res.className = 'status err'; return; }
+      res.textContent = `${j.count}개 파일을 적용했습니다${j.settings ? ' (설정 포함)' : ''}.`; res.className = 'status ok';
+      await load(); toast('묶음 파일을 적용했습니다.');
+    };
+    file.hidden = true; const pick = el('button', 'btn primary', '묶음 파일 고르기…'); pick.onclick = () => file.click();
+    const r2 = el('div', 'field'); r2.append(pick, file, res); im.append(r2);
+    return [ex, im];
   },
   diag() {
     const box = el('section', 'box');

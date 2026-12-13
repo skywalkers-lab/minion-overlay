@@ -9,6 +9,7 @@ import type { TowerModeSetting } from '../viewmodel/types.ts';
 import { applySettings, defaultTeamColors, LAYOUT_GROUPS, SESSION_GRAPHICS, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
 import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
 import { importAssets } from '../../scripts/import-assets.ts';
+import { createZip, readZip, type ZipEntry } from './zip.ts';
 
 // 데스크톱 앱 배포판은 서버를 한 파일로 묶어 돌리므로 렌더러 폴더를 환경 변수로 알려 준다
 const RENDERER_DIR = process.env.MINION_RENDERER_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../renderer');
@@ -30,6 +31,34 @@ const MIME: Record<string, string> = {
 };
 
 const MAX_UPLOAD = 20 * 1024 * 1024;
+/** 에셋 묶음 파일 크기 한도 */
+const MAX_PACK = 1024 * 1024 * 1024;
+/** 묶음에 넣고 풀 수 있는 파일 종류 (에셋 폴더 안의 그림·글꼴·영상·설정) */
+const PACK_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg', '.otf', '.ttf', '.woff', '.woff2', '.mp4', '.webm', '.json']);
+
+function packFiles(root: string): ZipEntry[] {
+  const out: ZipEntry[] = [];
+  const walk = (dir: string) => {
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, d.name);
+      if (d.isDirectory()) walk(full);
+      else if (d.isFile() && PACK_EXT.has(path.extname(d.name).toLowerCase())) {
+        out.push({ name: path.relative(root, full).split(path.sep).join('/'), data: fs.readFileSync(full), mtime: fs.statSync(full).mtime });
+      }
+    }
+  };
+  if (fs.existsSync(root)) walk(root);
+  return out;
+}
+
+/** 묶음 안 경로를 에셋 폴더 안의 안전한 경로로. 폴더 밖·절대 경로·모르는 종류면 null */
+export function safePackPath(root: string, name: string): string | null {
+  const n = name.replace(/\\/g, '/');
+  if (!n || n.startsWith('/') || /^[a-zA-Z]:/.test(n) || n.split('/').some((x) => x === '..' || x === '')) return null;
+  if (!PACK_EXT.has(path.extname(n).toLowerCase())) return null;
+  const dest = path.resolve(root, n);
+  return dest.startsWith(path.resolve(root) + path.sep) ? dest : null;
+}
 
 function isLocal(req: http.IncomingMessage): boolean {
   const a = req.socket.remoteAddress ?? '';
@@ -151,6 +180,34 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       const done = importAssets([dir], assetsRoot);
       broadcast({ type: 'assetsChanged', slot: '*' });
       return json(res, 200, { count: done.length, targets: done.map((d) => d.target) });
+    }
+    if (route === 'pack' && req.method === 'GET') {
+      // 에셋 묶음 내보내기 (사용자 2026-12-13): 에셋 폴더 전체(그림·글꼴·settings.json)를 zip 하나로. 개인 에셋이라 이 PC에서만
+      if (!isLocal(req)) return json(res, 403, { error: '이 PC에서만 내보낼 수 있습니다' });
+      const files = packFiles(assetsRoot);
+      const zip = createZip(files);
+      const d = new Date(); const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': zip.length, 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="MINION-assets-${stamp}.zip"` });
+      res.end(zip);
+      return;
+    }
+    if (route === 'pack' && req.method === 'POST') {
+      // 에셋 묶음 가져오기: 같은 경로의 파일은 덮어쓰고, 묶음에 없는 파일은 그대로 둔다. settings.json이 있으면 설정도 바꾼다
+      let entries: ZipEntry[];
+      try { entries = readZip(await readBody(req, MAX_PACK)); } catch (e) { return json(res, 400, { error: `묶음 파일을 읽지 못했습니다: ${(e as Error).message}` }); }
+      let count = 0, skipped = 0, hasSettings = false;
+      for (const e of entries) {
+        const dest = safePackPath(assetsRoot, e.name);
+        if (!dest) { skipped++; continue; }
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, e.data);
+        count++;
+        if (path.relative(assetsRoot, dest) === 'settings.json') hasSettings = true;
+      }
+      if (hasSettings) { settings = loadSettings(assetsRoot); applySettings(settings); broadcast({ type: 'settings', settings }); }
+      broadcast({ type: 'assetsChanged', slot: '*' });
+      return json(res, 200, { count, skipped, settings: hasSettings });
     }
     if (route === 'assets' && (req.method === 'PUT' || req.method === 'DELETE')) {
       const slot = url.searchParams.get('slot') ?? '';
