@@ -503,7 +503,7 @@ export class RaceGraphicsDirector {
         this.cardDue = { pair: [a.index, b.index], due: now + (first ? 0 : RACE_GRAPHICS.battleCardDelayMs / 1000) };
       }
     }
-    if (this.cardDue && this.cardDue.due <= now) {
+    if (this.cardDue && this.cardDue.due <= now && now >= this.bottomFreeAt) {
       const due = this.cardDue;
       const cars = due.pair.map((i) => state.cars[i]);
       this.cardDue = null;
@@ -522,6 +522,11 @@ export class RaceGraphicsDirector {
     }
     if (vm.speeds) vm.speeds = [state.cars[this.card.pair[0]]?.telemetry?.speed ?? null, state.cars[this.card.pair[1]]?.telemetry?.speed ?? null];
     return vm;
+  }
+
+  /** 아래쪽 가운데를 다른 그래픽(드라이버 소개)이 until(sessionTime 초)까지 쓴다: 배틀 카드·배터리·예고는 그 뒤에 */
+  reserveBottom(until: number): void {
+    this.bottomFreeAt = Math.max(this.bottomFreeAt, until);
   }
 
   /** 조사를 열고 'UNDER INVESTIGATION' 배너를 큐에 넣는다 */

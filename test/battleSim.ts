@@ -32,7 +32,7 @@ export function simState(state: RaceState | null, o: SimOptions, t: number): Rac
   const lapSec = o.lapSec ?? 90;
   const lap = Math.min(o.totalLaps ?? 50, 2 + Math.floor(t / lapSec));
   const spec = o.spectate?.(t) ?? null;
-  s.session = { sessionType: 15, safetyCarStatus: 0, totalLaps: o.totalLaps ?? 50, isSpectating: spec !== null ? 1 : 0, spectatorCarIndex: spec ?? 255, trackLength: 5000 } as unknown as RaceState['session'];
+  s.session = { sessionType: 15, safetyCarStatus: 0, totalLaps: o.totalLaps ?? 50, isSpectating: spec !== null ? 1 : 0, spectatorCarIndex: spec ?? 255, trackLength: 5000, trackId: 31, marshalZones: [], numMarshalZones: 0, weather: 0, sessionTimeLeft: 3000, sessionDuration: 7200, pitSpeedLimit: 80, weatherForecastSamples: [] } as unknown as RaceState['session'];
   s.playerCarIndex = 255;
   const order = o.order?.(t) ?? Array.from({ length: n }, (_, i) => i);
   order.forEach((ci, pos) => {

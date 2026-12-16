@@ -150,13 +150,20 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       tower.feature = null; // 선두 배틀 칸과 겹치지 않게
     }
     const style = this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle;
+    // 아래쪽 가운데는 한 자리 (2026-12-16 하단 점검): 배틀 그래픽·랩 타이머가 쓰고 있으면 드라이버 소개는 기다렸다가(최대 4초) 뜨고,
+    // 소개가 떠 있는 동안에는 배틀 그래픽이 끝날 때까지 기다린다 (예전에는 소개가 1.5초 만에 배터리 카드로 잘렸다)
+    const lapTimers = this.lapTimers.build(this.state, hl, only);
+    const bottomBusy = !!(race.battleCard || race.batteryDuel || race.battleForecast || lapTimers.slots.length > 0);
+    const driverId = this.driverId.build(this.state, focus, !!this.controls.onboard && style !== 'box', bottomBusy);
+    const idEnd = this.driverId.endsAt();
+    if (driverId && idEnd !== null) this.race.reserveBottom(idEnd + 1);
     const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
       context: { instance: this.instance, version: ctx.version, focus: ctx.focus },
       tower,
       corner: this.cornerLabel(focus),
-      lapTimers: this.lapTimers.build(this.state, hl, only),
-      driverId: this.driverId.build(this.state, focusCarIndex(this.state, hl), !!this.controls.onboard && style !== 'box'),
+      lapTimers,
+      driverId,
       ...this.quali.build(this.state, hl ?? focus, only !== null),
       ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (d) => this.trackMap.turnAt(this.state, d), (i) => this.miniSectors.colors(i)),
       ...race,

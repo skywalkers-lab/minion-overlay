@@ -9,16 +9,19 @@ const state = (t: number): any => ({
 
 test('driver ID: shows for showMs whenever the focused car changes (highlight, spectator camera, player), not under halo', () => {
   const d = new DriverIdDirector();
+  const settle = DRIVER_ID.settleMs / 1000;
   assert.equal(d.build(state(10), null, false), null);
-  const v = d.build(state(10), 0, false);
+  assert.equal(d.build(state(10), 0, false), null, '관전 대상이 settleMs 동안 그대로여야 뜬다');
+  const v = d.build(state(10 + settle), 0, false);
   assert.equal(v?.lastName, 'ANTONELLI');
   assert.equal(v?.position, 1);
-  assert.equal(d.build(state(10 + DRIVER_ID.showMs / 1000 - 0.1), 0, false)?.id, v?.id);
-  assert.equal(d.build(state(10 + DRIVER_ID.showMs / 1000 + 0.1), 0, false), null);
-  const w = d.build(state(20), 1, false);
+  assert.equal(d.build(state(10 + settle + DRIVER_ID.showMs / 1000 - 0.1), 0, false)?.id, v?.id);
+  assert.equal(d.build(state(10 + settle + DRIVER_ID.showMs / 1000 + 0.1), 0, false), null);
+  assert.equal(d.build(state(20), 1, false), null);
+  const w = d.build(state(20 + settle), 1, false);
   assert.equal(w?.lastName, 'VERSTAPPEN');
   assert.notEqual(w?.id, v?.id);
-  assert.equal(d.build(state(20.5), 1, true), null);
+  assert.equal(d.build(state(20.5 + settle), 1, true), null);
 });
 
 test('driver ID info: leader / race story / two-driver gap card to car ahead / number outside races', async () => {
@@ -45,8 +48,10 @@ test('driver ID info: pole card in qualifying, live gap trend colour', async () 
     { participant: { name: 'VERSTAPPEN', teamId: 2, raceNumber: 1 }, lap: { carPosition: 3, gridPosition: 3, currentLapNum: 5, deltaToCarInFrontInMS: 1113 }, status: null, timing: { bestLapNum: 0, history: [] } },
   ] };
   const d = new DriverIdDirector();
+  assert.equal(d.build(race, 1, false), null); // settleMs
+  race.sessionTime = 1;
   assert.equal((d.build(race, 1, false)!.info as any).trend, null);
-  race.sessionTime = 1; race.cars[1].lap.deltaToCarInFrontInMS = 1001;
+  race.sessionTime = 1.5; race.cars[1].lap.deltaToCarInFrontInMS = 1001;
   assert.equal((d.build(race, 1, false)!.info as any).trend, 'down');
   race.sessionTime = 2; race.cars[1].lap.deltaToCarInFrontInMS = 1097;
   assert.equal((d.build(race, 1, false)!.info as any).trend, 'up');

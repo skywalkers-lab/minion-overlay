@@ -57,28 +57,67 @@ export function driverIdInfo(state: RaceState, carIndex: number): DriverIdInfo |
   return car.participant.raceNumber > 0 ? { kind: 'number', raceNumber: car.participant.raceNumber } : null;
 }
 
-export const DRIVER_ID = { showMs: 7000 };
+export const DRIVER_ID = {
+  showMs: 7000,
+  /** 관전 대상이 이만큼 그대로여야 띄운다 (빠르게 A→B→C로 넘기면 마지막 차만. 2026-12-16 하단 점검) */
+  settleMs: 1000,
+  /** 아래쪽 가운데가 막혀 있으면 이만큼까지만 기다리고 포기 (늦게 뜬 소개는 이미 지난 장면) */
+  maxWaitMs: 4000,
+  /** 다른 하단 그래픽이 내려간 뒤 퇴장 애니메이션이 끝날 때까지 */
+  afterBusyMs: 1000,
+  /** 같은 차를 다시 소개하기까지 (A→B→A로 금방 돌아오면 다시 띄우지 않음) */
+  reshowMs: 45000,
+};
 
 export class DriverIdDirector {
   private lastHl: number | null = null;
   private car: number | null = null;
+  /** 관전 대상이 바뀐 시각 (ms) */
   private since = 0;
+  /** 실제로 화면에 뜬 시각. null = 아직 (기다리는 중이거나 포기) */
+  private shownAt: number | null = null;
+  private skipped = false;
+  private busyAt = -Infinity;
+  private lastShown = new Map<number, number>();
+  private sessionUID: bigint | null = null;
   private seq = 0;
   private infoKind: string | null = null;
   private lastInfo: DriverIdInfo | null = null;
   private prevGap: number | null = null;
   private trend: 'up' | 'down' | null = null;
 
-  build(state: RaceState, focus: number | null, haloOn: boolean): DriverIdVM | null {
+  /** 지금 떠 있는 소개가 끝나는 시각 (sessionTime 초). 엔진이 하단 배틀 그래픽을 그때까지 미룬다 */
+  endsAt(): number | null {
+    return this.shownAt === null ? null : (this.shownAt + DRIVER_ID.showMs) / 1000;
+  }
+
+  /** blocked: 이번 프레임에 아래쪽 가운데를 다른 그래픽(배틀 카드·배터리·예고·랩 타이머)이 쓰고 있음 */
+  build(state: RaceState, focus: number | null, haloOn: boolean, blocked = false): DriverIdVM | null {
     const now = state.sessionTime * 1000;
+    if (state.sessionUID !== this.sessionUID) { this.sessionUID = state.sessionUID; this.lastShown.clear(); this.lastHl = null; this.car = null; this.shownAt = null; this.busyAt = -Infinity; }
+    if (blocked) this.busyAt = now;
     if (focus !== this.lastHl) {
       this.lastHl = focus;
+      this.shownAt = null; this.skipped = false;
       if (focus !== null) { this.car = focus; this.since = now; this.seq++; this.infoKind = null; this.lastInfo = null; this.prevGap = null; this.trend = null; }
       else this.car = null;
     }
-    if (this.car === null || haloOn) return null;
-    if (now < this.since) this.since = now; // 리플레이로 시간이 되감기면 다시 센다
-    if (now - this.since > DRIVER_ID.showMs) return null;
+    if (this.car === null || haloOn || this.skipped) return null;
+    if (now < this.since) { this.since = now; this.shownAt = null; } // 리플레이로 시간이 되감기면 다시 센다
+    if (this.shownAt === null) {
+      if (now - this.since < DRIVER_ID.settleMs) return null;
+      const last = this.lastShown.get(this.car);
+      if (last !== undefined && now >= last && now - last < DRIVER_ID.reshowMs) { this.skipped = true; return null; }
+      if (blocked || now - this.busyAt < DRIVER_ID.afterBusyMs) {
+        if (now - this.since > DRIVER_ID.settleMs + DRIVER_ID.maxWaitMs) this.skipped = true;
+        return null;
+      }
+      const c = state.cars[this.car];
+      if (!c?.participant || !c.lap) return null; // 새 관전 차 데이터가 아직 없음: 기다린다
+      this.shownAt = now;
+      this.lastShown.set(this.car, now);
+    }
+    if (now - this.shownAt > DRIVER_ID.showMs) return null;
     const car = state.cars[this.car];
     if (!car?.participant || !car.lap) return null;
     const team = teamInfo(car.participant.teamId);

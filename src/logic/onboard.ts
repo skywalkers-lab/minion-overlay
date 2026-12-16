@@ -128,13 +128,18 @@ export class OnboardDirector {
   private hiddenAt = -Infinity;
   private count = 0;
   private sessionUID: bigint | null = null;
-  private trends = new Map<string, { v: number; t: 'closing' | 'growing' | null }>();
+  private trends = new Map<string, { v: number; t: 'closing' | 'growing' | null; at: number }>();
+  /** 속도 박스 준비(armedSince)를 시작한 차: 관전 대상이 바뀌면 처음부터 다시 잰다 */
+  private armedCar: number | null = null;
+  private now = 0;
 
   /** 간격이 바뀔 때마다 줄었는지(closing)·벌어졌는지(growing). 다음 변화까지 그 색 유지 (AE Live Gap과 같은 방식) */
   private trend(key: string, ms: number): 'closing' | 'growing' | null {
     if (!(ms > 0)) return null;
     const o = this.trends.get(key);
-    if (!o) { this.trends.set(key, { v: ms, t: null }); return null; }
+    // 2초 넘게 안 본 차(다른 차를 보다가 돌아옴)는 예전 값과 비교하지 않고 새로 시작 (2026-12-16 하단 점검)
+    if (!o || this.now - o.at > 2) { this.trends.set(key, { v: ms, t: null, at: this.now }); return null; }
+    o.at = this.now;
     if (Math.abs(ms - o.v) >= 1) { o.t = ms < o.v ? 'closing' : 'growing'; o.v = ms; }
     return o.t;
   }
@@ -151,6 +156,8 @@ export class OnboardDirector {
     const car = idx !== null ? state.cars[idx] : undefined;
     const gauge = car ? gaugeOf(car) : null;
     const now = state.sessionTime;
+    this.now = now;
+    if (idx !== this.armedCar) { this.armedSince = null; this.armedCar = idx; }
 
     // 온보드 계기: 헤일로 캠이면 원형 헤일로 HUD, T캠(롤후프 위)이면 오른쪽 아래 이름 속도 박스.
     // 게임은 카메라를 알려 주지 않으므로 운영자가 고른다. 기본은 헤일로 HUD (브라질 FP3·레이스).
