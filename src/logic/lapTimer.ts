@@ -9,14 +9,20 @@
  * - 랩 완료 후 FINISH_HOLD_MS 동안 최종 기록·순위를 보여 주고 빠진다
  * - 기준(reference)은 세션 최고 랩 (Session History 기준)
  *
+ * 2026-12-16 방송 연출 (Broadcast Director, docs/feedback/2026-12-16-laptimer.md): 기본(broadcast) 모드에서는
+ * 위 규칙이 '어떤 랩을 띄울지'를 정하지 않는다. 비추는 차의 랩만, 방송 중요도 점수(lapTimerPolicy.ts)가 기준을 넘을 때
+ * 띄우고, 쿨타임·관전 전환·무효 랩·결과 유지 시간을 따른다. 예전 동작(플라잉 랩 차를 3칸까지)은 frequent 모드로 남겼다.
+ *
  * 슬롯 목록을 기억해야 해서 클래스로 둔다. 시간은 모두 sessionTime 기준이라 재생 배속과 무관하다.
  */
 import type { RaceState, CarState } from '../state/raceState.ts';
-import { bestLapRanking, eliminationCutoff, qualiStage } from './quali.ts';
+import { bestLapRanking, eliminationCutoff, isPoleStage, qualiStage } from './quali.ts';
 import { bestLap, bestSectors, DriverStatus, type LapRecord } from '../state/lapTiming.ts';
 import { teamInfo } from '../shared/teams.ts';
 import type { LapTimerSectorVM, LapTimerSlotVM, LapTimersVM, SectorStatus } from '../viewmodel/types.ts';
 import { displaySurname, formatDelta, formatLapTime, tyreLetter } from './format.ts';
+import { classifyLap, lapSplits, RunTracker, type LapClass, type LapClassResult } from './lapClass.ts';
+import { EDITORIAL_WEIGHTS as W, LAP_TIMER_POLICY, MODE_THRESHOLD, SESSION_END_MS, type LapTimerExposure, type LapTimerMode } from './lapTimerPolicy.ts';
 
 export const LAP_TIMER = {
   maxSlots: 3,
@@ -43,6 +49,25 @@ export function isPracticeSession(sessionType: number | undefined): boolean {
   return sessionType !== undefined && sessionType >= 1 && sessionType <= 4;
 }
 
+/** 랩을 마친 뒤 최종 기록을 보여 주는 시간 (결과 카드가 이 뒤에 뜬다). frequent 모드는 예전 값 */
+export function lapTimerHoldMs(sessionType: number | undefined): number {
+  if (LAP_TIMER_POLICY.mode === 'frequent') return LAP_TIMER.finishHoldMs;
+  return (isPracticeSession(sessionType) ? LAP_TIMER_POLICY.practice : LAP_TIMER_POLICY.quali).resultHoldDurationMs;
+}
+
+/** 랩 타이머 생애주기 (스펙 8장). HIDDEN·CANDIDATE·COOLDOWN은 차 단위(diag), 나머지는 칸 단위 */
+export type LapTimerLifecycle = 'HIDDEN' | 'CANDIDATE' | 'ENTERING' | 'LIVE_TIMING' | 'SECTOR_UPDATE' | 'LAP_COMPLETED' | 'RESULT_HOLD' | 'INVALIDATED' | 'EXITING' | 'COOLDOWN';
+
+/** 랩 타이머가 따라가는 화면 기준 차. 관전 중인데 카메라 대상을 모르면(255) 플레이어로 대신하지 않고 null */
+export function lapTimerFocus(state: RaceState, highlight: number | null): { focus: number | null; unknownCamera: boolean } {
+  if (highlight !== null) return { focus: highlight, unknownCamera: false };
+  const s = state.session;
+  if (s && s.isSpectating) return s.spectatorCarIndex < 255 ? { focus: s.spectatorCarIndex, unknownCamera: false } : { focus: null, unknownCamera: true };
+  return { focus: state.playerCarIndex < 255 ? state.playerCarIndex : null, unknownCamera: false };
+}
+
+export interface EditorialScore { score: number; reasons: string[]; important: boolean }
+
 interface Slot {
   carIndex: number;
   lapNum: number;
@@ -55,7 +80,17 @@ interface Slot {
   streak: number;
   /** Q1·Q2: 랩을 시작할 때 탈락권(또는 기록 없음)이었으면 기준을 1위 대신 탈락 경계(마지막 진출 순위) 기록으로 */
   chaseCut: boolean;
+  /** 어떻게 들어왔는지: editorial(점수) / frequent(예전 규칙) / player(HUD) / manual(운영자 강조) */
+  via?: 'editorial' | 'frequent' | 'player' | 'manual';
+  /** 들어올 때 랩 분류 (플레이어 HUD의 아웃·인 랩 칸은 랩이 바뀌면 바로 빠진다) */
+  cls?: LapClass;
+  /** 랩이 무효가 된 시각 (INVALIDATED). invalidLapHoldDurationMs 뒤 빠진다 */
+  invalidAt?: number | null;
+  score?: number;
+  reasons?: string[];
 }
+
+type ExitReason = 'result' | 'invalid' | 'abandon' | 'switch' | 'off' | 'retired';
 
 interface Reference {
   carIndex: number;
@@ -138,18 +173,38 @@ export class LapTimerDirector {
   private flySeen = new Map<number, number>();
   /** 칸에서 빠진 차: 빠진 시각, 연속 횟수 */
   private ended = new Map<number, { at: number; streak: number }>();
+  private runs = new RunTracker();
+  /** 마지막으로 '자연스럽게'(결과 유지 끝·무효·포기) 빠진 시각. 관전 전환으로 빠진 것은 전체 쿨타임에 안 친다 */
+  private lastExitAt = -Infinity;
+  private lastFocus: number | null | undefined = undefined;
+  private switchAt = -Infinity;
+  /** 관전 전환으로 빠진 칸 id → 빠진 시각 (렌더러 빠른 퇴장) */
+  private fastExit = new Map<string, number>();
+  /** 운영자 조작: 'hide' = 다시 'auto'까지 모두 숨김, 'show' = 지금 기준 차를 점수·쿨타임 없이 */
+  private manual: 'auto' | 'hide' | 'show' = 'auto';
+  private blockedSeen = new Set<string>();
+  private stats = { shown: 0, blockedCooldown: 0, cooldownBlockedImportant: 0, switchExits: 0, invalidExits: 0, resultExits: 0, abandonExits: 0 };
+  private lastCandidates: { carIndex: number; lapNum: number; cls: LapClass; source: string; why: string; score: number; reasons: string[]; important: boolean; state: LapTimerLifecycle; blocked?: string }[] = [];
+  private lastMode: LapTimerMode = LAP_TIMER_POLICY.mode;
 
-  build(state: RaceState, highlightCarIndex: number | null, focusOnly: number | null = null): LapTimersVM {
+  /** 운영자 강제 표시·숨김 (ControlMessage 'lapTimer') */
+  control(action: 'auto' | 'hide' | 'show'): void { this.manual = action; }
+
+  build(state: RaceState, highlightCarIndex: number | null, focusOnly: number | null = null, focusOnlyOpt = true, bottomBusyUntil = -Infinity): LapTimersVM {
     if (state.sessionUID !== this.sessionUID) {
       this.slots = [];
       this.sessionUID = state.sessionUID;
       this.flyBest = [Infinity, Infinity, Infinity]; this.flySeen.clear(); this.ended.clear();
+      this.runs.reset(); this.lastExitAt = -Infinity; this.lastFocus = undefined; this.fastExit.clear(); this.blockedSeen.clear();
+      if (this.manual === 'show') this.manual = 'auto';
     }
     if (!isTimedSession(state.session?.sessionType)) {
       this.slots = [];
       return { columns: 0, slots: [], layout: 'quali' };
     }
     const practice = isPracticeSession(state.session?.sessionType);
+    const pol = practice ? LAP_TIMER_POLICY.practice : LAP_TIMER_POLICY.quali;
+    const mode = LAP_TIMER_POLICY.mode;
     const now = state.sessionTime;
     for (const car of state.cars) {
       const f = car.timing?.lastFinished;
@@ -158,35 +213,234 @@ export class LapTimerDirector {
       if (!f.flying || !f.valid) continue;
       [f.s1, f.s2, f.s3].forEach((ms, i) => { if (ms > 0) this.flyBest[i] = Math.min(this.flyBest[i]!, ms); });
     }
-    this.expire(state, now);
-    this.admit(state, highlightCarIndex, practice, focusOnly, now);
+    const runLaps = new Map<number, number>();
+    for (const car of state.cars) if (car.lap) runLaps.set(car.index, this.runs.update(car));
+    if (mode !== this.lastMode) { this.endAll(now, 'off'); this.lastMode = mode; }
+    if (!pol.enabled || mode === 'off' || this.manual === 'hide') {
+      this.endAll(now, 'off');
+      this.lastCandidates = [];
+      return { columns: 0, slots: [], layout: practice ? 'practice' : 'quali' };
+    }
+    const editorial = mode !== 'frequent';
+    const { focus, unknownCamera } = lapTimerFocus(state, highlightCarIndex);
+    // 관전 대상이 바뀌면 이전 차의 랩 타이머(시간·이름·섹터·차이)를 바로 내린다 (BUG-001과 같은 원칙)
+    if (this.lastFocus !== undefined && focus !== this.lastFocus) {
+      this.switchAt = now;
+      if (editorial && mode !== 'player') {
+        for (const sl of [...this.slots]) {
+          if (sl.carIndex === focus || (mode === 'broadcast' || mode === 'conservative') && !focusOnlyOpt && sl.via === 'editorial' && sl.carIndex !== this.lastFocus) continue;
+          this.endSlot(sl, now, 'switch');
+        }
+      }
+      if (this.manual === 'show') this.manual = 'auto';
+    }
+    this.lastFocus = focus;
+    for (const [id, at] of this.fastExit) if (now - at > 2 || now < at) this.fastExit.delete(id);
 
+    this.expire(state, now, pol, mode);
     const ref = sessionReference(state);
     const overall = sessionBestSectors(state);
     const cut = cutContext(state);
-    const slots = this.slots.map((s) => this.slotVM(state, s, s.chaseCut && cut ? cutReference(cut, s.carIndex) ?? ref : ref, overall, now, practice)).filter((s): s is LapTimerSlotVM => s !== null);
+    if (!editorial) this.admit(state, highlightCarIndex, practice, focusOnly, now);
+    else this.admitEditorial(state, { bottomBusyUntil, highlight: highlightCarIndex, focus, unknownCamera, practice, pol, mode, now, focusOnly: focusOnlyOpt, runLaps, ref, overall, cut });
+
+    const slots = this.slots.map((s) => {
+      const v = this.slotVM(state, s, s.chaseCut && cut ? cutReference(cut, s.carIndex) ?? ref : ref, overall, now, practice);
+      if (v) v.lifecycle = s.invalidAt != null ? 'INVALIDATED' : s.finishedAt !== null ? (now - s.finishedAt < 0.5 ? 'LAP_COMPLETED' : 'RESULT_HOLD') : now - s.since < 0.4 ? 'ENTERING' : v.phase === 'split' ? 'SECTOR_UPDATE' : 'LIVE_TIMING';
+      return v;
+    }).filter((s): s is LapTimerSlotVM => s !== null);
     const columns = slots.reduce((m, s) => Math.max(m, s.column + 1), 0);
-    return { columns, slots, layout: practice ? 'practice' : 'quali' };
+    const vm: LapTimersVM = { columns, slots, layout: practice ? 'practice' : 'quali' };
+    if (this.fastExit.size) { vm.fastExit = [...this.fastExit.keys()]; vm.fastExitMs = pol.spectatorSwitchExitDurationMs; }
+    return vm;
   }
 
-  private expire(state: RaceState, now: number): void {
-    const before = this.slots;
-    this.slots = this.slots.filter((s) => {
+  /** /api/diag: 모드, 칸별 생애주기, 후보 점수와 막힌 이유, 누적 횟수 */
+  diag(): Record<string, unknown> {
+    return {
+      mode: LAP_TIMER_POLICY.mode, manual: this.manual,
+      slots: this.slots.map((s) => ({ car: s.carIndex, lap: s.lapNum, via: s.via ?? 'frequent', score: s.score ?? null, reasons: s.reasons ?? [], invalid: s.invalidAt != null })),
+      candidates: this.lastCandidates,
+      ...this.stats,
+    };
+  }
+
+  private endSlot(s: Slot, now: number, why: ExitReason): void {
+    const i = this.slots.indexOf(s);
+    if (i < 0) return;
+    this.slots.splice(i, 1);
+    this.ended.set(s.carIndex, { at: now, streak: s.streak });
+    if (why === 'switch') { this.fastExit.set(`${s.carIndex}:${s.lapNum}`, now); this.stats.switchExits++; return; }
+    if (why === 'invalid') this.stats.invalidExits++;
+    if (why === 'result') this.stats.resultExits++;
+    if (why === 'abandon' || why === 'retired') this.stats.abandonExits++;
+    if (why !== 'off') this.lastExitAt = now;
+  }
+
+  private endAll(now: number, why: ExitReason): void {
+    for (const s of [...this.slots]) this.endSlot(s, now, why);
+  }
+
+  private expire(state: RaceState, now: number, pol: LapTimerExposure, mode: LapTimerMode): void {
+    const hold = mode === 'frequent' ? LAP_TIMER.finishHoldMs : pol.resultHoldDurationMs;
+    for (const s of [...this.slots]) {
       const car = state.cars[s.carIndex];
-      if (!car?.lap) return false;
+      if (!car?.lap) { this.endSlot(s, now, 'abandon'); continue; }
+      if (car.lap.resultStatus >= 4) { this.endSlot(s, now, 'retired'); continue; }
       const t = car.timing;
       if (s.finishedAt === null) {
+        const timedLap = s.cls === undefined || s.cls === 'FLYING_LAP' || s.cls === 'PUSH_LAP' || s.cls === 'LONG_RUN' || s.cls === 'INVALID_LAP';
+        // 플레이어 HUD의 아웃·인 랩 칸: 랩이나 상태가 바뀌면 바로 (다음 플라잉 랩 칸이 들어온다)
+        if (!timedLap) {
+          if (car.lap.currentLapNum !== s.lapNum || car.lap.driverStatus === DriverStatus.FlyingLap || car.lap.driverStatus === DriverStatus.InGarage) this.endSlot(s, now, 'abandon');
+          continue;
+        }
         // 이번 랩을 마쳤으면 완료 상태로
         if (t.lastFinished && t.lastFinished.lapNum === s.lapNum) {
           s.finishedAt = t.lastFinished.sessionTime;
         } else if (car.lap.currentLapNum !== s.lapNum || car.lap.driverStatus !== DriverStatus.FlyingLap) {
-          return false; // 플라잉 랩 포기 (피트 진입 등)
+          this.endSlot(s, now, 'abandon'); // 플라잉 랩 포기 (피트 진입·레드 플래그 등)
+          continue;
+        } else if (mode !== 'frequent' && mode !== 'player' && s.via !== 'manual' && car.lap.currentLapInvalid) {
+          // 무효가 된 랩: INVALID를 잠깐 보여 주고 내린다 (랩 끝까지 끌지 않음)
+          s.invalidAt ??= now;
+          if ((now - s.invalidAt) * 1000 >= pol.invalidLapHoldDurationMs) { this.endSlot(s, now, 'invalid'); continue; }
         }
       }
-      if (s.finishedAt !== null && (now - s.finishedAt) * 1000 >= LAP_TIMER.finishHoldMs) return false;
-      return true;
-    });
-    for (const s of before) if (!this.slots.includes(s)) this.ended.set(s.carIndex, { at: now, streak: s.streak });
+      if (s.finishedAt !== null && (now - s.finishedAt) * 1000 >= hold) this.endSlot(s, now, 'result');
+    }
+  }
+
+  /** 방송 중요도 점수 (스펙 6장). predicted = 진행 중 구간 기록으로 본 예측, 확정은 랩 완료 때 */
+  score(state: RaceState, car: CarState, c: LapClassResult, o: { focus: number | null; practice: boolean; pol: LapTimerExposure; now: number; ref: Reference | null; overall: [number, number, number]; cut: ReturnType<typeof cutContext> }): EditorialScore {
+    let score = 0; const reasons: string[] = []; let important = false;
+    const add = (w: number, why: string) => { score += w; reasons.push(`${why} ${w > 0 ? '+' : ''}${w}`); };
+    if (car.index === o.focus) add(W.focus, 'focus');
+    if (c.cls === 'FLYING_LAP' || c.cls === 'PUSH_LAP' || c.cls === 'LONG_RUN') add(W.validFlying, 'valid flying');
+    if (c.runLap === 1) add(W.firstAttempt, 'first attempt of run');
+    const splits = lapSplits(car, o.now);
+    const last = splits[splits.length - 1];
+    const cum = (l: LapRecord, sector: number) => (sector === 1 ? l.s1 : l.s1 + l.s2);
+    const pb = bestLap(car.timing);
+    if (last && pb && cum(pb, last.sector) > 0 && last.cumulativeMs <= cum(pb, last.sector)) add(W.pbPossible, 'PB possible (predicted)');
+    if (last && o.ref && cum(o.ref.lap, last.sector) > 0 && last.cumulativeMs <= cum(o.ref.lap, last.sector)) {
+      add(W.sessionBestPossible, isPoleStage(state.session?.sessionType) ? 'pole possible (predicted)' : 'session best possible (predicted)');
+      important = true;
+    }
+    const personal = bestSectors(car.timing);
+    let purple = false, green = false;
+    for (const sp of splits) {
+      const st = sectorStatus(sp.sectorMs, bestSectorAt(state, o.overall, sp.sector, sp.sessionTime, car.index), personal[sp.sector - 1]!);
+      if (st === 'overall') purple = true; else if (st === 'pb') green = true;
+    }
+    if (purple) add(W.purpleSector, 'purple sector'); else if (green) add(W.greenSector, 'green sector');
+    if (o.cut) {
+      const rank = o.cut.ranking.findIndex((r) => r.carIndex === car.index);
+      // 탈락권이거나(기록 없음 포함) 경계 바로 안쪽 두 자리
+      if (rank < 0 || rank >= o.cut.cutoff - 2) { add(W.eliminationZone, rank < 0 ? 'elimination zone (no time)' : `elimination zone (P${rank + 1}, cut P${o.cut.cutoff})`); important = true; }
+    }
+    const left = state.session?.sessionTimeLeft;
+    if (!o.practice && left !== undefined && left * 1000 <= SESSION_END_MS) { add(W.sessionEnd, left <= 0 ? 'final lap after chequered flag' : 'session end'); important = true; }
+    const e = this.ended.get(car.index);
+    if (e && (o.now - e.at) * 1000 < o.pol.sameDriverCooldownMs) add(W.sameDriverRecent, 'same driver recently shown');
+    if (c.cls === 'LONG_RUN') add(W.longRun, 'long run');
+    return { score, reasons, important };
+  }
+
+  /**
+   * 방송 연출 모드의 등장 (broadcast / conservative / player / manual).
+   * - player: 플레이어 차를 매 랩 (아웃·인 랩은 설정에 따라). 관전과 무관
+   * - manual 또는 운영자 강조·'show': 그 차를 점수·쿨타임 없이 (달리는 랩이 있을 때만: 없는 데이터는 만들지 않는다)
+   * - broadcast/conservative: 비추는 차(focusOnly 끄면 다른 차도)의 플라잉 랩 중 점수가 기준 이상인 것.
+   *   관전 대상을 모르면 아무것도. 무효 랩·아웃·인·쿨다운·차고는 새로 띄우지 않는다
+   */
+  private admitEditorial(state: RaceState, o: { bottomBusyUntil: number; highlight: number | null; focus: number | null; unknownCamera: boolean; practice: boolean; pol: LapTimerExposure; mode: LapTimerMode; now: number; focusOnly: boolean; runLaps: Map<number, number>; ref: Reference | null; overall: [number, number, number]; cut: ReturnType<typeof cutContext> }): void {
+    const { now, pol, mode, practice } = o;
+    const shown = new Set(this.slots.map((s) => s.carIndex));
+    const cands: typeof this.lastCandidates = [];
+    const place = (car: CarState, c: LapClassResult, via: Slot['via'], sc?: EditorialScore) => {
+      let col = -1;
+      if (practice) { const used = new Set(this.slots.map((x) => x.column)); col = 0; while (used.has(col)) col++; }
+      const slot = this.newSlot(car.index, car.lap!.currentLapNum, col, now, state);
+      slot.via = via; slot.cls = c.cls; slot.score = sc?.score; slot.reasons = sc?.reasons; slot.invalidAt = null;
+      this.slots.push(slot);
+      shown.add(car.index);
+      this.stats.shown++;
+      if (!practice) this.slots.forEach((s, i) => (s.column = i));
+    };
+    const timedCls = (c: LapClassResult) => c.cls === 'FLYING_LAP' || c.cls === 'PUSH_LAP' || c.cls === 'LONG_RUN' || c.cls === 'INVALID_LAP';
+    const classOf = (car: CarState) => classifyLap(car, now, o.runLaps.get(car.index) ?? 0, practice);
+
+    if (mode === 'player') {
+      const car = state.cars[state.playerCarIndex];
+      if (!car?.lap || shown.has(car.index)) return;
+      const c = classOf(car);
+      const ok = timedCls(c) ? car.lap.currentLapTimeInMS >= LAP_TIMER.appearAfterMs : (c.cls === 'OUT_LAP' && pol.showOutLapTimer) || (c.cls === 'IN_LAP' && pol.showInLapTimer);
+      if (ok) place(car, c, 'player');
+      return;
+    }
+    // 운영자: 강조한 차(또는 'show' = 지금 기준 차)는 점수·쿨타임 없이. 달리는 랩이 아니면 띄우지 않는다
+    const forced = o.highlight !== null && (pol.manualOverride || mode === 'manual') ? o.highlight : this.manual === 'show' ? o.focus : null;
+    if (forced !== null && !shown.has(forced)) {
+      const car = state.cars[forced];
+      if (car?.lap) {
+        const c = classOf(car);
+        if (timedCls(c) && car.lap.currentLapTimeInMS >= LAP_TIMER.appearAfterMs) place(car, c, 'manual');
+      }
+    }
+    if (mode === 'manual') { this.lastCandidates = []; return; }
+    if (o.unknownCamera && o.highlight === null) { this.lastCandidates = []; return; }
+    const threshold = MODE_THRESHOLD[mode] ?? 75;
+    const max = o.focusOnly ? 1 : practice ? LAP_TIMER.practiceMaxSlots : LAP_TIMER.maxSlots;
+    const pool = o.focusOnly ? (o.focus !== null && state.cars[o.focus] ? [state.cars[o.focus]!] : []) : state.cars;
+    const ranked: { car: CarState; c: LapClassResult; sc: EditorialScore }[] = [];
+    for (const car of pool) {
+      if (!car.lap || !car.participant) continue;
+      const c = classOf(car);
+      const isShown = shown.has(car.index);
+      if (c.cls !== 'FLYING_LAP' && c.cls !== 'PUSH_LAP' && c.cls !== 'LONG_RUN') {
+        if (car.index === o.focus) cands.push({ carIndex: car.index, lapNum: car.lap.currentLapNum, cls: c.cls, source: c.source, why: c.why, score: 0, reasons: [], important: false, state: isShown ? 'LIVE_TIMING' : 'HIDDEN' });
+        continue;
+      }
+      if (c.cls === 'LONG_RUN' && !pol.showLongRunTimer) {
+        if (car.index === o.focus) cands.push({ carIndex: car.index, lapNum: car.lap.currentLapNum, cls: c.cls, source: c.source, why: c.why, score: 0, reasons: ['long run timers off'], important: false, state: isShown ? 'LIVE_TIMING' : 'HIDDEN' });
+        continue;
+      }
+      if (isShown || car.lap.currentLapTimeInMS < LAP_TIMER.appearAfterMs) continue;
+      const sc = this.score(state, car, c, o);
+      const entry = { carIndex: car.index, lapNum: car.lap.currentLapNum, cls: c.cls, source: c.source, why: c.why, score: sc.score, reasons: sc.reasons, important: sc.important, state: 'CANDIDATE' as LapTimerLifecycle };
+      if (car.index === o.focus || sc.score >= threshold) cands.push(entry);
+      if (sc.score < threshold) { entry.state = 'HIDDEN'; continue; }
+      ranked.push({ car, c, sc });
+    }
+    ranked.sort((a, b) => b.sc.score - a.sc.score);
+    const sinceExit = (now - this.lastExitAt) * 1000;
+    const switched = this.switchAt > this.lastExitAt;
+    for (const r of ranked) {
+      const entry = cands.find((x) => x.carIndex === r.car.index)!;
+      const key = `${r.car.index}:${r.car.lap!.currentLapNum}`;
+      const bypass = r.sc.important && pol.allowPriorityOverride;
+      let blocked: string | null = null;
+      if (this.slots.length >= max) blocked = 'no free slot';
+      else if (now < o.bottomBusyUntil) blocked = 'bottom slot busy (driver ID)';
+      else if (sinceExit < pol.minimumHiddenDurationMs && !switched) blocked = 'minimum hidden time';
+      else if (sinceExit < pol.globalCooldownMs && !switched && !bypass) blocked = 'global cooldown';
+      else {
+        const e = this.ended.get(r.car.index);
+        if (e && (now - e.at) * 1000 < pol.sameDriverCooldownMs && !bypass) blocked = 'same driver cooldown';
+      }
+      if (blocked) {
+        entry.state = 'COOLDOWN'; entry.blocked = blocked;
+        if (!this.blockedSeen.has(key) && blocked !== 'no free slot' && !blocked.startsWith('bottom')) {
+          this.blockedSeen.add(key); this.stats.blockedCooldown++;
+          if (r.sc.important) this.stats.cooldownBlockedImportant++;
+        }
+        continue;
+      }
+      entry.state = 'ENTERING';
+      place(r.car, r.c, 'editorial', r.sc);
+    }
+    this.lastCandidates = cands;
   }
 
   private newSlot(carIndex: number, lapNum: number, column: number, now: number, state?: RaceState): Slot {
@@ -293,6 +547,7 @@ export class LapTimerDirector {
         position: car.lap.carPosition || null,
         invalid: !f.valid,
         sectors,
+        record: !f.valid ? null : isRefSelf ? 'session' : t.bestLapNum === f.lapNum ? 'pb' : null,
       };
     }
 

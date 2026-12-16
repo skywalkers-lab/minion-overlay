@@ -6,9 +6,12 @@ import { OverlayEngine } from '../src/engine.ts';
 import { formatDelta, formatLapTime } from '../src/logic/format.ts';
 import type { LapTimersVM } from '../src/viewmodel/types.ts';
 import { OVERLAY_OPTIONS } from '../src/settings.ts';
+import { LAP_TIMER_POLICY } from '../src/logic/lapTimerPolicy.ts';
 
-// 이 파일은 칸 배치 규칙을 본다: 비추는 차 우선(focusOnly)은 따로 시험
+// 이 파일은 칸 배치 규칙을 본다: 비추는 차 우선(focusOnly)은 따로 시험.
+// 여러 차를 칸에 채우는 예전 규칙은 2026-12-16부터 frequent 모드 (기본 broadcast 모드는 test/lapTimerDirector.test.ts)
 OVERLAY_OPTIONS.focusOnly = false;
+LAP_TIMER_POLICY.mode = 'frequent';
 
 function run(gen: Iterable<{ t: number; data: Buffer }>, every = 250): { t: number; lt: LapTimersVM }[] {
   const e = new OverlayEngine();

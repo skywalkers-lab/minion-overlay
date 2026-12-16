@@ -729,6 +729,14 @@ function renderLapTimers(lt) {
     ltSlots.delete(id);
     // 퇴장 순서 (01_laptimer exit): 탭 페이드 → 섹터 바 노랑 → 본체 12f 페이드
     slot.el.classList.add('leaving');
+    // 관전 대상이 바뀌어 내린 칸 (방송 연출 2026-12-16): 긴 퇴장 없이 fastExitMs 안에 바로 (이전 차 이름·시간이 남지 않게)
+    if (lt.fastExit && lt.fastExit.includes(id)) {
+      const ms = Math.max(0, lt.fastExitMs ?? 200);
+      slot.el.style.setProperty('--lt-fast', `${ms}ms`);
+      slot.el.classList.add('fast', 'gone');
+      setTimeout(() => slot.el.remove(), ms);
+      continue;
+    }
     if (slot.el.classList.contains('practice')) {
       // 연습 (FP2): 섹터 회색 리셋 → 4f → 8f 페이드
       setTimeout(() => slot.el.classList.add('gone'), 70);

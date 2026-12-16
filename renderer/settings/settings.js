@@ -13,6 +13,7 @@ let current = 'general';
 let layoutGroups = [];
 let sessionGraphics = [];
 let battleCustomFields = [];
+let lapTimerFields = [];
 
 // [id, 제목] 또는 구분 제목 문자열
 const PAGES = [
@@ -51,7 +52,7 @@ function toast(msg, err = false) {
 
 async function load() {
   const [c, s] = await Promise.all([fetch('/api/catalog').then((r) => r.json()), fetch('/api/settings').then((r) => r.json())]);
-  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? []; sessionGraphics = s.sessionGraphics ?? []; battleCustomFields = s.battleCustomFields ?? [];
+  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? []; sessionGraphics = s.sessionGraphics ?? []; battleCustomFields = s.battleCustomFields ?? []; lapTimerFields = s.lapTimerFields ?? [];
 }
 
 function nav() {
@@ -406,7 +407,22 @@ const pages = {
     const box = el('section', 'box');
     box.append(el('h3', null, '랩 타이머'), el('p', 'note', '예선·연습에서 달리는 차의 랩 타임과 섹터를 아래쪽에 보여 줍니다. 예선은 항상 가운데 칸, 연습은 아래에서 고릅니다. 바꾸면 오버레이가 한 번 새로 고쳐집니다.'));
     box.append(field('연습 주행 위치', selectInput(o, 'practiceLapTimer', [['columns', '예선처럼 가운데 칸 (브라질 FP3)'], ['right', '오른쪽에 붙임 (브라질 FP2)']])));
-    return [box, layoutBox(['lapTimer'])];
+    // 방송 연출 (2026-12-16): 어떤 랩을 띄울지
+    const md = el('section', 'box');
+    md.append(el('h3', null, '표시 모드'), el('p', 'note', '방송 모드는 화면에 비추는 차(관전 차, 관전이 아니면 내 차)의 의미 있는 랩만 띄웁니다: 런의 첫 시도, 개인·세션 최고 페이스, 보라 섹터, 탈락권, 세션 막판. 롱런·아웃 랩·인 랩은 띄우지 않고, 관전 대상이 바뀌면 이전 차 시계를 바로 내립니다. 운영 화면(/debug/)에서 강조한 차는 바로 뜹니다.'));
+    md.append(field('모드', selectInput(o, 'lapTimerMode', [['broadcast', 'BROADCAST: 방송처럼 (기본)'], ['conservative', 'CONSERVATIVE: 아주 중요한 랩만'], ['frequent', 'FREQUENT: 예전처럼 플라잉 랩 차를 3칸까지'], ['player', 'PLAYER HUD: 내 차를 매 랩'], ['manual', 'MANUAL: 운영자가 강조한 차만'], ['off', 'OFF: 자동 표시 끄기']])));
+    const exposure = (key, title) => {
+      const sec = el('section', 'box');
+      sec.append(el('h3', null, title));
+      const c = o[key] ??= {};
+      for (const f of lapTimerFields) {
+        if (f.kind === 'bool') { sec.append(field(f.label, checkInput(c, f.key))); continue; }
+        const proxy = { get v() { return (c[f.key] ?? f.min) / 1000; }, set v(x) { c[f.key] = Math.round(x * 1000); } };
+        sec.append(field(f.label, numInput(proxy, 'v', f.min / 1000, f.max / 1000, 0.1), '초'));
+      }
+      return sec;
+    };
+    return [box, md, exposure('lapTimerPractice', '연습 세션 노출'), exposure('lapTimerQuali', '예선 세션 노출'), layoutBox(['lapTimer'])];
   },
   pitTimer() {
     const g = settings.graphics;

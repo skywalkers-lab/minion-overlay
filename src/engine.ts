@@ -31,7 +31,9 @@ export type ControlMessage =
   | { type: 'fastestSectors'; on: boolean }
   | { type: 'speedTrap'; on: boolean }
   | { type: 'sessionInfo'; on: boolean }
-  | { type: 'trackMap'; on: boolean };
+  | { type: 'trackMap'; on: boolean }
+  /** 하단 랩 타이머 운영자 조작: auto(점수대로) / hide(모두 숨김) / show(지금 비추는 차를 바로) */
+  | { type: 'lapTimer'; action: 'auto' | 'hide' | 'show' };
 
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
@@ -85,7 +87,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; lapTimer: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
@@ -93,6 +95,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       lastPacketAgoMs: this.lastPacketAt ? Date.now() - this.lastPacketAt : null,
       session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
       battle: this.race.diag,
+      lapTimer: this.lapTimers.diag(),
     };
   }
 
@@ -123,6 +126,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (msg.type === 'speedTrap') this.speedTrap.trigger(msg.on);
     if (msg.type === 'sessionInfo') this.sessionInfo.trigger(msg.on);
     if (msg.type === 'trackMap') this.trackMap.trigger(msg.on);
+    if (msg.type === 'lapTimer') this.lapTimers.control(msg.action);
     this.dirty = true;
   }
 
@@ -152,7 +156,9 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const style = this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle;
     // 아래쪽 가운데는 한 자리 (2026-12-16 하단 점검): 배틀 그래픽·랩 타이머가 쓰고 있으면 드라이버 소개는 기다렸다가(최대 4초) 뜨고,
     // 소개가 떠 있는 동안에는 배틀 그래픽이 끝날 때까지 기다린다 (예전에는 소개가 1.5초 만에 배터리 카드로 잘렸다)
-    const lapTimers = this.lapTimers.build(this.state, hl, only);
+    // 드라이버 소개가 이미 떠 있으면 방송 연출 랩 타이머는 그게 끝난 뒤(+1초)에 들어온다 (같은 자리를 자르지 않게)
+    const idBusy = this.driverId.endsAt();
+    const lapTimers = this.lapTimers.build(this.state, hl, only, OVERLAY_OPTIONS.focusOnly, idBusy === null ? -Infinity : idBusy + 1);
     const bottomBusy = !!(race.battleCard || race.batteryDuel || race.battleForecast || lapTimers.slots.length > 0);
     const driverId = this.driverId.build(this.state, focus, !!this.controls.onboard && style !== 'box', bottomBusy);
     const idEnd = this.driverId.endsAt();

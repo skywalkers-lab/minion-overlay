@@ -157,6 +157,10 @@ export interface LapTimerSlotVM {
   position: number | null;
   invalid: boolean;
   sectors: LapTimerSectorVM[];
+  /** 생애주기 (방송 연출 2026-12-16): ENTERING / LIVE_TIMING / SECTOR_UPDATE / LAP_COMPLETED / RESULT_HOLD / INVALIDATED */
+  lifecycle?: string;
+  /** 완료 랩이 세션 최고(session)·개인 최고(pb)인지 (확정값, finished만) */
+  record?: 'session' | 'pb' | null;
 }
 
 export interface LapTimersVM {
@@ -165,6 +169,9 @@ export interface LapTimersVM {
   slots: LapTimerSlotVM[];
   /** quali: 넓게 벌린 칸 (카타르 Q1 실측) / practice: 두 장을 붙인 칸 (브라질 FP2 실측) */
   layout: 'quali' | 'practice';
+  /** 관전 대상이 바뀌어 방금 내린 칸 id: 렌더러가 긴 퇴장 대신 fastExitMs 안에 빨리 지운다 */
+  fastExit?: string[];
+  fastExitMs?: number;
 }
 
 /** 최고 섹터 플래그 (타워 오른쪽 위): 'SECTOR 1' → 기록·이름으로 펼쳐짐 */

@@ -1,3 +1,4 @@
+import { LAP_TIMER_FIELDS } from '../logic/lapTimerPolicy.ts';
 import http from 'node:http';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -102,6 +103,7 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'speedTrap' && typeof m.on === 'boolean') return { type: 'speedTrap', on: m.on };
   if (m.type === 'sessionInfo' && typeof m.on === 'boolean') return { type: 'sessionInfo', on: m.on };
   if (m.type === 'trackMap' && typeof m.on === 'boolean') return { type: 'trackMap', on: m.on };
+  if (m.type === 'lapTimer' && (m.action === 'auto' || m.action === 'hide' || m.action === 'show')) return { type: 'lapTimer', action: m.action };
   if (m.type === 'teamRadio' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
     const quote = typeof m.quote === 'string' ? m.quote.slice(0, 200) : null;
     return { type: 'teamRadio', carIndex: m.carIndex as number | null, quote };
@@ -157,7 +159,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       }));
       return json(res, 200, { assetsDir: assetsRoot, categories: cats });
     }
-    if (route === 'settings' && req.method === 'GET') return json(res, 200, { settings, defaultTeamColors: defaultTeamColors(), layoutGroups: LAYOUT_GROUPS, sessionGraphics: SESSION_GRAPHICS, battleCustomFields: BATTLE_CUSTOM_FIELDS });
+    if (route === 'settings' && req.method === 'GET') return json(res, 200, { settings, defaultTeamColors: defaultTeamColors(), layoutGroups: LAYOUT_GROUPS, sessionGraphics: SESSION_GRAPHICS, battleCustomFields: BATTLE_CUSTOM_FIELDS, lapTimerFields: LAP_TIMER_FIELDS });
     if (route === 'settings.js' && req.method === 'GET') {
       // 오버레이가 처음 읽을 때 바로 쓰도록 스크립트로도 준다 (모양 선택은 페이지를 처음 그릴 때 정해진다)
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });

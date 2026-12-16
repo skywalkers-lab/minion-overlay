@@ -15,7 +15,7 @@ import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
 import type { ResultCardVM, SectorFlagVM } from '../viewmodel/types.ts';
 import { displaySurname, formatDelta, formatLapTime, tyreLabel, tyreLetter } from './format.ts';
-import { isTimedSession, LAP_TIMER } from './lapTimer.ts';
+import { isTimedSession, LAP_TIMER, lapTimerHoldMs } from './lapTimer.ts';
 import { bestLapRanking, eliminationCutoff, ordinal, qualiStage } from './quali.ts';
 
 export const QUALI_GRAPHICS = {
@@ -25,6 +25,7 @@ export const QUALI_GRAPHICS = {
   sectorGapMs: 1500,
   /** 기다린 최고가 이보다 오래되면 버린다 */
   sectorStaleMs: 8000,
+  /** 기본값. 실제로는 lapTimerHoldMs(세션)를 쓴다 */
   cardDelayMs: LAP_TIMER.finishHoldMs,
   cardHoldMs: 6000,
 } as const;
@@ -106,16 +107,17 @@ export class QualiGraphicsDirector {
     }
     this.seenUntil = Math.max(this.seenUntil, now);
 
-    // 카드 차례: 랩 타이머가 완료 기록을 보여 준 뒤
-    if (this.card && (now - this.card.at) * 1000 >= QUALI_GRAPHICS.cardDelayMs + QUALI_GRAPHICS.cardHoldMs) this.card = null;
+    // 카드 차례: 랩 타이머가 완료 기록을 보여 준 뒤 (유지 시간은 랩 타이머 설정을 따른다)
+    const delay = lapTimerHoldMs(state.session?.sessionType);
+    if (this.card && (now - this.card.at) * 1000 >= delay + QUALI_GRAPHICS.cardHoldMs) this.card = null;
     if (!this.card) {
       // 너무 늦은 카드는 버린다 (다른 카드 때문에 밀린 경우)
-      this.cards = this.cards.filter((c) => (now - c.at) * 1000 < QUALI_GRAPHICS.cardDelayMs + 3000);
-      const next = this.cards.find((c) => (now - c.at) * 1000 >= QUALI_GRAPHICS.cardDelayMs);
+      this.cards = this.cards.filter((c) => (now - c.at) * 1000 < delay + 3000);
+      const next = this.cards.find((c) => (now - c.at) * 1000 >= delay);
       if (next) {
         this.cards = this.cards.filter((c) => c !== next);
         // 보여 주기 시작하는 시점을 기준으로 hold를 센다
-        this.card = { ...next, at: now - QUALI_GRAPHICS.cardDelayMs / 1000 };
+        this.card = { ...next, at: now - delay / 1000 };
       }
     }
     if (this.flag && (now - this.flag.at) * 1000 >= QUALI_GRAPHICS.sectorHoldMs) { this.flag = null; this.flagFreeAt = now + QUALI_GRAPHICS.sectorGapMs / 1000; }

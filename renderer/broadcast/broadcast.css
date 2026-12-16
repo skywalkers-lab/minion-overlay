@@ -413,6 +413,8 @@ body.has-timing-sponsor .lt-tag { display: block; }
 .lt-slot.practice.leaving .lt-sec { color: rgba(255,255,255,.55) !important; }
 .lt-slot.practice.leaving .lt-sec::after { background: rgba(255,255,255,.42) !important; }
 .lt-slot.practice.leaving.gone .lt-body { animation-duration: 140ms; }
+/* 관전 전환 퇴장: 설정의 spectatorSwitchExitDurationMs (기본 200ms) */
+.lt-slot.leaving.fast .lt-body, .lt-slot.leaving.fast .lt-tag { animation: lt-leave var(--lt-fast, 200ms) linear both; transition: none; }
 .lt-slot.practice.leaving.gone .lt-pos.p1 { animation: lt-p1-out 190ms linear both; }
 @keyframes lt-p1-out { from { opacity: 1; } 40% { background-color: #8a0c10; } to { opacity: 0; background-color: #8a0c10; } }
 @keyframes lt-leave { from { opacity: 1; filter: none; } 40% { opacity: .7; filter: brightness(1.6) saturate(.3); } to { opacity: 0; filter: brightness(1.8) saturate(.2); } }
