@@ -321,7 +321,11 @@ function renderStatus(s) {
     main.textContent = s.label;
   }
   box.append(main);
-  if (s.sublabel) box.append(el('div', 'sub', s.sublabel));
+  if (s.sublabel) {
+    // 위치 문구(SECTOR 2 — TURNS 7–8 등)가 타워 폭보다 길면 가로로 눌러 넣는다 (잘리지 않게)
+    const sub = el('div', 'sub'); const t = el('span', 'subt', s.sublabel); sub.append(t); box.append(sub);
+    squeeze(t, 225, '50% 50%');
+  }
 }
 
 // 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
@@ -1012,12 +1016,38 @@ function updateHaloLower(c, v) {
   const [cx, cy] = c.K2.dashC; const r = c.K2.dashR - 1;
   c.mark.style.transform = `translate(${(cx + r * Math.sin(th)).toFixed(1)}px, ${(cy - r * Math.cos(th)).toFixed(1)}px) rotate(${(th * 180 / Math.PI).toFixed(2)}deg)`;
 }
-function updateHaloKit(h, c) {
-  const tk = h.turn ? `${h.turn.number}${h.turn.dir}` : '';
-  if (c.turn && c.turnKey !== tk) {
-    c.turnKey = tk; c.turn.classList.toggle('on', !!h.turn); c.turn.classList.toggle('right', h.turn?.dir === 'right');
-    setText(c.turnN, h.turn ? String(h.turn.number) : '');
+/**
+ * 헤일로 TURN 칸 (트랙맵과 같은 서킷 코너). 번호가 바뀌면 새 번호가 아래에서 올라온다 (haloTransition).
+ * 방향: left/right 화살표, left_right·right_left는 첫 방향 화살표 + 'combo', 모르면 화살표 숨김. 남은 거리는 설정에서 켰을 때만
+ */
+const TURN_ICONS = {
+  arrow: '<path d="M32 34 V19 C32 10 27 7 20 7 H13" /><path class="hd" d="M16 -2 L1 7.5 L16 17 Z"/>',
+  chevron: '<path d="M26 4 L10 18 L26 32" /><path d="M36 4 L20 18 L36 32" />',
+};
+function updateHaloTurn(c, t) {
+  const tk = t ? `${t.number}|${t.dir}|${t.state}|${t.toEntry ?? ''}|${t.icon ?? 'arrow'}` : '';
+  if (c.turnKey === tk) return;
+  const prevNum = c.turnNum ?? null;
+  c.turnKey = tk;
+  const tn = c.turn;
+  tn.classList.toggle('on', !!t);
+  if (!t) { c.turnNum = null; return; }
+  const icon = t.icon === 'chevron' ? 'chevron' : 'arrow';
+  if (c.turnIcon !== icon) { c.turnIcon = icon; const svg = tn.querySelector('.ar'); if (svg) svg.innerHTML = TURN_ICONS[icon]; }
+  tn.classList.toggle('right', t.dir === 'right' || t.dir === 'right_left');
+  tn.classList.toggle('combo', t.dir === 'left_right' || t.dir === 'right_left');
+  tn.classList.toggle('nodir', t.dir === 'unknown');
+  tn.classList.toggle('approach', t.state === 'approach');
+  if (String(t.number) !== prevNum) {
+    c.turnNum = String(t.number);
+    setText(c.turnN, c.turnNum);
+    if (t.transition !== false && prevNum !== null) { c.turnN.classList.remove('swap'); void c.turnN.offsetWidth; c.turnN.classList.add('swap'); }
   }
+  if (!c.turnDist) { c.turnDist = el('b', 'dist'); tn.append(c.turnDist); }
+  setText(c.turnDist, t.toEntry != null ? `${t.toEntry} m` : '');
+}
+function updateHaloKit(h, c) {
+  if (c.turn) updateHaloTurn(c, h.turn ?? null);
   if (c.accent !== h.gauge.teamColor) { c.accent = h.gauge.teamColor; c.el.style.setProperty('--accent', h.gauge.teamColor); } // RPM 막대 = 팀 색 (사용자 2026-12-12)
   if (c.low) { updateHaloLower(c.low, h.lower ?? null); c.el.classList.toggle('low', !!h.lower); }
   const g = h.gauge;
@@ -1100,7 +1130,7 @@ function renderHalo(h) {
     const ahead = pairRow('ahead'), me = pairRow('me');
     const gapEl = el('div', 'h-gap');
     plate.append(ahead.r, me.r);
-    // TURN 칸: 화살표 + TURN + 코너 번호 (게임이 코너 번호를 주지 않아 번호는 비워 둔다, FP3 3620s처럼)
+    // TURN 칸: 화살표 + TURN + 코너 번호 (공통 서킷 코너, 모르면 비움)
     const turn = el('div', 'h-turn'); turn.append(el('i', 'arw'), el('span', null, 'TURN'), el('b', 'n'));
     // GEARS 호: N 1–8, 아래 RPM ×1000 막대 (0–15)
     const gears = el('div', 'h-gears');
@@ -1120,9 +1150,10 @@ function renderHalo(h) {
     root.append(panL, panR, aero, turn, gapEl, plate, spons, gears, mid);
     layer.append(root);
     haloCur = { id: h.id, el: root, spd, mph, boost, ot, batFill, rec, dep, br: br.list, th: th.list, aero, lit: { br: -1, th: -1 },
-      ahead, me, gapEl, gList, rpm: gears.querySelector('.rpm .fg'), gear: null };
+      ahead, me, gapEl, gList, rpm: gears.querySelector('.rpm .fg'), gear: null, turn, turnN: turn.querySelector('.n'), turnKey: '' };
   }
   const g = h.gauge; const c = haloCur;
+  updateHaloTurn(c, h.turn ?? null); // 예전 CSS 헤일로도 같은 서킷 코너
   setText(c.spd, String(g.speedKmh));
   setText(c.mph, String(g.speedMph));
   const fill = (list, v, key) => {
@@ -1569,54 +1600,18 @@ function renderSessionInfo(s) {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const n = document.createElementNS(SVG_NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
 let tmCur = null;
+/** 트랙맵: 그리기는 공용 모듈(/shared/trackmap-draw.js, 서킷 편집기 미리보기와 같은 코드). 여기서는 등장·퇴장만 */
 function renderTrackMap(m) {
   const layer = $('trackMap');
   if (tmCur && !m) { const old = tmCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 520); tmCur = null; }
-  if (!m) return;
+  if (!m || !window.MinionTrackMap) return;
   if (!tmCur) {
     const root = el('div', 'tm');
-    const svg = svgEl('svg', { viewBox: '0 0 1000 1000' });
-    if (params.has('mapflip')) svg.style.transform = 'scaleX(-1)';
-    const border = svgEl('polygon', { class: 'tm-border' });
-    const inner = svgEl('polygon', { class: 'tm-inner' });
-    const start = svgEl('line', { class: 'tm-start' });
-    const dots = svgEl('g');
-    svg.append(border, inner, start, dots);
-    root.append(svg);
+    if (params.has('mapflip')) root.style.transform = 'scaleX(-1)';
     layer.append(root);
-    tmCur = { el: root, border, inner, start, dots, path: '', cars: new Map() };
+    tmCur = { el: root, map: window.MinionTrackMap.create(root) };
   }
-  if (m.path !== tmCur.path) {
-    tmCur.path = m.path;
-    tmCur.border.setAttribute('points', m.path); tmCur.inner.setAttribute('points', m.path);
-    const s = m.startLine;
-    tmCur.start.setAttribute('x1', s.x1); tmCur.start.setAttribute('y1', s.y1); tmCur.start.setAttribute('x2', s.x2); tmCur.start.setAttribute('y2', s.y2);
-  }
-  const seen = new Set();
-  for (const c of m.cars) {
-    seen.add(c.carIndex);
-    let d = tmCur.cars.get(c.carIndex);
-    if (!d) {
-      const g = svgEl('g', { class: 'tm-car' });
-      const dot = svgEl('circle', { r: 17 });
-      const lbl = svgEl('text', { class: 'tm-lbl', y: -28 });
-      g.append(dot, lbl);
-      d = { g, dot, lbl, key: '' };
-      tmCur.cars.set(c.carIndex, d);
-    }
-    tmCur.dots.append(d.g); // 순서대로 다시 붙여 앞 순위가 위에
-    d.g.setAttribute('transform', `translate(${c.x} ${c.y})`);
-    const key = `${c.color}|${c.focus}|${c.position}|${c.inPit}`;
-    if (key !== d.key) {
-      d.key = key;
-      d.dot.setAttribute('fill', c.color);
-      d.g.classList.toggle('focus', c.focus);
-      d.g.classList.toggle('lead', c.position === 1);
-      d.g.classList.toggle('pit', c.inPit);
-      d.lbl.textContent = c.focus || c.position === 1 ? c.code : '';
-    }
-  }
-  for (const [i, d] of tmCur.cars) if (!seen.has(i)) { d.g.remove(); tmCur.cars.delete(i); }
+  tmCur.map.update(m);
 }
 
 // ───────── 팀 라디오 (11_team_radio) ─────────

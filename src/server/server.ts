@@ -11,6 +11,9 @@ import { applySettings, BATTLE_CUSTOM_FIELDS, defaultTeamColors, LAYOUT_GROUPS, 
 import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
 import { importAssets } from '../../scripts/import-assets.ts';
 import { createZip, readZip, type ZipEntry } from './zip.ts';
+import { circuitDetail, listCircuits, previewCircuit } from '../logic/circuitPreview.ts';
+import { CORNER_DIRS, parseCircuit, sanitizeUser, emptyUser, type CircuitFile } from '../logic/circuits.ts';
+import { TRACK_STYLE_FIELDS, TRACK_MAP_MODES } from '../logic/trackStyle.ts';
 
 // 데스크톱 앱 배포판은 서버를 한 파일로 묶어 돌리므로 렌더러 폴더를 환경 변수로 알려 준다
 const RENDERER_DIR = process.env.MINION_RENDERER_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../renderer');
@@ -122,6 +125,8 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   const assetsRoot = path.resolve(assetsDir);
   let settings: OverlaySettings = loadSettings(assetsRoot);
   applySettings(settings);
+  // 공통 서킷 데이터: <에셋 폴더>/circuits/<trackId>.json (배운 트랙 형상 + 사용자 편집). 재시작해도 남는다
+  engine.circuits.setDir(path.join(assetsRoot, 'circuits'));
   let broadcast: (msg: unknown) => void = () => {};
   let wssClients = () => 0;
 
@@ -141,8 +146,87 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       if (path.relative(assetsRoot, dest) === 'settings.json') hasSettings = true;
     }
     if (hasSettings) { settings = loadSettings(assetsRoot); applySettings(settings); broadcast({ type: 'settings', settings }); }
+    if (entries.some((e) => e.name.replace(/\\/g, '/').startsWith('circuits/'))) { engine.circuits.setDir(path.join(assetsRoot, 'circuits')); engine.touch(); }
     broadcast({ type: 'assetsChanged', slot: '*' });
     return { count, skipped, settings: hasSettings };
+  }
+
+  /**
+   * 서킷 편집기 API (2026-12-16).
+   * GET  /api/circuits                 목록 + 입력칸 정의
+   * GET  /api/circuits/export          전부 내보내기 (JSON)
+   * POST /api/circuits/import[?dry=1]  가져오기 (하나 또는 { circuits: [...] }). dry=1이면 검증만
+   * GET  /api/circuits/<id>            편집기 데이터 (중심선·피트·섹터·마샬 구간·자동/사용자 코너·검증)
+   * PUT  /api/circuits/<id>            사용자 값 저장 { user }. 오류가 있으면 저장하지 않음
+   * DELETE /api/circuits/<id>?part=    user|corners|style|zones|drs|learned 되돌리기
+   * POST /api/circuits/<id>/preview    편집 중인 값으로 미리보기 (저장 안 함)
+   * GET  /api/circuits/<id>/export     하나 내보내기
+   */
+  async function circuitsApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL, parts: string[]): Promise<void> {
+    const reg = engine.circuits;
+    const live = engine.state.session ? engine.state : null;
+    const body = async (limit: number) => JSON.parse((await readBody(req, limit)).toString('utf8')) as unknown;
+    const download = (name: string, data: unknown) => {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(data, null, 1));
+    };
+    if (parts.length === 0 && req.method === 'GET') {
+      return json(res, 200, { circuits: listCircuits(reg, live), liveTrackId: live?.session?.trackId ?? null, fields: TRACK_STYLE_FIELDS, modes: TRACK_MAP_MODES, cornerDirs: CORNER_DIRS });
+    }
+    if (parts[0] === 'export' && parts.length === 1 && req.method === 'GET') return download(`MINION-circuits-${new Date().toISOString().slice(0, 10)}.json`, { schema: 1, circuits: reg.list() });
+    if (parts[0] === 'import' && parts.length === 1 && req.method === 'POST') {
+      let raw: any;
+      try { raw = await body(16 * 1024 * 1024); } catch { return json(res, 400, { error: 'JSON을 읽지 못했습니다' }); }
+      const list: unknown[] = Array.isArray(raw?.circuits) ? raw.circuits : [raw];
+      const results = list.slice(0, 100).map((r) => {
+        const { circuit, issues } = parseCircuit(r);
+        return { circuit, trackId: circuit?.trackId ?? null, name: circuit?.name ?? null, issues };
+      });
+      const dry = url.searchParams.get('dry') === '1';
+      let imported = 0;
+      if (!dry) for (const r of results) if (r.circuit && !r.issues.some((i) => i.level === 'error')) { reg.importCircuit(r.circuit as CircuitFile); imported++; }
+      if (imported) engine.touch();
+      return json(res, 200, { imported, dry, results: results.map(({ circuit: _c, ...x }) => x) });
+    }
+    const trackId = Number(parts[0]);
+    if (!Number.isInteger(trackId) || trackId < 0 || trackId > 127) return json(res, 404, { error: '서킷 없음' });
+    if (!reg.get(trackId)) {
+      if (live?.session?.trackId === trackId && live.session.trackLength > 0) reg.ensure(trackId, live.session.trackLength);
+      else return json(res, 404, { error: '아직 배운 적 없는 서킷입니다 (그 트랙에서 한 바퀴 이상 달려 주세요)' });
+    }
+    const c = reg.get(trackId)!;
+    if (parts.length === 1 && req.method === 'GET') return json(res, 200, circuitDetail(reg, trackId, live));
+    if (parts[1] === 'export' && req.method === 'GET') return download(`MINION-circuit-${c.id}.json`, c);
+    if (parts.length === 1 && req.method === 'PUT') {
+      let raw: any;
+      try { raw = await body(2 * 1024 * 1024); } catch { return json(res, 400, { error: 'JSON을 읽지 못했습니다' }); }
+      const { user, issues } = sanitizeUser(raw?.user, c.trackLength);
+      if (issues.some((i) => i.level === 'error')) return json(res, 400, { error: '고칠 것이 있어 저장하지 않았습니다', issues });
+      reg.setUser(trackId, user);
+      engine.touch();
+      return json(res, 200, { ok: true, issues, detail: circuitDetail(reg, trackId, live) });
+    }
+    if (parts.length === 1 && req.method === 'DELETE') {
+      const part = url.searchParams.get('part') ?? 'user';
+      if (part === 'learned') reg.resetLearned(trackId);
+      else {
+        const u = part === 'user' ? emptyUser() : { ...c.user };
+        if (part === 'corners') u.corners = null;
+        if (part === 'style') u.style = {};
+        if (part === 'zones') u.zones = {};
+        if (part === 'drs') u.drs = [];
+        if (!['user', 'corners', 'style', 'zones', 'drs'].includes(part)) return json(res, 400, { error: '알 수 없는 항목' });
+        reg.setUser(trackId, u);
+      }
+      engine.touch();
+      return json(res, 200, { ok: true, detail: circuitDetail(reg, trackId, live) });
+    }
+    if (parts[1] === 'preview' && req.method === 'POST') {
+      let raw: any;
+      try { raw = await body(2 * 1024 * 1024); } catch { return json(res, 400, { error: 'JSON을 읽지 못했습니다' }); }
+      return json(res, 200, previewCircuit(reg, trackId, raw ?? {}, live));
+    }
+    return json(res, 404, { error: 'not found' });
   }
 
   async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
@@ -181,6 +265,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
         ...st, settings,
       });
     }
+    if (route === 'circuits' || route.startsWith('circuits/')) return circuitsApi(req, res, url, route.split('/').slice(1));
     if (route === 'settings' && req.method === 'PUT') {
       let raw: unknown;
       try { raw = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8')); } catch { return json(res, 400, { error: '잘못된 설정' }); }

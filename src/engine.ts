@@ -16,6 +16,9 @@ import { FastestSectorsDirector } from './logic/fastestSectors.ts';
 import { SpeedTrapDirector } from './logic/speedTrap.ts';
 import { SessionInfoDirector } from './logic/sessionInfo.ts';
 import { TrackMapDirector } from './logic/trackMap.ts';
+import { TrackSituationEngine, type Situation } from './logic/trackSituation.ts';
+import { TRACK_STYLE, effectiveStyle } from './logic/trackStyle.ts';
+import type { CircuitRegistry } from './logic/circuits.ts';
 import { MiniSectorTracker } from './logic/miniSectors.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import { SpectatorContext } from './logic/battlePolicy.ts';
@@ -58,6 +61,9 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly speedTrap = new SpeedTrapDirector();
   private readonly sessionInfo = new SessionInfoDirector();
   private readonly trackMap = new TrackMapDirector();
+  /** 마샬 구간·중립화·사고 후보 (트랙맵·타워 황색기 띠 공통) */
+  private readonly situation = new TrackSituationEngine();
+  private lastSituation: Situation | null = null;
   private readonly miniSectors = new MiniSectorTracker();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
@@ -73,21 +79,56 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     super();
   }
 
+  private slowTimer: NodeJS.Timeout | null = null;
+  private disconnectedShown = false;
+
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => this.flush(), 1000 / this.maxHz);
+    // 1초마다: 패킷이 끊긴 지 5초 넘으면 깃발을 UNKNOWN으로 한 번 다시 내보내고, 배운 서킷은 가끔 파일로
+    let n = 0;
+    this.slowTimer = setInterval(() => {
+      if (this.disconnected && !this.disconnectedShown) { this.disconnectedShown = true; this.dirty = true; }
+      if (++n % 15 === 0) this.trackMap.registry.flush();
+    }, 1000);
   }
 
   stop(): void {
     if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    if (this.slowTimer) clearInterval(this.slowTimer);
+    this.timer = this.slowTimer = null;
+    this.trackMap.registry.flush();
+  }
+
+  /** 다음 틱에 VM을 다시 보낸다 (서킷 편집기 저장 등 패킷 밖의 변경) */
+  touch(): void { this.dirty = true; }
+
+  /** 공통 서킷 데이터 (서버가 저장 폴더를 정하고, 서킷 편집기 API가 쓴다) */
+  get circuits(): CircuitRegistry { return this.trackMap.registry; }
+  get trackMapDirector(): TrackMapDirector { return this.trackMap; }
+
+  /** 마지막 패킷이 5초 넘게 전 (한 번도 안 왔으면 false: 목업·테스트에서 상태를 직접 넣는 경우) */
+  get disconnected(): boolean { return this.lastPacketAt > 0 && Date.now() - this.lastPacketAt > 5000; }
+
+  /** 트랙 상황 (마샬 구간 깃발 등). VM을 만들 때마다 한 번 */
+  private updateSituation(): Situation | null {
+    const s = this.state.session;
+    if (!s) return (this.lastSituation = null);
+    const circuit = this.trackMap.registry.get(s.trackId);
+    const corners = this.trackMap.circuitCorners(this.state).filter((c) => c.dir !== 'STRAIGHT');
+    const sit = this.situation.update(this.state, {
+      corners, cornersVerified: !!circuit?.user.corners, zoneNames: circuit?.user.zones ?? {},
+      disconnected: this.disconnected, sessionPacketAt: this.state.sessionPacketAt ?? this.state.sessionTime,
+    });
+    this.situation.prune(this.state.sessionTime, effectiveStyle(circuit?.user.style, TRACK_STYLE).incidentMarkerDurationMs);
+    return (this.lastSituation = sit);
   }
 
   private packets = 0;
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; lapTimer: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; lapTimer: unknown; trackSituation: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
@@ -96,12 +137,19 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
       battle: this.race.diag,
       lapTimer: this.lapTimers.diag(),
+      trackSituation: this.lastSituation ? {
+        stale: this.lastSituation.stale, neutral: this.lastSituation.neutral,
+        zones: this.lastSituation.zones.map((z) => ({ index: z.index, start: Math.round(z.start), end: Math.round(z.end), flag: z.flag, name: z.name, nameSource: z.nameSource })),
+        segments: this.lastSituation.segments.map((g) => ({ flag: g.flag, zones: g.zones, name: g.name })),
+        message: this.lastSituation.message, incidents: this.lastSituation.incidents.length,
+      } : null,
     };
   }
 
   ingest(buf: Buffer): void {
     this.packets++;
     this.lastPacketAt = Date.now();
+    this.disconnectedShown = false;
     try {
       const parsed = parsePacket(buf);
       if (!parsed) return;
@@ -131,7 +179,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   /** 코너 표시기: 비추는 차가 트랙 위(피트 레인·차고 아님)에서 코너 근처일 때 */
-  private cornerLabel(focus: number | null): { number: number } | null {
+  private cornerLabel(focus: number | null): { number: string } | null {
     const lap = focus !== null ? this.state.cars[focus]?.lap : null;
     if (!lap || lap.pitStatus !== 0 || lap.driverStatus === 0 || lap.resultStatus !== 2) return null;
     const n = this.trackMap.cornerAt(this.state, lap.lapDistance);
@@ -147,6 +195,9 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null, ctx);
     this.miniSectors.update(this.state);
     const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state), this.featureEvents.update(this.state));
+    const sit = this.updateSituation();
+    // 황색기 띠의 위치 문구는 트랙 상황 엔진 것 (사용자 확정 코너가 있으면 'SECTOR 2 — TURN 7', 없으면 섹터). 판정(띠를 띄울지)은 그대로
+    if (tower.status?.kind === 'yellowFlag' && sit?.message && !sit.stale) tower.status = { ...tower.status, label: sit.message.label, sublabel: sit.message.sublabel };
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;
@@ -171,7 +222,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       lapTimers,
       driverId,
       ...this.quali.build(this.state, hl ?? focus, only !== null),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (d) => this.trackMap.turnAt(this.state, d), (i) => this.miniSectors.colors(i)),
+      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (ci) => this.trackMap.haloTurn(this.state, ci), (i) => this.miniSectors.colors(i)),
       ...race,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
@@ -180,7 +231,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       fastestSectors: this.sectors.build(this.state),
       speedTrap: this.speedTrap.build(this.state),
       sessionInfo: this.sessionInfo.build(this.state),
-      trackMap: this.trackMap.build(this.state, hl),
+      trackMap: this.trackMap.build(this.state, hl, sit, { disconnected: this.disconnected, battle: tower.battle?.carIndexes ?? [] }),
     };
     vm.pitStopTimer = this.pitStopTimer.build(this.state, only);
     vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer?.length);

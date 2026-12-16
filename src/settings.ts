@@ -3,6 +3,7 @@
  * 에셋 폴더는 .gitignore 되어 있어 저장소에는 올라가지 않는다.
  */
 import { LAP_TIMER_FIELDS, LAP_TIMER_MODES, LAP_TIMER_POLICY, LAP_TIMER_PRESETS, type LapTimerExposure, type LapTimerMode } from './logic/lapTimerPolicy.ts';
+import { TRACK_STYLE, TRACK_STYLE_DEFAULT, sanitizeStyle, type TrackStyle } from './logic/trackStyle.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { STEWARDS } from './logic/raceGraphics.ts';
@@ -98,6 +99,8 @@ export interface OverlayOptions {
   /** 세션 종류별 노출 설정 (쿨타임·유지 시간 등) */
   lapTimerPractice: LapTimerExposure;
   lapTimerQuali: LapTimerExposure;
+  /** 트랙맵·헤일로 코너·마샬 구간 전역 표시 설정 (서킷별 덮어쓰기는 circuits/<id>.json) */
+  trackStyle: TrackStyle;
 }
 
 export type BattleCustom = Pick<BattlePolicy, 'detectGapMs' | 'detectHoldMs' | 'exitGapMs' | 'exitHoldMs' | 'displayMs' | 'globalCooldownMs' | 'sameCooldownMs' | 'duelMaxMs' | 'duelPairCooldownMs'>;
@@ -134,14 +137,14 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali } };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackStyle: { ...TRACK_STYLE_DEFAULT } };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
-  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali } },
+  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackStyle: { ...TRACK_STYLE_DEFAULT } },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
 };
 
@@ -209,6 +212,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       lapTimerMode: pick(o.lapTimerMode, d.options.lapTimerMode, LAP_TIMER_MODES),
       lapTimerPractice: exposureOf(o.lapTimerPractice, LAP_TIMER_PRESETS.practice),
       lapTimerQuali: exposureOf(o.lapTimerQuali, LAP_TIMER_PRESETS.quali),
+      trackStyle: sanitizeStyle(o.trackStyle, false),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};
@@ -245,6 +249,7 @@ export function applySettings(s: OverlaySettings): void {
   LAP_TIMER_POLICY.mode = s.options.lapTimerMode;
   LAP_TIMER_POLICY.practice = { ...s.options.lapTimerPractice };
   LAP_TIMER_POLICY.quali = { ...s.options.lapTimerQuali };
+  Object.assign(TRACK_STYLE, s.options.trackStyle);
   for (const g of SESSION_GRAPHICS) SESSION_SHOW[g.id] = { ...(s.sessions[g.id] ?? g.def) };
   for (const [key, def] of Object.entries(DEFAULT_TEAM_COLORS)) {
     const t = TEAMS[key];

@@ -37,6 +37,8 @@ export interface CarState {
   telemetry2: CarTelemetry2Data | null;
   /** 월드 좌표 (Motion 패킷). 트랙 지도 */
   motion: CarMotionData | null;
+  /** 마지막 Motion 패킷 sessionTime (트랙맵: 오래된 좌표는 그리지 않는다) */
+  motionAt: number | null;
 }
 
 /**
@@ -77,12 +79,16 @@ export interface RaceState {
   fastestLap: { carIndex: number; lapTime: number; sessionTime: number } | null;
   /** 차별 스피드 트랩 최고 속도 km/h (SPTP 이벤트) */
   speedTraps: Map<number, { speed: number; sessionTime: number }>;
+  /** 마지막 Session 패킷 sessionTime (마샬 구간 깃발이 오래됐는지 판단) */
+  sessionPacketAt: number | null;
+  /** 마지막 Session 패킷 overallFrameIdentifier (늦게 도착한 옛 패킷 무시) */
+  sessionPacketFrame: number | null;
 }
 
 const EVENT_LOG_LIMIT = 100;
 
 function emptyCar(index: number): CarState {
-  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null, motion: null };
+  return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null, motion: null, motionAt: null };
 }
 
 export function createRaceState(): RaceState {
@@ -99,6 +105,8 @@ export function createRaceState(): RaceState {
     playerCarIndex: 255,
     fastestLap: null,
     speedTraps: new Map(),
+    sessionPacketAt: null,
+    sessionPacketFrame: null,
   };
 }
 
@@ -123,6 +131,11 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
 
   switch (parsed.kind) {
     case 'session': {
+      // 순서가 뒤바뀐 옛 Session 패킷(전체 프레임 번호가 더 작음)은 버린다. 플래시백은 overallFrameIdentifier가 줄지 않아 영향 없음
+      const fr = header.overallFrameIdentifier;
+      if (state.sessionPacketFrame !== null && fr > 0 && fr < state.sessionPacketFrame) break;
+      state.sessionPacketFrame = fr > 0 ? fr : state.sessionPacketFrame;
+      state.sessionPacketAt = header.sessionTime;
       state.session = parsed.packet;
       if (parsed.packet.safetyCarStatus === SafetyCarStatus.None) state.safetyCarPhase = null;
       if (parsed.packet.safetyCarStatus !== SafetyCarStatus.Full) state.safetyCarSince = null;
@@ -162,7 +175,7 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
     case 'motion': {
       parsed.packet.carMotionData.forEach((d, i) => {
         const car = state.cars[i];
-        if (car) car.motion = d;
+        if (car) { car.motion = d; car.motionAt = header.sessionTime; }
       });
       break;
     }

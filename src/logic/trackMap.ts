@@ -1,32 +1,44 @@
 /**
- * 트랙 지도 (VymaxCore Map: 흰 테두리 트랙, 빨간 출발선, 팀 색 점).
- * 게임은 트랙 모양을 보내지 않으므로 달리는 차들의 월드 좌표(Motion 패킷)를 랩 거리 칸에 모아 윤곽을 배운다.
- * - 칸 bins개 중 readyRatio 이상이 차면 그린다 (빈 칸은 양옆으로 이어 메움). 배운 모양은 트랙 ID별로 프로세스 안에 남는다.
- * - 운영자가 켜고 끈다 (디버그 화면, Ctrl+Alt+M). 기본은 꺼짐.
- * - 화면은 위가 북쪽(월드 -Z)인 위에서 본 모습. ?mapflip 으로 좌우를 뒤집을 수 있다 (렌더러).
+ * 트랙 지도 (방송 트랙맵). 2026-12-16 'Track Map & Halo Graphics Enhancement'로 공통 서킷 데이터(circuits.ts) 위에 다시 얹었다.
+ *
+ * 좌표계
+ * - World: Motion 패킷 worldPositionX/Z (m). 위에서 본 평면
+ * - Lap Distance: LapData m_lapDistance (m, 0 = 출발선). Normalized = lapDistance / trackLength
+ * - Track: 랩 거리 칸(CIRCUIT_BINS = 360)마다 모은 월드 좌표 평균 = 중심선. 칸 번호가 곧 랩 거리라서
+ *   마샬 구간·코너·섹터를 '거리'로 지도에 올릴 수 있다 (입체교차에서 화면상 가까운 다른 구간을 고르지 않음)
+ * - Map: 1000×1000 상자. 회전·뒤집기·맞춤은 여기서만 (표시 단계) — 코너 방향·거리·판정은 World/Lap Distance에서 계산
+ * - Screen: 렌더러 CSS (배치 설정의 위치·크기)
+ *
+ * 게임은 트랙 모양을 보내지 않으므로 달리는 차의 좌표로 배운다. 배운 값은 서킷 파일에 저장돼 재시작해도 남는다.
  */
 import type { RaceState } from '../state/raceState.ts';
-import type { TrackMapVM } from '../viewmodel/types.ts';
+import type { TrackMapVM, TrackMapCarVM, HaloTurnVM, HaloTurnDir } from '../viewmodel/types.ts';
 import { teamInfo } from '../shared/teams.ts';
 import { driverCode } from './format.ts';
 import { focusCarIndex } from './onboard.ts';
+import { CIRCUIT_BINS, CircuitRegistry, HaloCornerTracker, inRange, wrapD, ahead, type CornerDef, type CornerDir, type LearnedTrack } from './circuits.ts';
+import { effectiveStyle, type TrackMapMode, type TrackStyle } from './trackStyle.ts';
+import type { Situation } from './trackSituation.ts';
 
 export const TRACK_MAP = {
-  bins: 360,
+  bins: CIRCUIT_BINS,
   readyRatio: 0.9,
   /** 지도 좌표 상자 (정사각형, 여백 포함) */
   box: 1000,
   pad: 60,
+  /** 이 시간(초, sessionTime)보다 오래된 차 좌표는 그리지 않는다 */
+  staleCarSec: 2,
+  /** 자동 모드: 바뀐 상황이 이만큼 이어져야 바꾸고, 바꾼 뒤 이만큼은 유지 */
+  modeSettleSec: 3,
+  modeHoldSec: 10,
 } as const;
-
-interface Outline { sx: Float64Array; sz: Float64Array; n: Uint16Array; length: number; corners?: Corner[]; cornersAt?: number }
 
 export interface Corner { start: number; end: number; apex: number; dir: 'left' | 'right'; number: number }
 
 /** 코너 표시기: 코너 시작 이만큼 앞부터, 끝 이만큼 뒤까지 보인다 (m) */
 export const CORNER_LABEL = { beforeM: 90, afterM: 30 };
 
-/** 헤일로 TURN 번호 찾기 (추정) */
+/** 코너 자동 감지 (곡률). 서킷 편집기 '자동 감지'도 같은 값 */
 export const TURN = {
   /** 이 반지름(m)보다 급하면 코너 */
   maxRadius: 260,
@@ -34,79 +46,79 @@ export const TURN = {
   joinM: 40,
   /** 이 각도(°)보다 덜 꺾이면 코너로 안 셈 */
   minDeg: 25,
-  /** 코너 시작 이 거리(m) 앞부터 그 번호를 보여 준다 */
+  /** 코너 시작 이 거리(m) 앞부터 그 번호를 보여 준다 (헤일로 기본, 설정 haloPreviewM이 덮어씀) */
   aheadM: 200,
-} as const;
+};
 
-/** 트랙 ID → 배운 윤곽 (세션이 바뀌어도 같은 트랙이면 이어서 쓴다) */
-const outlines = new Map<number, Outline>();
+const shared = new CircuitRegistry();
+/** 테스트용: 기본 레지스트리(엔진 공용)의 배운 값을 비운다 */
+export function resetTrackOutlines(): void { shared.setDir(null); }
 
-export function resetTrackOutlines(): void { outlines.clear(); }
+const filledOf = (l: LearnedTrack) => l.n.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
+
+export interface MapGeometry {
+  /** 중심선 (지도 좌표, 칸 순서 = 랩 거리) */
+  pts: { x: number; y: number }[];
+  /** 월드 → 지도 (회전·뒤집기 포함) */
+  map: (x: number, z: number) => { x: number; y: number };
+  /** 랩 거리 → 지도 (중심선 보간) */
+  at: (d: number) => { x: number; y: number };
+  L: number;
+  key: string;
+}
+
+const haloDir = (d: CornerDir): HaloTurnDir => d === 'LEFT' ? 'left' : d === 'RIGHT' ? 'right' : d === 'LEFT_RIGHT' ? 'left_right' : d === 'RIGHT_LEFT' ? 'right_left' : 'unknown';
 
 export class TrackMapDirector {
   private on = false;
+  readonly registry: CircuitRegistry;
+  private autoAt = new Map<number, number>();
+  private learnedAt = new Map<number, number>();
+  private modeState: { mode: Exclude<TrackMapMode, 'auto'>; since: number; want: Exclude<TrackMapMode, 'auto'>; wantSince: number } | null = null;
+  private labelDir = new Map<number, number>();
+  private halo = new HaloCornerTracker();
+
+  constructor(registry: CircuitRegistry = shared) { this.registry = registry; }
 
   trigger(on: boolean): void { this.on = on; }
+  get visible(): boolean { return this.on; }
 
-  /** Motion 패킷마다: 달리는 차의 (랩 거리, 월드 좌표)를 칸에 모은다 */
+  /** Motion 패킷마다: 달리는 차의 (랩 거리, 월드 좌표)를 칸에 모은다. 피트레인 차는 피트 칸에 */
   learn(state: RaceState): void {
-    const o = this.outline(state);
     const s = state.session;
-    if (!o || !s) return;
+    if (!s || !(s.trackLength > 0)) return;
+    const o = this.registry.learned(s.trackId, s.trackLength);
+    if (s.sector2LapDistanceStart > 0) { o.sector2 = s.sector2LapDistanceStart; o.sector3 = s.sector3LapDistanceStart; }
+    if (s.marshalZones?.length) o.marshalStarts = s.marshalZones.map((z) => z.zoneStart);
+    const before = filledOf(o);
     for (const c of state.cars) {
       const m = c.motion, lap = c.lap;
-      if (!m || !lap || lap.pitStatus !== 0 || lap.resultStatus !== 2) continue;
+      if (!m || !lap || lap.resultStatus !== 2) continue;
       if (m.worldPositionX === 0 && m.worldPositionZ === 0) continue;
       const d = lap.lapDistance;
       if (!(d >= 0 && d < s.trackLength)) continue;
       const b = Math.min(TRACK_MAP.bins - 1, Math.floor((d / s.trackLength) * TRACK_MAP.bins));
+      if (lap.pitStatus !== 0) {
+        if (lap.driverStatus === 0 || o.pn[b]! >= 60) continue;
+        o.px[b]! += m.worldPositionX; o.pz[b]! += m.worldPositionZ; o.pn[b]! += 1;
+        continue;
+      }
       if (o.n[b]! >= 200) continue; // 충분히 모인 칸은 그만 (뒤늦은 튐 방지)
       o.sx[b]! += m.worldPositionX; o.sz[b]! += m.worldPositionZ; o.n[b]! += 1;
     }
-  }
-
-  private outline(state: RaceState): Outline | null {
-    const s = state.session;
-    if (!s || s.trackLength <= 0) return null;
-    let o = outlines.get(s.trackId);
-    if (!o || o.length !== s.trackLength) {
-      o = { sx: new Float64Array(TRACK_MAP.bins), sz: new Float64Array(TRACK_MAP.bins), n: new Uint16Array(TRACK_MAP.bins), length: s.trackLength };
-      outlines.set(s.trackId, o);
+    const after = filledOf(o);
+    // 저장: 칸이 새로 찼을 때, 또는 60초마다 (파일 쓰기는 엔진이 가끔 flush)
+    const last = this.learnedAt.get(s.trackId) ?? -Infinity;
+    if (after > before || (after >= TRACK_MAP.bins * TRACK_MAP.readyRatio && state.sessionTime - last > 60)) {
+      this.learnedAt.set(s.trackId, state.sessionTime);
+      this.registry.markLearned(s.trackId);
     }
-    return o;
   }
 
-  /** 배운 윤곽만 (1000 상자 좌표 문자열). 지도를 켜지 않아도 헤일로 아래쪽 호가 쓴다 */
-  outlinePath(state: RaceState): string | null {
-    const g = this.geometry(state);
-    return g ? g.path.map((p) => `${p.x},${p.y}`).join(' ') : null;
-  }
-
-  private geometry(state: RaceState): { path: { x: number; y: number }[]; map: (x: number, z: number) => { x: number; y: number } } | null {
-    const s = state.session;
-    const o = this.outline(state);
-    if (!s || !o) return null;
-    const filled = o.n.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
-    if (filled < TRACK_MAP.bins * TRACK_MAP.readyRatio) return null;
-
-    const pts = this.points(o);
-    if (!pts) return null;
-    // 위가 북쪽: 화면 y = -z. 정사각형 상자에 비율 유지로 맞춤
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, -p.z); maxY = Math.max(maxY, -p.z); }
-    const inner = TRACK_MAP.box - TRACK_MAP.pad * 2;
-    const k = inner / Math.max(maxX - minX, maxY - minY, 1);
-    const ox = TRACK_MAP.pad + (inner - (maxX - minX) * k) / 2, oy = TRACK_MAP.pad + (inner - (maxY - minY) * k) / 2;
-    const map = (x: number, z: number) => ({ x: Math.round((ox + (x - minX) * k) * 10) / 10, y: Math.round((oy + (-z - minY) * k) * 10) / 10 });
-    return { path: pts.map((p) => map(p.x, p.z)), map };
-  }
-
-  /** 칸 평균 → 빈 칸은 앞뒤 칸 사이를 이어 메운다. 덜 배웠으면 null */
-  private points(o: Outline): { x: number; z: number }[] | null {
-    const filled = o.n.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
-    if (filled < TRACK_MAP.bins * TRACK_MAP.readyRatio) return null;
+  private points(o: LearnedTrack, smooth = 0): { x: number; z: number }[] | null {
+    if (filledOf(o) < o.bins * TRACK_MAP.readyRatio) return null;
     const pts: { x: number; z: number }[] = [];
-    for (let i = 0; i < TRACK_MAP.bins; i++) pts.push(o.n[i]! ? { x: o.sx[i]! / o.n[i]!, z: o.sz[i]! / o.n[i]! } : { x: NaN, z: NaN });
+    for (let i = 0; i < o.bins; i++) pts.push(o.n[i]! ? { x: o.sx[i]! / o.n[i]!, z: o.sz[i]! / o.n[i]! } : { x: NaN, z: NaN });
     for (let i = 0; i < pts.length; i++) {
       if (!Number.isNaN(pts[i]!.x)) continue;
       let a = i - 1, b = i + 1;
@@ -116,105 +128,339 @@ export class TrackMapDirector {
       const t = (i - a) / (b - a);
       pts[i] = { x: pa.x + (pb.x - pa.x) * t, z: pa.z + (pb.z - pa.z) * t };
     }
-    return pts;
+    let cur = pts;
+    for (let k = 0; k < smooth; k++) {
+      const N = cur.length;
+      cur = cur.map((_, i) => { const a = cur[(i - 1 + N) % N]!, b = cur[i]!, c = cur[(i + 1) % N]!; return { x: (a.x + 2 * b.x + c.x) / 4, z: (a.z + 2 * b.z + c.z) / 4 }; });
+    }
+    return cur;
   }
 
-  /**
-   * 코너 목록 (헤일로 TURN 번호). 게임은 코너 번호를 주지 않으므로 배운 윤곽의 굽은 정도로 찾는다:
-   * 반지름 TURN.maxRadius 미만으로 굽은 구간을 이어 붙이고(같은 방향, TURN.joinM 안), 방향이 바뀌면 나눈다(시케인 = 두 코너).
-   * 꺾인 각이 TURN.minDeg 넘는 것만 출발선부터 차례로 번호를 매긴다. 공식 번호와 다를 수 있다 (추정).
-   */
-  corners(state: RaceState): Corner[] | null {
-    const o = this.outline(state);
-    if (!o) return null;
-    const filled = o.n.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
-    if (o.corners && o.cornersAt === filled) return o.corners;
+  private learnedOf(state: RaceState): LearnedTrack | null {
+    const s = state.session;
+    if (!s || !(s.trackLength > 0)) return null;
+    const c = this.registry.get(s.trackId);
+    return c && Math.abs(c.trackLength - s.trackLength) <= 1 ? c.learned : null;
+  }
+
+  /** 지도 좌표 (회전·뒤집기·맞춤). style이 없으면 회전 없음 */
+  geometryOf(o: LearnedTrack, L: number, style: Pick<TrackStyle, 'rotation' | 'mirror'> = { rotation: 0, mirror: false }, dataVersion = 0): MapGeometry | null {
+    const raw = this.points(o, 1);
+    if (!raw) return null;
+    const rad = (style.rotation * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    // 위가 북쪽(화면 y = -z) → 회전(시계 방향) → 뒤집기
+    const tf = (x: number, z: number) => { const X = x, Y = -z; let rx = X * cos - Y * sin; const ry = X * sin + Y * cos; if (style.mirror) rx = -rx; return { x: rx, y: ry }; };
+    const P = raw.map((p) => tf(p.x, p.z));
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+    const inner = TRACK_MAP.box - TRACK_MAP.pad * 2;
+    const k = inner / Math.max(maxX - minX, maxY - minY, 1); // 종횡비 유지
+    const ox = TRACK_MAP.pad + (inner - (maxX - minX) * k) / 2, oy = TRACK_MAP.pad + (inner - (maxY - minY) * k) / 2;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    const fit = (p: { x: number; y: number }) => ({ x: r1(ox + (p.x - minX) * k), y: r1(oy + (p.y - minY) * k) });
+    const pts = P.map(fit);
+    const N = pts.length;
+    const at = (d: number) => {
+      const f = (wrapD(d, L) / L) * N - 0.5; // 칸 가운데 = 칸 평균 위치
+      const i = Math.floor(f), t = f - i;
+      const a = pts[((i % N) + N) % N]!, b = pts[(((i + 1) % N) + N) % N]!;
+      return { x: r1(a.x + (b.x - a.x) * t), y: r1(a.y + (b.y - a.y) * t) };
+    };
+    return { pts, map: (x, z) => fit(tf(x, z)), at, L, key: `${dataVersion}|${style.rotation}|${style.mirror ? 1 : 0}|${filledOf(o)}` };
+  }
+
+  private geometry(state: RaceState, style?: Pick<TrackStyle, 'rotation' | 'mirror'>): MapGeometry | null {
+    const o = this.learnedOf(state);
+    const s = state.session;
+    if (!o || !s) return null;
+    return this.geometryOf(o, s.trackLength, style, this.registry.get(s.trackId)?.dataVersion ?? 0);
+  }
+
+  /** 배운 윤곽만 (1000 상자 좌표 문자열, 회전 없음). 지도를 켜지 않아도 헤일로 아래쪽 호가 쓴다 */
+  outlinePath(state: RaceState): string | null {
+    const g = this.geometry(state);
+    return g ? g.pts.map((p) => `${p.x},${p.y}`).join(' ') : null;
+  }
+
+  /** 곡률 코너 감지 (추정). 공식 번호가 아님: 사용자 확정 전까지 '자동 후보' */
+  detectCorners(o: LearnedTrack, L: number, opt: { maxRadius: number; joinM: number; minDeg: number } = TURN): CornerDef[] | null {
     const raw = this.points(o);
     if (!raw) return null;
-    const N = raw.length, binM = o.length / N;
+    const N = raw.length, binM = L / N;
     const at = (i: number) => raw[((i % N) + N) % N]!;
-    // 3칸 이동 평균으로 잡음 줄이기
+    // 5칸 이동 평균으로 잡음 줄이기
     const pts = raw.map((_, i) => { let x = 0, z = 0; for (let k = -2; k <= 2; k++) { const p = at(i + k); x += p.x; z += p.z; } return { x: x / 5, z: z / 5 }; });
     const P = (i: number) => pts[((i % N) + N) % N]!;
     const head = pts.map((_, i) => Math.atan2(P(i + 1).z - P(i).z, P(i + 1).x - P(i).x));
     const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
-    const turn = head.map((h, i) => wrap(head[(i + 1) % N]! - h)); // 칸마다 방향 변화 (+ = 반시계 = 왼쪽)
-    const thr = binM / TURN.maxRadius;
-    const out: Corner[] = [];
-    let cur: { s: number; e: number; sum: number; sign: number; peak: number; peakI: number } | null = null;
-    const close = () => {
-      if (cur && Math.abs(cur.sum) * 180 / Math.PI >= TURN.minDeg) {
-        out.push({ start: cur.s * binM, end: (cur.e + 1) * binM, apex: (cur.peakI + 0.5) * binM, dir: cur.sign > 0 ? 'left' : 'right', number: 0 });
-      }
-      cur = null;
-    };
-    for (let i = 0; i < N; i++) {
+    // 진행 방향 변화 (+ = 반시계 = 왼쪽). 월드 x·z에서 계산하므로 지도 회전·뒤집기와 무관
+    const turn = head.map((h, i) => wrap(head[(i + 1) % N]! - h));
+    const thr = binM / opt.maxRadius;
+    type Run = { s: number; e: number; sum: number; sign: number; peak: number; peakI: number };
+    const runs: Run[] = [];
+    let cur: Run | null = null;
+    const close = () => { if (cur && Math.abs(cur.sum) * 180 / Math.PI >= opt.minDeg) runs.push(cur); cur = null; };
+    // 출발선을 넘는 코너도 한 코너로: 곡률이 작은 칸에서 시작
+    let i0 = 0;
+    while (i0 < N && Math.abs(turn[i0]!) >= thr) i0++;
+    for (let k = 0; k < N; k++) {
+      const i = (i0 + k) % N;
       const t = turn[i]!;
       const sign = Math.sign(t);
-      if (Math.abs(t) < thr) {
-        if (cur && (i - cur.e) * binM > TURN.joinM) close();
-        continue;
-      }
+      if (Math.abs(t) < thr) { if (cur && (k - cur.e) * binM > opt.joinM) close(); continue; }
       if (cur && sign !== cur.sign) close();
-      if (!cur) cur = { s: i, e: i, sum: 0, sign, peak: 0, peakI: i };
-      cur.e = i; cur.sum += t;
-      if (Math.abs(t) > cur.peak) { cur.peak = Math.abs(t); cur.peakI = i; }
+      if (!cur) cur = { s: k, e: k, sum: 0, sign, peak: 0, peakI: k };
+      cur.e = k; cur.sum += t;
+      if (Math.abs(t) > cur.peak) { cur.peak = Math.abs(t); cur.peakI = k; }
     }
     close();
-    out.forEach((c, i) => (c.number = i + 1));
-    o.corners = out; o.cornersAt = filled;
+    const toD = (k: number) => wrapD(((i0 + k) % N) * binM, L);
+    const out = runs.map((r) => {
+      const deg = Math.abs(r.sum) * 180 / Math.PI;
+      const dir: CornerDir = r.sign > 0 ? 'LEFT' : 'RIGHT';
+      const entry = toD(r.s), exit = wrapD(toD(r.e) + binM, L), apex = wrapD(toD(r.peakI) + binM / 2, L);
+      return {
+        id: `auto-${Math.round(apex / binM)}`, number: '', name: '', dir, autoDir: dir, entry, apex, exit,
+        labelOffset: { dx: 0, dy: 0 }, labelPosition: 'auto' as const, haloEnabled: true, haloPreviewM: null, haloDisplayOverride: null,
+        source: 'auto' as const, confidence: Math.round(Math.min(1, deg / 90) * 80) / 100,
+      };
+    }).sort((a, b) => a.apex - b.apex);
+    out.forEach((c, i) => (c.number = String(i + 1)));
     return out;
   }
 
-  /** 지금 코너, 아니면 TURN.aheadM 안의 다음 코너 */
+  /** 자동 코너를 배운 값이 바뀔 때만 다시 계산해 레지스트리에 둔다 */
+  private refreshAuto(state: RaceState): void {
+    const s = state.session;
+    const o = this.learnedOf(state);
+    if (!s || !o) return;
+    const f = filledOf(o);
+    if (this.autoAt.get(s.trackId) === f && this.registry.auto(s.trackId).length) return;
+    const cs = this.detectCorners(o, s.trackLength);
+    if (!cs) return;
+    this.autoAt.set(s.trackId, f);
+    this.registry.setAuto(s.trackId, cs);
+  }
+
+  /** 트랙맵·헤일로가 쓰는 코너 (사용자 확정 > 자동 후보) */
+  circuitCorners(state: RaceState): CornerDef[] {
+    const s = state.session;
+    if (!s) return [];
+    this.refreshAuto(state);
+    return this.registry.corners(s.trackId);
+  }
+
+  /** 예전 API (테스트·헤일로): 자동 감지 코너를 숫자 번호·left/right로 */
+  corners(state: RaceState): Corner[] | null {
+    const s = state.session;
+    const o = this.learnedOf(state);
+    if (!s || !o) return null;
+    const cs = this.detectCorners(o, s.trackLength);
+    return cs ? cs.map((c) => ({ start: c.entry, end: c.exit, apex: c.apex, dir: c.dir === 'LEFT' ? 'left' : 'right', number: Number(c.number) })) : null;
+  }
+
+  /** 지금 코너, 아니면 TURN.aheadM 안의 다음 코너 (예전 API, 자동 감지 코너) */
   turnAt(state: RaceState, lapDistance: number): { number: number; dir: 'left' | 'right' } | null {
     const cs = this.corners(state);
     const L = state.session?.trackLength ?? 0;
     if (!cs || !cs.length || !(L > 0)) return null;
-    const d = ((lapDistance % L) + L) % L;
-    for (const c of cs) {
-      const ahead = c.start - d;
-      if ((d >= c.start - TURN.aheadM && d <= c.end) || (ahead + L >= 0 && ahead + L <= TURN.aheadM)) return { number: c.number, dir: c.dir };
-    }
+    const d = wrapD(lapDistance, L);
+    for (const c of cs) if (inRange(d, wrapD(c.start - TURN.aheadM, L), c.end, L)) return { number: c.number, dir: c.dir };
     return null;
   }
 
-  /** 코너 표시기 (사용자 2026-12-12 영상): 코너에 들어가기 조금 전부터 빠져나올 때까지 그 코너 번호. 코너 사이엔 null (추정) */
-  cornerAt(state: RaceState, lapDistance: number): number | null {
-    const cs = this.corners(state);
+  /** 코너 표시기 (사용자 2026-12-12 영상): 코너에 들어가기 조금 전부터 빠져나올 때까지 그 코너 번호. 코너 사이엔 null */
+  cornerAt(state: RaceState, lapDistance: number): string | null {
+    const cs = this.circuitCorners(state);
     const L = state.session?.trackLength ?? 0;
-    if (!cs || !cs.length || !(L > 0)) return null;
-    const d = ((lapDistance % L) + L) % L;
-    for (const c of cs) {
-      const a = c.start - CORNER_LABEL.beforeM, b = c.end + CORNER_LABEL.afterM;
-      if ((d >= a && d <= b) || (d + L >= a && d + L <= b) || (d - L >= a && d - L <= b)) return c.number;
-    }
+    if (!cs.length || !(L > 0)) return null;
+    const d = wrapD(lapDistance, L);
+    for (const c of cs) if (c.dir !== 'STRAIGHT' && inRange(d, wrapD(c.entry - CORNER_LABEL.beforeM, L), wrapD(c.exit + CORNER_LABEL.afterM, L), L)) return c.number;
     return null;
   }
 
-  build(state: RaceState, highlight: number | null): TrackMapVM | null {
-    if (!this.on) return null;
+  /**
+   * 헤일로 TURN 칸 (트랙맵과 같은 코너 데이터). 지나는 코너가 있으면 그 코너, 없으면 다음 코너가 미리 보기 거리 안일 때.
+   * 코너 경계에서 번호가 왕복하지 않게 HaloCornerTracker가 잡아 준다. 피트·차고·관전 대상 바뀜이면 처음부터.
+   */
+  haloTurn(state: RaceState, carIndex: number): HaloTurnVM | null {
     const s = state.session;
-    const g = this.geometry(state);
-    if (!s || !g) return null;
-    const { path, map } = g;
-    // 출발선: 첫 칸에서 진행 방향에 수직
-    const p0 = path[0]!, p1 = path[2]!;
+    const car = state.cars[carIndex];
+    const lap = car?.lap;
+    if (!s || !lap || !(s.trackLength > 0)) { this.halo.reset(); return null; }
+    const style = effectiveStyle(this.registry.get(s.trackId)?.user.style);
+    if (!style.haloCorner) return null;
+    const corners = this.circuitCorners(state).filter((c) => c.haloEnabled && c.dir !== 'STRAIGHT');
+    const off = lap.pitStatus !== 0 || lap.driverStatus === 0 || lap.resultStatus !== 2;
+    const p = this.halo.update(carIndex, lap.lapDistance, s.trackLength, corners, off);
+    if (!p.valid) return null;
+    const vm = (c: CornerDef, st: 'current' | 'approach', toEntry: number | null): HaloTurnVM => ({
+      number: c.haloDisplayOverride || c.number, dir: haloDir(c.dir), name: c.name || undefined, state: st,
+      toEntry: st === 'approach' && style.haloShowDistance && toEntry !== null ? Math.round(toEntry / 10) * 10 : null,
+      auto: c.source === 'auto', icon: style.haloIcon, transition: style.haloTransition,
+    });
+    const preview = (c: CornerDef) => c.haloPreviewM ?? style.haloPreviewM;
+    // 지금 코너의 탈출 근처(남은 25% 이하)면 다음 코너를 미리 (haloShowNext)
+    if (p.current) {
+      const c = p.current;
+      const len = ahead(c.entry, c.exit, s.trackLength) || 1, done = ahead(c.entry, wrapD(lap.lapDistance, s.trackLength), s.trackLength) / len;
+      if (style.haloShowNext && p.next && done > 0.75 && p.toNext !== null && p.toNext <= Math.min(preview(p.next), 60)) return vm(p.next, 'approach', p.toNext);
+      return vm(c, 'current', null);
+    }
+    if (p.next && p.toNext !== null && p.toNext <= preview(p.next)) return vm(p.next, 'approach', p.toNext);
+    return null;
+  }
+
+  /** 자동 모드: 상황 → 모드. 바뀐 상황이 modeSettleSec 이어져야 바꾸고, 바꾼 뒤 modeHoldSec 유지 (자주 바뀌지 않게) */
+  private pickMode(state: RaceState, style: TrackStyle, sit: Situation | null): Exclude<TrackMapMode, 'auto'> {
+    if (style.mode !== 'auto') { this.modeState = null; return style.mode; }
+    const t = state.sessionTime;
+    const st = state.session?.sessionType ?? 0;
+    const want: Exclude<TrackMapMode, 'auto'> = sit && (sit.neutral && sit.neutral !== 'FORMATION' || sit.segments.some((g) => g.flag === 'YELLOW')) ? 'raceControl'
+      : st >= 1 && st <= 14 ? 'qualifying' : 'broadcast';
+    const m = this.modeState;
+    if (!m) { this.modeState = { mode: want, since: t, want, wantSince: t }; return want; }
+    if (want !== m.want) { m.want = want; m.wantSince = t; }
+    const urgent = want === 'raceControl'; // 레이스 통제는 기다리지 않는다 (지도의 깃발은 늘 바로 갱신)
+    if (want !== m.mode && (urgent || (t - m.wantSince >= TRACK_MAP.modeSettleSec && t - m.since >= TRACK_MAP.modeHoldSec))) { m.mode = want; m.since = t; }
+    if (t < m.since) { m.since = t; m.wantSince = t; }
+    return m.mode;
+  }
+
+  build(state: RaceState, highlight: number | null, sit: Situation | null = null, opt: { disconnected?: boolean; battle?: number[]; force?: boolean } = {}): TrackMapVM | null {
+    if (!this.on && !opt.force) return null;
+    const s = state.session;
+    if (!s) return null;
+    const circuit = this.registry.get(s.trackId);
+    const style = effectiveStyle(circuit?.user.style);
+    const g = this.geometry(state, style);
+    if (!g) return null;
+    const corners = this.circuitCorners(state);
+    const mode = this.pickMode(state, style, sit);
+    const p0 = g.at(0), p1 = g.at(g.L / TRACK_MAP.bins * 2);
     const dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len * 22, ny = dx / len * 22;
+    const nx = -dy / len * 18, ny = dx / len * 18;
     const focus = focusCarIndex(state, highlight);
-    const cars = state.cars
-      .filter((c) => c.motion && c.lap && c.participant && c.lap.resultStatus === 2 && !(c.motion.worldPositionX === 0 && c.motion.worldPositionZ === 0))
+    const battle = new Set(opt.battle ?? []);
+    const live = !opt.disconnected;
+    const cars: TrackMapCarVM[] = live ? state.cars
+      .filter((c) => c.motion && c.lap && c.participant && c.lap.resultStatus === 2 && !(c.motion.worldPositionX === 0 && c.motion.worldPositionZ === 0)
+        && (c.motionAt === undefined || c.motionAt === null || state.sessionTime - c.motionAt <= TRACK_MAP.staleCarSec) && c.lap.driverStatus !== 0)
       .sort((a, b) => b.lap!.carPosition - a.lap!.carPosition) // 앞 순위가 위에 그려지게
       .map((c) => {
-        const q = map(c.motion!.worldPositionX, c.motion!.worldPositionZ);
-        return { carIndex: c.index, x: q.x, y: q.y, color: teamInfo(c.participant!.teamId).color, code: driverCode(c.participant!.name), position: c.lap!.carPosition, focus: c.index === focus, inPit: c.lap!.pitStatus !== 0 };
-      });
+        const q = g.map(c.motion!.worldPositionX, c.motion!.worldPositionZ);
+        return { carIndex: c.index, x: q.x, y: q.y, color: teamInfo(c.participant!.teamId).color, code: driverCode(c.participant!.name), position: c.lap!.carPosition, focus: c.index === focus, inPit: c.lap!.pitStatus !== 0, flying: c.lap!.driverStatus === 1, battle: battle.has(c.index), label: null };
+      }) : [];
+    this.placeLabels(cars, style, mode);
+    const o = this.learnedOf(state)!;
+    // 피트레인: 배운 피트 칸이 이어진 곳만 (점 3개 이상)
+    const pit: string[] = [];
+    if (style.showPit) {
+      let run: string[] = [];
+      for (let i = 0; i <= o.bins; i++) {
+        const k = i % o.bins;
+        if (i < o.bins && o.pn[k]! >= 3) { const q = g.map(o.px[k]! / o.pn[k]!, o.pz[k]! / o.pn[k]!); run.push(`${q.x},${q.y}`); }
+        else { if (run.length >= 3) pit.push(run.join(' ')); run = []; }
+      }
+    }
+    const span = (a: number, b: number) => {
+      const out: string[] = [];
+      const n = Math.max(2, Math.ceil(ahead(a, b, g.L) / (g.L / TRACK_MAP.bins)) + 1);
+      for (let i = 0; i <= n; i++) { const q = g.at(a + (ahead(a, b, g.L) * i) / n); out.push(`${q.x},${q.y}`); }
+      return out.join(' ');
+    };
+    const sectors = [o.sector2, o.sector3].filter((d): d is number => d !== null && d > 0).map((d, i) => ({ n: i + 2, ...g.at(d) }));
+    const zones = sit && style.showMarshalZones ? sit.zones.map((z) => {
+      const u = circuit?.user.zones[String(z.index)];
+      const mid = g.at(z.start + ahead(z.start, z.end, g.L) / 2);
+      return { id: z.id, index: z.index, flag: z.flag, since: z.since, path: span(z.start, z.end), name: z.name, lx: mid.x + (u?.labelOffset?.dx ?? 0), ly: mid.y + (u?.labelOffset?.dy ?? 0) };
+    }) : [];
+    const segs = sit ? sit.segments.filter((sg) => (sg.flag === 'YELLOW' && style.showLocalYellowFlags) || (sg.flag === 'BLUE' && style.showBlueFlags)).map((sg) => {
+      const mid = g.at(sg.start + ahead(sg.start, sg.end, g.L) / 2);
+      return { id: sg.id, flag: sg.flag, path: span(sg.start, sg.end), name: style.showFlagLocationLabels ? sg.name : null, x: mid.x, y: mid.y };
+    }) : [];
+    const incidents = sit && style.showIncidentMarkers ? sit.incidents.filter((i) => !i.estimated || style.showEstimatedIncidents).map((i) => {
+      const car = state.cars[i.carIndex];
+      const q = car?.motion ? g.map(car.motion.worldPositionX, car.motion.worldPositionZ) : g.at(i.distance);
+      return { id: i.id, x: q.x, y: q.y, code: i.code, kind: i.kind, estimated: i.estimated, confidence: i.confidence, ended: i.endedAt !== null };
+    }) : [];
     return {
       trackId: s.trackId,
-      path: path.map((p) => `${p.x},${p.y}`).join(' '),
+      key: g.key,
+      path: g.pts.map((p) => `${p.x},${p.y}`).join(' '),
+      pit,
       startLine: { x1: p0.x - nx, y1: p0.y - ny, x2: p0.x + nx, y2: p0.y + ny },
+      direction: { x: g.at(g.L * 0.04).x, y: g.at(g.L * 0.04).y, angle: Math.round(Math.atan2(g.at(g.L * 0.045).y - g.at(g.L * 0.035).y, g.at(g.L * 0.045).x - g.at(g.L * 0.035).x) * 180 / Math.PI) },
+      sectors,
+      corners: corners.filter((c) => c.dir !== 'STRAIGHT').map((c) => {
+        const a = g.at(c.apex), b = g.at(c.apex + 15), a0 = g.at(c.apex - 15);
+        // 기본 번호 위치: 바깥쪽(굽는 반대쪽)으로 cornerSize*1.4. labelOffset은 그 위에 더함 (판정과 무관)
+        const tx = b.x - a0.x, ty = b.y - a0.y, tl = Math.hypot(tx, ty) || 1;
+        const left = c.dir === 'LEFT' || c.dir === 'LEFT_RIGHT';
+        const side = (left ? 1 : -1) * (style.mirror ? -1 : 1);
+        const off = style.cornerSize * 1.5;
+        return { id: c.id, label: c.number, x: a.x, y: a.y, lx: Math.round(a.x + (ty / tl) * off * side + c.labelOffset.dx), ly: Math.round(a.y - (tx / tl) * off * side + c.labelOffset.dy), dir: c.dir, auto: c.source === 'auto' };
+      }),
+      drs: (circuit?.user.drs ?? []).map((z) => span(z.start, z.end)),
+      zones,
+      flags: segs,
+      neutral: sit && ((sit.neutral === 'SC' && style.showSafetyCarStatus) || (sit.neutral === 'VSC' && style.showVirtualSafetyCarStatus) || sit.neutral === 'RED') ? sit.neutral : null,
+      stale: !!sit?.stale,
+      incidents,
+      mode,
+      style: {
+        lineWidth: style.lineWidth, lineColor: style.lineColor, lineOpacity: style.lineOpacity, pitColor: style.pitColor, markerSize: style.markerSize, labelSize: style.labelSize,
+        highlight: style.highlight, showCorners: style.showCorners || mode === 'circuitGuide', cornerSize: style.cornerSize, showSectors: style.showSectors || mode === 'circuitGuide',
+        showDrs: style.showDrs || mode === 'circuitGuide', showDirection: style.showDirection || mode === 'circuitGuide', interpolationMs: style.interpolationMs, reveal: style.reveal,
+        yellowColor: style.yellowZoneColor, yellowWidth: style.yellowZoneWidth, yellowOpacity: style.yellowZoneOpacity, yellowGlow: style.yellowZoneGlow,
+        flagEnterMs: style.flagEnterDurationMs, flagExitMs: style.flagExitDurationMs, greenFlash: style.showGreenFlagTransition,
+      },
       cars,
     };
+  }
+
+  /**
+   * 이름표 자리: 차 점(실제 위치)은 그대로 두고 이름표만 8방향 중 빈 자리에. 우선순위 = 비추는 차 > 배틀 > 선두 > 순위.
+   * 지난 프레임 자리를 먼저 써서 떨림을 막는다. 자리가 없으면 숨김 (비추는 차는 더 멀리 + 연결선).
+   */
+  private placeLabels(cars: TrackMapCarVM[], st: TrackStyle, mode: string): void {
+    const want = (c: TrackMapCarVM) => {
+      if (mode === 'minimal' || st.labels === 'none') return c.focus;
+      if (st.labels === 'focus') return c.focus;
+      if (st.labels === 'priority' || mode === 'battle') return c.focus || c.battle || c.position === 1;
+      if (mode === 'qualifying') return c.focus || c.flying;
+      return true;
+    };
+    const order = [...cars].sort((a, b) => Number(b.focus) - Number(a.focus) || Number(b.battle) - Number(a.battle) || a.position - b.position);
+    const w = (c: TrackMapCarVM) => c.code.length * st.labelSize * 0.62 + 10, h = st.labelSize + 4;
+    const boxes: { x0: number; y0: number; x1: number; y1: number }[] = cars.map((c) => ({ x0: c.x - st.markerSize, y0: c.y - st.markerSize, x1: c.x + st.markerSize, y1: c.y + st.markerSize }));
+    const hit = (b: { x0: number; y0: number; x1: number; y1: number }) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+    const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
+    const seen = new Set<number>();
+    for (const c of order) {
+      seen.add(c.carIndex);
+      if (!want(c)) continue;
+      const W = w(c), r = st.markerSize + 6;
+      const boxAt = (k: number, far = 1) => {
+        const [ux, uy] = DIRS[k]!;
+        const cx = c.x + ux * (r * far + W / 2) * (ux !== 0 ? 1 : 0), cy = c.y + uy * (r * far + h / 2);
+        return { x: Math.round(cx), y: Math.round(cy), b: { x0: cx - W / 2, y0: cy - h / 2, x1: cx + W / 2, y1: cy + h / 2 } };
+      };
+      const self = cars.indexOf(c);
+      const saved = boxes[self]!;
+      boxes[self] = { x0: 0, y0: 0, x1: 0, y1: 0 }; // 자기 점과는 안 겹침
+      const prev = this.labelDir.get(c.carIndex);
+      const tries = prev !== undefined ? [prev, ...DIRS.keys()] : [...DIRS.keys()];
+      let placed: { x: number; y: number; b: { x0: number; y0: number; x1: number; y1: number } } | null = null, dirK = -1;
+      if (st.labelCollision === 'off') { placed = boxAt(prev ?? 0); dirK = prev ?? 0; }
+      else for (const k of st.labelCollision === 'hide' ? [prev ?? 0] : tries) { const p = boxAt(k); if (!hit(p.b)) { placed = p; dirK = k; break; } }
+      if (!placed && c.focus) { placed = boxAt(0, 3); dirK = 0; }
+      boxes[self] = saved;
+      if (!placed) { c.label = null; continue; }
+      this.labelDir.set(c.carIndex, dirK);
+      boxes.push(placed.b);
+      c.label = { x: placed.x, y: placed.y, leader: Math.hypot(placed.x - c.x, placed.y - c.y) > r * 2 + W };
+    }
+    for (const k of this.labelDir.keys()) if (!seen.has(k)) this.labelDir.delete(k);
   }
 }

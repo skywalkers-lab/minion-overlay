@@ -108,7 +108,8 @@ body.has-brand-logo .brand-fallback { display: none; }
 .status.yellowFlag .main, .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main { animation: st-open 170ms cubic-bezier(.2,.7,.3,1) 60ms both, st-txt 330ms linear 60ms both, st-yellow 330ms linear 60ms both; }
 @keyframes st-yellow { 0%, 35% { background-color: #5d5520; } 60%, 100% { background-color: var(--yellow); } }
 .status .main { display: block; box-sizing: border-box; height: 40px; line-height: 43px; padding: 0 10px; font-weight: 900; font-size: 26px; } /* 라스베이거스 실측: 띠 40px, 대문자 19px */
-.status .sub { display: block; box-sizing: border-box; height: 40px; line-height: 42px; padding: 0 10px; background: var(--panel); font-size: 21px; }
+.status .sub { display: block; box-sizing: border-box; height: 40px; line-height: 42px; padding: 0 10px; background: var(--panel); font-size: 21px; white-space: nowrap; }
+.status .sub .subt { display: inline-block; white-space: nowrap; }
 .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main, .status.yellowFlag .main { background: var(--yellow); color: #111; }
 /* SC 띠: 77px, 왼쪽 FIA 로고 80×54(검정), 11px 뒤 두 줄 글자(줄 간격 26). ENDING은 세 줄 97px */
 .status.safetyCar .main, .status.safetyCarEnding .main, .status.vsc .main, .status.vscEnding .main { display: flex; align-items: center; justify-content: flex-start; gap: 11px; height: 77px; padding: 2px 0 0 9px; }
@@ -654,6 +655,13 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .h-turn .arw { position: absolute; top: 10px; left: 50%; width: 16px; height: 24px; margin-left: -8px; background: rgba(255,255,255,.85); clip-path: polygon(50% 0, 100% 45%, 70% 45%, 70% 100%, 30% 100%, 30% 45%, 0 45%); }
 .h-turn span { font-size: 13px; font-weight: 700; letter-spacing: .03em; }
 .h-turn b { font-family: 'Position', 'Display', sans-serif; font-size: 25px; line-height: 26px; min-height: 26px; font-variant-numeric: tabular-nums; }
+.h-turn .arw { transition: transform 200ms; transform: rotate(-25deg); }
+.h-turn.right .arw { transform: rotate(25deg); }
+.h-turn.nodir .arw, .h-turn:not(.on) .arw { visibility: hidden; }
+.h-turn:not(.on) .n { visibility: hidden; }
+.h-turn.approach .n { opacity: .82; }
+.h-turn .n.swap { animation: hk-turn-swap 220ms cubic-bezier(.2, .7, .2, 1) both; }
+.h-turn .dist { font: 700 12px 'Display', sans-serif; opacity: .8; }
 .h-gears { position: absolute; left: 0; top: 12px; animation: lt-fade 270ms both; animation-delay: 1000ms; }
 .h-gears .g { position: absolute; transform: translate(-50%, -50%); font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 22px; color: rgba(200,206,218,.75); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .h-gears .g.on { color: #fff; transform: translate(-50%, -50%) scale(1.35); }
@@ -1250,16 +1258,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .tm-layer { position: absolute; right: 40px; top: 300px; width: 340px; height: 340px; }
 .tm-layer > .tm { position: absolute; inset: 0; animation: bf-in 500ms linear both; }
 .tm-layer > .tm.leaving { animation: bf-out 500ms linear both; }
-.tm-layer > .tm svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 4px rgba(0,0,0,.55)); } /* 회색 원 배경 없앰 (사용자 2026-12-12): 밝은 화면에서도 보이게 그림자만 */
-.tm-border { fill: none; stroke: #fff; stroke-width: 34; stroke-linejoin: round; }
-.tm-inner { fill: none; stroke: #10121d; stroke-width: 16; stroke-linejoin: round; }
-.tm-start { stroke: #ff0000; stroke-width: 10; }
-.tm-car { transition: transform 120ms linear; }
-.tm-car circle { stroke: #fff; stroke-width: 4; }
-.tm-car.lead circle, .tm-car.focus circle { r: 22; stroke-width: 6; }
-.tm-car.focus circle { stroke: #ffd600; }
-.tm-car.pit { opacity: .45; }
-.tm-lbl { fill: #fff; font: 700 34px 'Display', sans-serif; text-anchor: middle; paint-order: stroke; stroke: #10121d; stroke-width: 8px; }
+.tm-layer > .tm .tmx { filter: drop-shadow(0 0 3px rgba(0,0,0,.35)); } /* 회색 원 배경 없음 (사용자 2026-12-12). 그리기는 /shared/trackmap.css */
 
 /* 공용 움직이는 배경 (motion-bg.js, Background_Animation.mp4 실측). 패널 바탕 위, 글자 아래에 흰 사선 무늬를 약 7%로 깐다 */
 .mbg-host { isolation: isolate; }
@@ -1534,6 +1533,13 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .hk-turn .lb, .hk-turn .n { position: absolute; transform: translate(-50%, -50%) rotate(-12deg); font-family: 'Display', sans-serif; font-weight: 700; line-height: 1; white-space: nowrap; }
 .hk-turn .lb { left: 622px; top: 474px; font-size: 24px; padding: 2px 5px 1px; background: rgb(20,37,57); border-radius: 3px; letter-spacing: .02em; }
 .hk-turn .n { left: 630px; top: 501px; font-size: 41px; }
+/* 코너 전환: 새 번호가 아래에서 올라온다 (220ms). 다가가는 중(approach)은 번호를 조금 흐리게, 남은 거리는 작게 */
+.hk-turn .n.swap { animation: hk-turn-swap 220ms cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes hk-turn-swap { from { opacity: 0; margin-top: 14px; } to { opacity: 1; margin-top: 0; } }
+.hk-turn.approach .n { opacity: .82; }
+.hk-turn.nodir .ar { visibility: hidden; }
+.hk-turn.combo .ar { filter: drop-shadow(10px 0 0 rgba(255,255,255,.45)); }
+.hk-turn .dist { position: absolute; left: 634px; top: 530px; transform: translate(-50%, -50%) rotate(-12deg); font: 700 17px 'Display', sans-serif; color: rgba(255,255,255,.8); white-space: nowrap; }
 
 /* ───────── 코너 표시기 (사용자 2026-12-12 화면 녹화): 연회색 'TURN' (Display) + 큰 번호 (KH Interference 굵게), 바탕 없음 */
 .cl-layer { position: absolute; right: 360px; top: 984px; }

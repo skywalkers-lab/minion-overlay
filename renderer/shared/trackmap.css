@@ -1,0 +1,77 @@
+/* 트랙맵 공용 스타일 (방송 화면·서킷 편집기). 값은 VM의 style 토큰 → CSS 변수 (trackmap-draw.js setStyle). SVG 단위 = 지도 상자 1000 */
+.tmx { position: absolute; inset: 0; --tm-line: #f2f3f5; --tm-line-w: 9; --tm-line-o: 1; --tm-pit: #8b8f9c; --tm-label: 26px; --tm-corner: 22px; --tm-interp: 120ms;
+  --tm-yellow: #ffd400; --tm-yellow-w: 14; --tm-yellow-o: 1; --tm-yellow-glow: .35; --tm-flag-in: 600ms; --tm-flag-out: 500ms; }
+.tmx-svg { width: 100%; height: 100%; overflow: visible; }
+.tmx.fade-in { animation: tmx-fade 600ms ease-out both; }
+@keyframes tmx-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 트랙: 밝은 화면에서도 보이게 아래에 흐린 어두운 테두리 한 겹 (방송 지도처럼 선만, 배경 판 없음) */
+.tmx-shadow-line { fill: none; stroke: rgba(4, 5, 12, .55); stroke-width: calc(var(--tm-line-w) * 1px + 12px); stroke-linejoin: round; filter: blur(3px); }
+.tmx-line { fill: none; stroke: var(--tm-line); stroke-opacity: var(--tm-line-o); stroke-width: calc(var(--tm-line-w) * 1px); stroke-linejoin: round; transition: stroke-opacity 300ms; }
+.tmx-line.draw { stroke-dasharray: 1000; animation: tmx-draw 1100ms cubic-bezier(.45, 0, .2, 1) both; }
+@keyframes tmx-draw { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+.tmx.stale .tmx-line { stroke-opacity: calc(var(--tm-line-o) * .55); }
+.tmx-pit-line { fill: none; stroke: var(--tm-pit); stroke-opacity: .85; stroke-width: calc(var(--tm-line-w) * .42px); stroke-linecap: round; stroke-linejoin: round; }
+.tmx-drs-line { fill: none; stroke: #39d353; stroke-width: calc(var(--tm-line-w) * .5px); stroke-linecap: round; stroke-opacity: .9; }
+.tmx-sector-dot { fill: #fff; stroke: #0b0c16; stroke-width: 4; }
+.tmx-sector-txt { fill: rgba(225, 228, 235, .85); font: 700 22px 'Display', 'Titillium Web', sans-serif; paint-order: stroke; stroke: rgba(8, 9, 16, .85); stroke-width: 6px; }
+.tmx-start-bg { stroke: #0b0c16; stroke-width: 14; }
+.tmx-start { stroke: #fff; stroke-width: 8; stroke-dasharray: 6 6; }
+.tmx-arrow path { fill: rgba(255, 255, 255, .8); stroke: #0b0c16; stroke-width: 3; }
+.tmx.no-corners .tmx-corners, .tmx.no-sectors .tmx-sectors, .tmx.no-drs .tmx-drs, .tmx.no-dir .tmx-dir { display: none; }
+
+/* 코너 번호: 작고 흐린 회색 (방송 지도). 자동 후보는 더 흐리게 */
+.tmx-corner-txt { fill: rgba(225, 228, 235, .92); font: 700 var(--tm-corner) 'Display', 'Titillium Web', sans-serif; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(8, 9, 16, .85); stroke-width: 6px; }
+.tmx-corner.auto .tmx-corner-txt { fill-opacity: .7; }
+.tmx-corner-lead { stroke: rgba(225, 228, 235, .45); stroke-width: 2; }
+
+/* 구간 깃발: 해당 구간만 트랙 위에 칠한다. 발령 = 구간 시작부터 그려짐, 유지 = 빛이 천천히 숨쉼, 해제 = (선택) 잠깐 녹색 → 사라짐 */
+.tmx-flag-line, .tmx-flag-glow { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1000; animation: tmx-flag-in var(--tm-flag-in) cubic-bezier(.2, .7, .2, 1) both; }
+.tmx-flag-line { stroke: var(--tm-yellow); stroke-opacity: var(--tm-yellow-o); stroke-width: calc(var(--tm-yellow-w) * 1px); }
+.tmx-flag-glow { stroke: var(--tm-yellow); stroke-width: calc(var(--tm-yellow-w) * 2.6px); filter: blur(7px); opacity: var(--tm-yellow-glow);
+  animation: tmx-flag-in var(--tm-flag-in) cubic-bezier(.2, .7, .2, 1) both, tmx-breathe 1800ms ease-in-out var(--tm-flag-in) infinite alternate; }
+.tmx-flag.blue .tmx-flag-line, .tmx-flag.blue .tmx-flag-glow { stroke: #2f7bff; }
+@keyframes tmx-flag-in { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+@keyframes tmx-breathe { from { opacity: var(--tm-yellow-glow); } to { opacity: calc(var(--tm-yellow-glow) * .35); } }
+.tmx-flag.leaving { animation: tmx-out var(--tm-flag-out) linear forwards; }
+.tmx-flag.leaving.green { animation: tmx-out var(--tm-flag-out) linear 700ms forwards; }
+.tmx-flag.leaving.green .tmx-flag-line, .tmx-flag.leaving.green .tmx-flag-glow { stroke: #2ad04a; transition: stroke 150ms; }
+@keyframes tmx-out { to { opacity: 0; } }
+.tmx-flag-name rect { fill: var(--tm-yellow); }
+.tmx-flag-name text { fill: #0b0c16; font: 700 30px 'Display', 'Titillium Web', sans-serif; text-anchor: middle; dominant-baseline: central; letter-spacing: .02em; }
+.tmx-flag-name.blue rect { fill: #2f7bff; }
+.tmx-flag-name.blue text { fill: #fff; }
+.tmx-flag-name { animation: tmx-fade 250ms ease-out calc(var(--tm-flag-in) * .6) both; }
+.tmx-flag-name.leaving { animation: tmx-out 200ms linear forwards; }
+
+/* 세션 중립화 배지 (구간 깃발과 따로) */
+.tmx-badge { position: absolute; left: 50%; top: -10px; transform: translate(-50%, -100%); padding: 3px 10px 2px; font: 700 15px 'Display', 'Titillium Web', sans-serif; letter-spacing: .04em; white-space: nowrap; opacity: 0; transition: opacity 250ms; }
+.tmx-badge.on { opacity: 1; }
+.tmx-badge.sc, .tmx-badge.vsc { background: #ffd400; color: #0b0c16; }
+.tmx-badge.red { background: #d0102a; color: #fff; }
+.tmx-badge.formation { background: rgba(225, 228, 235, .9); color: #0b0c16; }
+
+/* 사고 마커: 확인됨 = 노란 삼각형 !, 추정 = 점선 ? */
+.tmx-inc path { fill: var(--tm-yellow); stroke: #0b0c16; stroke-width: 4; stroke-linejoin: round; }
+.tmx-inc text { fill: #0b0c16; font: 800 32px 'Display', 'Titillium Web', sans-serif; text-anchor: middle; }
+.tmx-inc.est path { fill: rgba(11, 12, 22, .7); stroke: var(--tm-yellow); stroke-dasharray: 8 6; }
+.tmx-inc.est text { fill: var(--tm-yellow); }
+.tmx-inc { animation: tmx-fade 250ms ease-out both; transition: opacity 400ms; }
+.tmx-inc.ended { opacity: .45; }
+
+/* 차 점: 팀 색 원 + 흰 테두리. 비추는 차는 설정에 따라 테두리 링 / 빛 / 크게 */
+.tmx-car { transition: transform var(--tm-interp) linear; }
+.tmx-car-dot { stroke: #fff; stroke-width: 3.5; transition: transform 200ms ease-out; transform-box: fill-box; transform-origin: center; }
+.tmx-car-ring { fill: none; stroke: #fff; stroke-width: 5; opacity: 0; transition: opacity 200ms; }
+.tmx-car.pit { opacity: .5; }
+.tmx-car.battle .tmx-car-dot { stroke-width: 5; }
+.tmx[data-highlight="ring"] .tmx-car.focus .tmx-car-ring { opacity: 1; }
+.tmx[data-highlight="ring"] .tmx-car.focus .tmx-car-dot { transform: scale(1.15); }
+.tmx[data-highlight="glow"] .tmx-car.focus .tmx-car-dot { filter: drop-shadow(0 0 8px rgba(255, 255, 255, .9)); }
+.tmx[data-highlight="grow"] .tmx-car.focus .tmx-car-dot { transform: scale(1.45); }
+.tmx-lbl { transition: transform var(--tm-interp) linear; }
+.tmx-lbl rect { fill: rgba(10, 11, 20, .78); }
+.tmx-lbl text { fill: #fff; font: 700 var(--tm-label) 'Display', 'Titillium Web', sans-serif; text-anchor: middle; dominant-baseline: central; letter-spacing: .02em; }
+.tmx-lbl.focus rect { fill: #fff; }
+.tmx-lbl.focus text { fill: #0b0c16; }
+.tmx-lead { stroke: rgba(255, 255, 255, .6); stroke-width: 2; }

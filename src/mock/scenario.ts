@@ -105,10 +105,44 @@ const SOFT = 16;
 const MEDIUM = 17;
 const HARD = 18;
 
-/** 목업 트랙 모양: 진행률 0–1 → 월드 x·z (미터). 길쭉한 콩팥 모양 */
+/**
+ * 목업 트랙 모양: 진행률 0–1 → 월드 x·z (미터). 2026-12-16부터 실제 서킷처럼 직선·헤어핀·시케인·고속 코너가 있는
+ * 가상의 레이아웃 (어느 실제 서킷도 본뜨지 않음). 제어점을 닫힌 Catmull-Rom으로 잇고, 둘레를 5000m로 맞춘 뒤 호 길이로 다시 나눈다.
+ */
+const MOCK_CTRL: [number, number][] = [
+  [-600, 0], [-100, 0], [400, 0], [560, 20], [640, 110], [600, 220], [470, 270], [400, 340], [440, 430],
+  [600, 480], [800, 500], [900, 600], [860, 720], [720, 760], [400, 700], [100, 720], [-40, 800], [-150, 770],
+  [-130, 650], [-260, 560], [-500, 600], [-690, 520], [-760, 380], [-700, 250], [-770, 130], [-720, 30],
+];
+let mockTable: { x: number; z: number }[] | null = null;
+function mockTrackTable(): { x: number; z: number }[] {
+  if (mockTable) return mockTable;
+  const P = MOCK_CTRL, n = P.length, dense: { x: number; z: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = P[(i - 1 + n) % n]!, p1 = P[i]!, p2 = P[(i + 1) % n]!, p3 = P[(i + 2) % n]!;
+    for (let k = 0; k < 60; k++) {
+      const t = k / 60, t2 = t * t, t3 = t2 * t;
+      const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      dense.push({ x: f(p0[0], p1[0], p2[0], p3[0]), z: f(p0[1], p1[1], p2[1], p3[1]) });
+    }
+  }
+  const cum = [0];
+  for (let i = 1; i <= dense.length; i++) cum.push(cum[i - 1]! + Math.hypot(dense[i % dense.length]!.x - dense[i - 1]!.x, dense[i % dense.length]!.z - dense[i - 1]!.z));
+  const total = cum[dense.length]!, k = 5000 / total, N = 2000, out: { x: number; z: number }[] = [];
+  let j = 0;
+  for (let i = 0; i < N; i++) {
+    const want = (i / N) * total;
+    while (cum[j + 1]! < want) j++;
+    const a = dense[j]!, b = dense[(j + 1) % dense.length]!, t = (want - cum[j]!) / ((cum[j + 1]! - cum[j]!) || 1);
+    out.push({ x: (a.x + (b.x - a.x) * t) * k, z: (a.z + (b.z - a.z) * t) * k });
+  }
+  return (mockTable = out);
+}
 export function mockTrackPoint(f: number): { x: number; z: number } {
-  const a = f * Math.PI * 2;
-  return { x: 900 * Math.cos(a) + 160 * Math.cos(2 * a), z: 420 * Math.sin(a) - 140 * Math.sin(3 * a) };
+  const T = mockTrackTable(), N = T.length;
+  const u = (((f % 1) + 1) % 1) * N, i = Math.floor(u), t = u - i;
+  const a = T[i % N]!, b = T[(i + 1) % N]!;
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
 }
 
 export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket> {

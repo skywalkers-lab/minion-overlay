@@ -11,7 +11,7 @@ import { liveSectorStatuses } from './lapTimer.ts';
  */
 import type { CarState, RaceState } from '../state/raceState.ts';
 import { teamInfo } from '../shared/teams.ts';
-import type { CarGaugeVM, HaloLowerVM, HaloPairDriverVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
+import type { CarGaugeVM, HaloLowerVM, HaloTurnVM, HaloPairDriverVM, HaloVM, LiveSpeedVM, OnboardStyle } from '../viewmodel/types.ts';
 import { displaySurname, driverCode } from './format.ts';
 
 export const LIVE_SPEED = {
@@ -145,7 +145,7 @@ export class OnboardDirector {
   }
 
   build(state: RaceState, highlight: number | null, onboard: boolean, style?: OnboardStyle, trackPath?: () => string | null,
-    turnAt?: (lapDistance: number) => { number: number; dir: 'left' | 'right' } | null,
+    turnAt?: (carIndex: number) => HaloTurnVM | null,
     mini?: (carIndex: number) => ('p' | 'g' | 'y' | null)[] | null): { liveSpeed: LiveSpeedVM | null; halo: HaloVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
@@ -169,7 +169,7 @@ export class OnboardDirector {
     if (!gauge || onboard) {
       this.hide(now);
       const halo = gauge && onboard && car ? haloOf(state, car, gauge) : null;
-      if (halo && car?.lap && turnAt) halo.turn = turnAt(car.lap.lapDistance);
+      if (halo && car?.lap && turnAt) halo.turn = turnAt(car.index);
       if (halo && car?.lap) halo.pair.gapTrend = halo.pair.gap ? this.trend(`a:${car.index}`, car.lap.deltaToCarInFrontInMS) : null;
       if (halo && car?.lap) {
         const pos = car.lap.carPosition; const b = state.cars.find((c) => c.participant && c.lap?.carPosition === pos + 1);

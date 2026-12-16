@@ -80,3 +80,48 @@ table.sess td:nth-child(2), table.sess td:nth-child(3), table.sess td:nth-child(
 /* 언어 선택 (오른쪽 위) */
 .top { position: relative; }
 .top .lang { position: absolute; right: 0; top: 4px; background: #1d1f26; color: #eee; border: 1px solid #3a3d48; border-radius: 6px; padding: 4px 8px; font: inherit; }
+
+/* 서킷 편집기 */
+.ce-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; }
+.ce-tabs button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 6px 6px 0 0; border-bottom: 2px solid transparent; color: #cfcfd6; font-weight: 700; font-size: 14px; }
+.ce-tabs button.on { border-bottom-color: var(--accent); color: #fff; background: #232327; }
+.ce-bar { border-top: 1px solid var(--line); padding-top: 10px; }
+.ce-grid { display: grid; grid-template-columns: minmax(360px, 540px) 1fr; gap: 18px; align-items: start; }
+.ce-map { position: sticky; top: 12px; }
+.ce-holder { position: relative; width: 100%; aspect-ratio: 1; background: #2b3530; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.ce-holder .tmx-svg { cursor: grab; }
+.ce-empty { margin-top: 8px; color: var(--muted); font-size: 13.5px; }
+.ce-tools, .ce-test-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.ce-slider { flex: 1; min-width: 160px; }
+.ce-handles .ce-h circle { stroke: #0b0c16; stroke-width: 4; cursor: grab; }
+.ce-handles .ce-h.entry circle { fill: #39d353; }
+.ce-handles .ce-h.apex circle { fill: #fff; }
+.ce-handles .ce-h.exit circle { fill: #ff4d4d; }
+.ce-handles .ce-span { fill: none; stroke: rgba(47, 124, 246, .45); stroke-linecap: round; }
+.ce-handles .ce-apex-hit { fill: rgba(255, 255, 255, 0); stroke: rgba(255, 255, 255, .35); stroke-width: 3; cursor: pointer; }
+.ce-handles .ce-apex-hit.on { stroke: #2f7cf6; stroke-width: 5; }
+.ce-handles .ce-lbl rect { fill: rgba(47, 124, 246, .15); stroke: #2f7cf6; stroke-width: 3; stroke-dasharray: 6 4; cursor: move; }
+.ce-handles .ce-test { fill: none; stroke: #ff2bd6; stroke-width: 5; stroke-dasharray: 8 6; pointer-events: none; }
+.ce-handles .ce-zone-tick { fill: #ffd400; stroke: #0b0c16; stroke-width: 3; }
+.ce-handles .ce-zone-txt { fill: #ffd400; font-weight: 700; paint-order: stroke; stroke: #0b0c16; stroke-width: 5px; }
+.ce-panel { min-width: 0; }
+.ce-list { display: flex; flex-direction: column; gap: 6px; }
+.ce-corner { background: #161618; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; cursor: pointer; }
+.ce-corner.on { border-color: #2f7cf6; background: #17202e; }
+.ce-corner.auto .ce-cn { color: #9a9aa4; }
+.ce-chead, .ce-cmore { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ce-cmore { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.ce-corner input, .ce-corner select, .ce-zone input[type=text] { background: #121214; border: 1px solid #3a3a40; color: #fff; border-radius: 5px; padding: 4px 6px; font: inherit; font-size: 13.5px; }
+.ce-corner .ce-num { width: 52px; } .ce-corner .ce-name { width: 120px; } .ce-corner .ce-d { width: 74px; }
+.ce-cn { min-width: 40px; font-size: 15px; }
+.ce-ctools { margin-left: auto; display: flex; gap: 3px; }
+.ce-ctools .btn { padding: 2px 7px; }
+.ce-issues { margin: 6px 0 10px; padding-left: 18px; font-size: 13px; }
+.ce-issues .error { color: #ff6b6b; } .ce-issues .warn { color: #ffc46b; }
+.ce-out { margin-top: 12px; background: #121214; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+.ce-kv { display: flex; gap: 12px; font-size: 13.5px; padding: 2px 0; }
+.ce-kv .k { color: var(--muted); min-width: 120px; }
+.ce-sim { background: #1c1a12; border: 1px solid #4a4020; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; }
+.ce-zone > label:first-child { min-width: 200px; }
+.ce-holder .tmx-badge { top: 10px; transform: translate(-50%, 0); }
+.ce-zone input[type=text] { width: 200px; }

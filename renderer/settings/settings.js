@@ -29,6 +29,7 @@ const PAGES = [
   ['telemetry', '텔레메트리 HUD'],
   ['battle', '배틀 카드'],
   ['trackMap', '트랙맵'],
+  ['circuits', '서킷 편집기'],
   ['teamRadio', '팀 라디오'],
   ['info', '정보 카드'],
   '에셋',
@@ -474,9 +475,26 @@ const pages = {
   },
   trackMap() {
     const box = el('section', 'box');
-    box.append(el('h3', null, '트랙맵'), el('p', 'note', 'Ctrl+Alt+M으로 켜고 끕니다. 트랙 모양은 차가 달리면서 배웁니다 (첫 랩 뒤부터 보입니다).'));
-    return [box, layoutBox(['trackMap'])];
+    box.append(el('h3', null, '트랙맵'), el('p', 'note', 'Ctrl+Alt+M으로 켜고 끕니다. 트랙 모양은 차가 달리면서 배웁니다 (첫 랩 뒤부터 보입니다). 배운 모양은 서킷별로 저장돼 다음 실행에도 바로 보입니다. 코너 번호·방향·지도 회전을 서킷마다 바꾸려면 "서킷 편집기"로 가세요.'));
+    const go = el('button', 'btn primary', '서킷 편집기 열기'); go.onclick = () => { current = 'circuits'; nav(); render(); };
+    box.append(go);
+    // 전역 표시 설정 (모든 서킷 기본값). 서킷 편집기에서 서킷마다 덮어쓸 수 있다
+    const st = settings.options.trackStyle;
+    const groups = [['map', '지도 디자인 (전역 기본값)'], ['halo', '헤일로 코너 (전역 기본값)'], ['flags', '마샬 구간·황색기 (전역 기본값)']];
+    const boxes = groups.map(([g, title]) => { const b = el('section', 'box'); b.append(el('h3', null, title)); return [g, b]; });
+    window.CircuitEditor.fields().then((fields) => {
+      for (const [g, b] of boxes) for (const f of fields.filter((x) => x.group === g)) {
+        let inp;
+        if (f.kind === 'bool') inp = checkInput(st, f.key);
+        else if (f.kind === 'num') inp = numInput(st, f.key, f.min, f.max, f.step);
+        else if (f.kind === 'color') { inp = el('input'); inp.type = 'color'; inp.value = st[f.key]; inp.onchange = () => { st[f.key] = inp.value; saveSettings(); }; }
+        else inp = selectInput(st, f.key, f.options);
+        b.append(field(f.label, inp));
+      }
+    }).catch(() => {});
+    return [box, ...boxes.map(([, b]) => b), layoutBox(['trackMap'])];
   },
+  circuits() { return window.CircuitEditor.page(toast); },
   teamRadio() {
     const box = el('section', 'box');
     box.append(el('h3', null, '팀 라디오'), el('p', 'note', '게임은 무전 내용을 보내지 않아서, 운영 화면(/debug/)에서 드라이버와 문장을 골라 띄웁니다.'));

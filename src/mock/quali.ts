@@ -14,6 +14,7 @@ import { DriverStatus } from '../state/lapTiming.ts';
 import {
   encodeCarStatus,
   encodeCarTelemetry,
+  encodeMotion,
   encodeCarTelemetry2,
   type CarTelemetryInput,
   encodeLapData,
@@ -22,7 +23,7 @@ import {
   encodeSessionHistory,
   type LapHistoryInput,
 } from './encode.ts';
-import { MOCK_GRID, rng, type MockPacket } from './scenario.ts';
+import { MOCK_GRID, mockTrackPoint, rng, type MockPacket } from './scenario.ts';
 
 export interface MockQualiOptions {
   /** 세션 종류 (기본 5 = Q1, 연습은 2 = FP2) */
@@ -178,7 +179,7 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
         t,
         data: encodeSession({
           ...header(t), totalLaps: 0, trackLength: L, sessionType: opts.sessionType ?? 5, trackId: 31, safetyCarStatus: 0,
-          marshalZones: [], sector2LapDistanceStart: s2Start, sector3LapDistanceStart: s3Start,
+          marshalZones: [0, 0.12, 0.25, 0.38, 0.5, 0.63, 0.76, 0.88].map((zoneStart) => ({ zoneStart, zoneFlag: 0 })), sector2LapDistanceStart: s2Start, sector3LapDistanceStart: s3Start,
           sessionTimeLeft: Math.max(0, Math.round(18 * 60 - ts)),
         }),
       };
@@ -217,6 +218,8 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
       };
     });
     yield { t, data: encodeLapData(lap, header(t)) };
+    // 트랙맵·헤일로 코너용 월드 좌표 (차고 차는 0,0 = 지도에 안 그림)
+    yield { t, data: encodeMotion(cars.map((c) => (c.phase === 'garage' || c.phase === 'done' ? { x: 0, z: 0 } : mockTrackPoint(((c.lapDist / L) % 1 + 1) % 1))), header(t)) };
     yield {
       t,
       data: encodeCarTelemetry(

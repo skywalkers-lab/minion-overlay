@@ -254,8 +254,23 @@ export interface HaloVM {
     behind?: HaloPairDriverVM | null; behindGap?: string | null; behindTrend?: 'closing' | 'growing' | null };
   /** 아래쪽 호 (사용자 디자인 그림 2, 온보드 스타일 'halo2'일 때만) */
   lower?: HaloLowerVM;
-  /** TURN 칸: 지금(또는 곧) 코너 번호와 방향. 배운 트랙 윤곽에서 찾은 추정 번호, 모르면 null */
-  turn?: { number: number; dir: 'left' | 'right' } | null;
+  /** TURN 칸: 지금(또는 곧) 코너. 공통 서킷 데이터(사용자 확정 > 자동 후보) 기준, 모르면 null */
+  turn?: HaloTurnVM | null;
+}
+export type HaloTurnDir = 'left' | 'right' | 'left_right' | 'right_left' | 'unknown';
+export interface HaloTurnVM {
+  /** 표시 글자 (코너 번호, 또는 코너별 haloDisplayOverride) */
+  number: string;
+  dir: HaloTurnDir;
+  name?: string;
+  /** current = 지나는 중, approach = 다음 코너 (haloPreviewM 안) */
+  state?: 'current' | 'approach';
+  /** 진입까지 남은 거리 m (approach + haloShowDistance일 때만) */
+  toEntry?: number | null;
+  /** 코너가 자동 감지 후보 (사용자 미확정) */
+  auto?: boolean;
+  icon?: 'arrow' | 'chevron';
+  transition?: boolean;
 }
 export interface HaloLowerVM {
   /** AERO 막대 0..1 (게임이 날개 각도를 주지 않아 ERS 저장량을 쓴다, estimated). 모르면 null */
@@ -437,12 +452,49 @@ export interface SessionInfoVM {
 }
 
 /** 트랙 지도 (VymaxCore Map). 좌표는 0–1000 정사각형 */
-export interface TrackMapCarVM { carIndex: number; x: number; y: number; color: string; code: string; position: number; focus: boolean; inPit: boolean }
+export interface TrackMapCarVM {
+  carIndex: number; x: number; y: number; color: string; code: string; position: number; focus: boolean; inPit: boolean;
+  /** 플라잉 랩 중 (UDP driverStatus 1) */
+  flying?: boolean;
+  /** 지금 배틀 그래픽에 나온 차 */
+  battle?: boolean;
+  /** 이름표 자리 (겹치면 null = 숨김). leader = 멀리 떨어져 연결선이 필요 */
+  label?: { x: number; y: number; leader: boolean } | null;
+}
+export interface TrackMapCornerVM { id: string; label: string; x: number; y: number; lx: number; ly: number; dir: string; auto: boolean }
+export interface TrackMapZoneVM { id: string; index: number; flag: string; since: number; path: string; name: string; lx: number; ly: number }
+export interface TrackMapFlagVM { id: string; flag: 'YELLOW' | 'BLUE'; path: string; name: string | null; x: number; y: number }
+export interface TrackMapIncidentVM { id: string; x: number; y: number; code: string; kind: string; estimated: boolean; confidence: string; ended: boolean }
+export interface TrackMapStyleVM {
+  lineWidth: number; lineColor: string; lineOpacity: number; pitColor: string; markerSize: number; labelSize: number;
+  highlight: string; showCorners: boolean; cornerSize: number; showSectors: boolean; showDrs: boolean; showDirection: boolean;
+  interpolationMs: number; reveal: string;
+  yellowColor: string; yellowWidth: number; yellowOpacity: number; yellowGlow: number;
+  flagEnterMs: number; flagExitMs: number; greenFlash: boolean;
+}
 export interface TrackMapVM {
   trackId: number;
-  /** SVG polygon points "x,y x,y ..." */
+  /** 형상이 바뀌면 달라지는 키 (렌더러가 정적 레이어를 다시 그릴지 판단) */
+  key?: string;
+  /** SVG polyline points "x,y x,y ..." (닫힌 선) */
   path: string;
+  /** 피트레인 조각들 (배운 곳만) */
+  pit?: string[];
   startLine: { x1: number; y1: number; x2: number; y2: number };
+  direction?: { x: number; y: number; angle: number };
+  sectors?: { n: number; x: number; y: number }[];
+  corners?: TrackMapCornerVM[];
+  drs?: string[];
+  /** 마샬 구간 (깃발 상태 포함) */
+  zones?: TrackMapZoneVM[];
+  /** 이어 붙인 황색기/청색기 구간 */
+  flags?: TrackMapFlagVM[];
+  neutral?: 'SC' | 'VSC' | 'RED' | 'FORMATION' | null;
+  /** 데이터가 끊겨 깃발 상태를 모름 */
+  stale?: boolean;
+  incidents?: TrackMapIncidentVM[];
+  mode?: string;
+  style?: TrackMapStyleVM;
   cars: TrackMapCarVM[];
 }
 
@@ -510,7 +562,7 @@ export interface OverlayVM {
   /** 관전 컨텍스트 (BUG-001). 렌더러는 같은 instance에서 version이 뒤로 간 VM을 버린다 */
   context?: { instance: string; version: number; focus: number | null };
   /** 코너 표시기 'TURN 7' (비추는 차가 코너 근처일 때, 배운 트랙 윤곽에서 찾은 추정 번호). 없으면 null */
-  corner?: { number: number } | null;
+  corner?: { number: string } | null;
   tower: TowerVM;
   lapTimers: LapTimersVM;
   sectorFlag: SectorFlagVM | null;
