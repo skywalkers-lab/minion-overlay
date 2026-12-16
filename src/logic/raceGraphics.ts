@@ -7,7 +7,8 @@
  *   penaltyShortMs 동안 짧은 배너, 이어서 penaltyLongMs 동안 두 줄 확장.
  * - 상단 배너는 하나씩 차례로 (큐). LAPS TO GO와 같은 자리라서 둘도 겹치지 않게 차례로.
  * - LAPS TO GO: 선두가 남은 랩 10·5·3·2랩째, 마지막 랩에 들어선 순간부터 lapsToGoHoldMs.
- * - 배틀: 2위가 1초 안에 battleArmMs 이상 붙으면 켜고, 1.5초 넘게 battleArmMs 이상 벌어지면 끈다.
+ * - 배틀: 감지와 노출을 나눈다 (battlePolicy.ts, 베타 피드백 2026-12-16). detectGap 안으로 detectHold 이어지면 감지,
+ *   exitGap 넘게 exitHold 이어지면 끝. 띄운 배틀은 displayMs가 지나면 내리고 같은 배틀·전체 쿨타임을 둔다.
  *   3위도 2위와 1초 안이면 셋으로. 세이프티카·VSC·포메이션 랩에는 끈다.
  * - 최고 랩: FTLP 이벤트마다 상단 배너(fastestLapHoldMs). 아직 안 뜬 이전 최고 랩은 새 것으로 바꾼다.
  * - 배틀 카드: 타워 배틀이 켜지는 순간, 그리고 배틀 중 앞뒤가 바뀐 뒤 battleCardDelayMs에 하단 두 카드 battleCardHoldMs.
@@ -25,6 +26,7 @@ import { ERS_MAX_J } from './onboard.ts';
 import type { CarState } from '../state/raceState.ts';
 import { displaySurname, formatLapTime } from './format.ts';
 import { ordinal } from './quali.ts';
+import { BATTLE_POLICY, SpectatorContext, type SpectatorCtx } from './battlePolicy.ts';
 
 export const RACE_GRAPHICS = {
   leaderDelayMs: 3000,
@@ -180,12 +182,22 @@ export class RaceGraphicsDirector {
   private ltgPending: LapsToGoVM | null = null;
   /** 상단 가운데 자리가 비는 시각 (앞 그래픽 퇴장 페이드가 끝난 뒤) */
   private slotFreeAt = 0;
-  private battleOn = false;
-  private battleSince: number | null = null;
-  /** 배틀 앞차 순위 (1 = 선두 배틀) */
-  private battleFrom = 1;
-  private battleShownAt: number | null = null;
-  private duel: { key: string; cars: [number, number]; since: number; seq: number; shown: boolean; shownAt: number; offSince: number | null } | null = null;
+  /** 타워에 떠 있는 배틀 (차 index 쌍으로 구분). origin: 관전 차 배틀인지 선두 배틀인지 */
+  private tb: TowerBattleState | null = null;
+  /** 띄우기 전 감지 중인 배틀 */
+  private tbArm: { key: string; since: number } | null = null;
+  private tbEndedAt = -Infinity;
+  /** 같은 배틀 쿨타임: 쌍 → 다시 띄울 수 있는 시각 */
+  private tbCool = new Map<string, number>();
+  /** 쌍 → 앞차 (추월 감지), 마지막 추월 시각 */
+  private pairFront = new Map<string, number>();
+  private overtakeAt = new Map<string, number>();
+  /** 관전 컨텍스트 version (바뀌면 기준 차 그래픽을 다시 고른다) */
+  private ctxVersion = -1;
+  private ownCtx = new SpectatorContext();
+  /** 진단용 (설정 앱 진단 정보 / /api/diag) */
+  readonly diag: BattleDiag = { tower: null, towerArm: null, towerSuppressed: null, towerCooldownLeftMs: 0, lastTowerEnd: null, duel: null, lastDuelEnd: null, context: null, contextInvalidations: 0, staleRejected: 0, towerShows: 0, duelShows: 0 };
+  private duel: { key: string; cars: [number, number]; since: number; seq: number; shown: boolean; shownAt: number; offSince: number | null; origin: 'focus' | 'lead' } | null = null;
   /** 내려간 쌍 → 다시 띄울 수 있는 시각 */
   private duelCool = new Map<string, number>();
   /** 하단 가운데가 비는 시각 (앞 그래픽이 내려가고 bottomGapMs 뒤) */
@@ -210,7 +222,7 @@ export class RaceGraphicsDirector {
   private invs: Investigation[] = [];
   private invSeq = 0;
 
-  build(state: RaceState, focus: number | null = null, duelMode = true, focusOnly = false): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
+  build(state: RaceState, focus: number | null = null, duelMode = true, focusOnly = false, ctxIn?: SpectatorCtx): { topBanner: TopBannerVM | null; lapsToGo: LapsToGoVM | null; battle: TowerBattleVM | null; battleCard: BattleCardVM | null; batteryDuel: BatteryDuelVM | null; battleForecast: BattleForecastVM | null } {
     if (state.sessionUID !== this.sessionUID) {
       this.sessionUID = state.sessionUID;
       this.leader = null;
@@ -222,9 +234,7 @@ export class RaceGraphicsDirector {
       this.lapsToGo = null;
       this.ltgPending = null;
       this.slotFreeAt = 0;
-      this.battleOn = false;
-      this.battleSince = null;
-      this.battleFrom = 1;
+      this.tb = null; this.tbArm = null; this.tbEndedAt = -Infinity; this.tbCool.clear(); this.pairFront.clear(); this.overtakeAt.clear();
       this.duel = null;
       this.duelCool.clear();
       this.bottomFreeAt = 0;
@@ -242,6 +252,11 @@ export class RaceGraphicsDirector {
     }
     if (!isRace(state)) return { topBanner: null, lapsToGo: null, battle: null, battleCard: null, batteryDuel: null, battleForecast: null };
     const now = state.sessionTime;
+    // 관전 컨텍스트가 바뀌었으면 (A → B) 이전 기준 차에 딸린 배틀 그래픽을 무효로 (BUG-001)
+    const ctx = ctxIn ?? this.ownCtx.update(focus, now, state.sessionUID);
+    this.diag.context = { focus: ctx.focus, previous: ctx.previous, version: ctx.version, changedAt: ctx.changedAt };
+    const ctxChanged = ctx.version !== this.ctxVersion;
+    this.ctxVersion = ctx.version;
     const order = state.cars
       .filter((c) => c.lap && c.participant && c.lap.carPosition > 0 && c.lap.resultStatus >= 2 && c.lap.resultStatus <= 3)
       .sort((a, b) => a.lap!.carPosition - b.lap!.carPosition);
@@ -377,11 +392,13 @@ export class RaceGraphicsDirector {
     }
 
 
+    if (ctxChanged) this.invalidateFocusGraphics(state, focus, focusOnly, now);
     const battle = this.battle(state, order, now, focus);
     // 하단 가운데는 한 번에 하나: 배터리 카드 모드에서는 고전 두 카드·속도 카드를 띄우지 않는다
     // focusOnly: 아래쪽 배틀 그래픽은 비추는 차가 낀 쌍만 (선두 쌍 대신 띄우지 않는다)
     const only = focusOnly && focus !== null ? focus : null;
     const leadPairHasFocus = only === null || (order[0]?.index === only || order[1]?.index === only);
+    if (!BATTLE_POLICY.enabled) { this.card = null; this.cardDue = null; this.cardPair = null; this.forecast = null; this.duel = null; return { topBanner: this.bannerVM(state, now), lapsToGo: this.lapsToGo?.vm ?? null, battle: null, battleCard: null, batteryDuel: null, battleForecast: null }; }
     const battleCard = duelMode ? this.battleCard(state, order, false, now) : this.battleCard(state, order, !!battle && leadPairHasFocus, now);
     const batteryDuel = duelMode ? this.batteryDuel(state, order, focus, now, !!this.forecast, only !== null) : null;
     const battleForecast = this.battleForecast(state, order, focus, now, !!(battleCard || batteryDuel || this.cardDue), only !== null);
@@ -590,46 +607,143 @@ export class RaceGraphicsDirector {
    * 그 자리 배틀을 띄운다 (중국 GP 7랩: 베르스타펜 온보드 → 타워 가운데 'BATTLE FOR 9TH' LINDBLAD·VERSTAPPEN·BEARMAN).
    */
   private battle(state: RaceState, order: RaceState['cars'], now: number, focus: number | null): TowerBattleVM | null {
+    const P = BATTLE_POLICY;
     const sc = state.session?.safetyCarStatus ?? 0;
     const lead = order[0];
-    const usable = sc === SafetyCarStatus.None && !!lead && !!order[1] && lead.lap!.currentLapNum >= 2 && !state.redFlag.active;
+    const usable = P.enabled && sc === SafetyCarStatus.None && !!lead && !!order[1] && lead.lap!.currentLapNum >= 2 && !state.redFlag.active;
+    const D = this.diag;
+    D.towerSuppressed = null;
     /** from 순위 차와 그 뒤 차의 간격 (ms) */
     const gapBehind = (from: number) => order[from]?.lap!.deltaToCarInFrontInMS ?? Infinity;
-    const thr = (from: number) => (this.battleOn && from === this.battleFrom ? RACE_GRAPHICS.battleOffMs : RACE_GRAPHICS.battleOnMs);
-    let want: number | null = null;
-    if (usable) {
-      const fpos = focus !== null ? order.findIndex((c) => c.index === focus) + 1 : 0;
-      if (fpos > 1 && gapBehind(fpos - 1) <= thr(fpos - 1)) want = fpos - 1;
-      else if (fpos >= 1 && gapBehind(fpos) <= thr(fpos)) want = fpos;
-      if (want === null && gapBehind(1) <= thr(1)) want = 1;
+    // 추월 감지: 붙어 있는 쌍의 앞뒤가 바뀐 시각
+    for (let i = 1; i < order.length; i++) {
+      const a = order[i - 1]!, b = order[i]!;
+      if (b.lap!.deltaToCarInFrontInMS > P.exitGapMs) continue;
+      const key = pairKey(a.index, b.index);
+      const prevFront = this.pairFront.get(key);
+      if (prevFront !== undefined && prevFront !== a.index) this.overtakeAt.set(key, now);
+      this.pairFront.set(key, a.index);
     }
-    const cur = this.battleOn ? this.battleFrom : null;
-    if (cur !== null && want !== null && want !== cur && this.battleShownAt !== null && (now - this.battleShownAt) * 1000 < RACE_GRAPHICS.battleMinHoldMs) {
-      want = gapBehind(cur) <= RACE_GRAPHICS.battleOffMs ? cur : null;
-    }
+    const recentOvertake = (key: string, since: number) => (this.overtakeAt.get(key) ?? -Infinity) > since;
+    const lastLaps = !!lead && (state.session?.totalLaps ?? 0) > 0 && lead.lap!.currentLapNum >= (state.session!.totalLaps - 1);
+
     if (!usable) {
-      this.battleOn = false;
-      this.battleSince = null;
-    } else if (want !== cur) {
-      if (this.battleSince === null) this.battleSince = now;
-      if ((now - this.battleSince) * 1000 >= RACE_GRAPHICS.battleArmMs) {
-        this.battleOn = want !== null;
-        if (want !== null) { this.battleFrom = want; this.battleShownAt = now; }
-        this.battleSince = null;
-      }
-    } else {
-      this.battleSince = null;
+      if (this.tb) this.endTower(now, 'unusable', false);
+      this.tbArm = null;
+      return null;
     }
-    if (!this.battleOn) return null;
-    const from = this.battleFrom;
+
+    // --- 떠 있는 배틀: 같은 두 차를 따라간다 (추월해도 같은 배틀) ---
+    if (this.tb) {
+      const t = this.tb;
+      const a = state.cars[t.cars[0]], b = state.cars[t.cars[1]];
+      const pa = a?.lap?.carPosition ?? 0, pb = b?.lap?.carPosition ?? 0;
+      const adjacent = pa > 0 && pb > 0 && Math.abs(pa - pb) === 1 && a?.lap?.resultStatus === 2 && b?.lap?.resultStatus === 2;
+      const back = pa > pb ? a : b;
+      const gap = adjacent ? back!.lap!.deltaToCarInFrontInMS : Infinity;
+      if (gap <= P.exitGapMs) t.offSince = null;
+      else if (t.offSince === null) t.offSince = now;
+      const shownMs = (now - t.shownAt) * 1000;
+      const ot = this.overtakeAt.get(t.key) ?? -Infinity;
+      const overtakeHold = (now - ot) * 1000 < 4000; // 추월 직후 순서가 바뀌는 장면은 끊지 않는다
+      if (!adjacent) this.endTower(now, 'pairSplit', true);
+      else if (t.offSince !== null && (now - t.offSince) * 1000 >= P.exitHoldMs) this.endTower(now, 'gapOpened', true);
+      else if (P.displayMs > 0 && shownMs >= P.displayMs && !overtakeHold) this.endTower(now, 'maxDisplay', true);
+      else if (t.origin === 'lead' && focus !== null && shownMs >= RACE_GRAPHICS.battleMinHoldMs) {
+        // 선두 배틀을 오래 띄웠고 관전 차가 다른 배틀 중이면 관전 차 배틀에 자리를 넘긴다
+        const fpos = order.findIndex((c) => c.index === focus) + 1;
+        const focusBattle = (fpos > 1 && gapBehind(fpos - 1) <= P.detectGapMs) || (fpos >= 1 && gapBehind(fpos) <= P.detectGapMs);
+        if (focusBattle && !t.cars.includes(focus)) this.endTower(now, 'focusBattle', true, true);
+      }
+      if (this.tb) {
+        t.from = Math.min(pa, pb);
+        D.tower = { id: t.key, participants: t.cars, origin: t.origin, from: t.from, shownAt: t.shownAt, expiresAt: P.displayMs > 0 ? t.shownAt + P.displayMs / 1000 : null, reason: t.reason, offSince: t.offSince };
+        return this.towerVM(order, t.from);
+      }
+    }
+    D.tower = null;
+
+    // --- 감지: 관전 차 앞, 관전 차 뒤, 선두 순 ---
+    type Cand = { from: number; origin: 'focus' | 'lead' };
+    const cands: Cand[] = [];
+    const fpos = focus !== null ? order.findIndex((c) => c.index === focus) + 1 : 0;
+    if (fpos > 1 && gapBehind(fpos - 1) <= P.detectGapMs) cands.push({ from: fpos - 1, origin: 'focus' });
+    if (fpos >= 1 && gapBehind(fpos) <= P.detectGapMs) cands.push({ from: fpos, origin: 'focus' });
+    if (gapBehind(1) <= P.detectGapMs && !cands.some((c) => c.from === 1)) cands.push({ from: 1, origin: 'lead' });
+    let pick: (Cand & { key: string; important: boolean; reason: string }) | null = null;
+    for (const c of cands) {
+      const a = order[c.from - 1]!, b = order[c.from]!;
+      const key = pairKey(a.index, b.index);
+      const overtook = recentOvertake(key, now - 10);
+      const important = c.from === 1 || lastLaps || overtook;
+      const bypass = P.priorityBypass === true ? important : P.priorityBypass === 'lead' ? c.from === 1 : false;
+      const coolUntil = this.tbCool.get(key) ?? -Infinity;
+      if (now < coolUntil && !(overtook && P.priorityBypass === true && recentOvertake(key, coolUntil - P.sameCooldownMs / 1000))) {
+        D.towerSuppressed = { id: key, reason: 'sameCooldown', remainingMs: Math.round((coolUntil - now) * 1000) };
+        continue;
+      }
+      const globalUntil = this.tbEndedAt + P.globalCooldownMs / 1000;
+      if (now < globalUntil && !bypass) {
+        D.towerSuppressed = { id: key, reason: 'globalCooldown', remainingMs: Math.round((globalUntil - now) * 1000) };
+        continue;
+      }
+      pick = { ...c, key, important, reason: c.from === 1 ? 'lead' : overtook ? 'overtake' : lastLaps ? 'lastLaps' : 'focus' };
+      break;
+    }
+    D.towerCooldownLeftMs = Math.max(0, Math.round((this.tbEndedAt + P.globalCooldownMs / 1000 - now) * 1000));
+    if (!pick) { this.tbArm = null; D.towerArm = null; return null; }
+    if (!this.tbArm || this.tbArm.key !== pick.key) this.tbArm = { key: pick.key, since: now };
+    D.towerArm = { id: pick.key, since: this.tbArm.since };
+    if ((now - this.tbArm.since) * 1000 < P.detectHoldMs) return null;
+    const a = order[pick.from - 1]!, b = order[pick.from]!;
+    this.tb = { key: pick.key, cars: [a.index, b.index], origin: pick.origin, from: pick.from, shownAt: now, offSince: null, reason: pick.reason, ctx: this.ctxVersion };
+    this.tbArm = null; D.towerArm = null; D.towerShows++;
+    D.tower = { id: pick.key, participants: [a.index, b.index], origin: pick.origin, from: pick.from, shownAt: now, expiresAt: P.displayMs > 0 ? now + P.displayMs / 1000 : null, reason: pick.reason, offSince: null };
+    return this.towerVM(order, pick.from);
+  }
+
+  private towerVM(order: RaceState['cars'], from: number): TowerBattleVM | null {
     const a = order[from - 1], b2 = order[from];
     if (!a || !b2) return null;
     const c3 = order[from + 1];
-    const three = c3 && c3.lap!.deltaToCarInFrontInMS <= RACE_GRAPHICS.battleOnMs;
+    const three = c3 && c3.lap!.deltaToCarInFrontInMS <= BATTLE_POLICY.detectGapMs;
     const cars = three ? [a, b2, c3] : [a, b2];
     const gaps = cars.slice(1).map((c) => `+${(c.lap!.deltaToCarInFrontInMS / 1000).toFixed(3)}`);
     const colors = cars.slice(1).map((c) => teamInfo(c.participant!.teamId).color);
     return { title: `BATTLE FOR ${ordinal(from)}`, from: from - 1, count: cars.length, gaps, colors, carIndexes: cars.map((c) => c.index) };
+  }
+
+  /** 타워 배틀을 내린다. cooldown이면 같은 배틀·전체 쿨타임을 건다 (관전 전환으로 내릴 때는 걸지 않음) */
+  private endTower(now: number, reason: string, cooldown: boolean, keepGlobalFree = false): void {
+    const t = this.tb;
+    if (!t) return;
+    this.tb = null;
+    this.diag.lastTowerEnd = { id: t.key, at: now, reason, shownMs: Math.round((now - t.shownAt) * 1000) };
+    if (cooldown) {
+      this.tbCool.set(t.key, now + BATTLE_POLICY.sameCooldownMs / 1000);
+      if (!keepGlobalFree) this.tbEndedAt = now;
+    }
+  }
+
+  /**
+   * 관전 대상이 바뀌었을 때 (BUG-001): 이전 기준 차 때문에 떠 있던 그래픽 중 새 기준 차가 끼지 않은 것을 바로 내린다.
+   * 전체 순위표·선두 배틀·레이스 컨트롤 등 기준 차와 상관없는 것은 건드리지 않는다.
+   * 내린 자리는 쿨타임 없이 비워 새 기준 차의 그래픽이 곧바로(감지 유지 시간 뒤) 뜰 수 있게 한다.
+   */
+  private invalidateFocusGraphics(state: RaceState, focus: number | null, focusOnly: boolean, now: number): void {
+    let n = 0;
+    const lacks = (cars: readonly number[]) => focus === null || !cars.includes(focus);
+    if (this.tb && this.tb.origin === 'focus' && lacks(this.tb.cars)) { this.endTower(now, 'contextChange', false); n++; }
+    if (this.tbArm) this.tbArm = null;
+    if (this.duel && (focusOnly || this.duel.origin === 'focus') && lacks(this.duel.cars)) {
+      if (this.duel.shown) { this.diag.lastDuelEnd = { id: this.duel.key, at: now, reason: 'contextChange' }; n++; this.bottomFreeAt = Math.min(this.bottomFreeAt, now); }
+      this.duel = null;
+    }
+    if (focusOnly && this.card && lacks(this.card.pair)) { this.card = null; this.cardDue = null; this.cardPair = null; this.bottomFreeAt = Math.min(this.bottomFreeAt, now); n++; }
+    if (focusOnly && this.cardDue && lacks(this.cardDue.pair)) this.cardDue = null;
+    if (focusOnly && this.forecast && lacks(this.forecast.pair)) { this.forecast = null; this.bottomFreeAt = Math.min(this.bottomFreeAt, now); n++; }
+    if (n) this.diag.contextInvalidations++;
+    void state;
   }
 
   /**
@@ -642,29 +756,34 @@ export class RaceGraphicsDirector {
     const G = RACE_GRAPHICS;
     const sc = state.session?.safetyCarStatus ?? 0;
     const usable = sc === SafetyCarStatus.None && !!order[0] && order[0].lap!.currentLapNum >= 2 && !state.redFlag.active;
-    const end = (cool: number) => {
+    const P = BATTLE_POLICY;
+    const end = (cool: number, reason = 'end') => {
       if (this.duel?.shown) {
+        this.diag.lastDuelEnd = { id: this.duel.key, at: now, reason };
         this.duelCool.set(this.duel.key, now + cool / 1000);
         this.bottomFreeAt = Math.max(this.bottomFreeAt, now + G.bottomGapMs / 1000);
       }
       this.duel = null;
       return null;
     };
-    if (!usable) return end(G.duelPairCooldownMs);
+    if (!usable || !P.enabled) return end(P.duelPairCooldownMs, 'unusable');
 
     // 떠 있는 카드: 그 두 차가 붙어 있는 동안 계속 같은 카드 (기준 차·선두 쌍으로 갈아타지 않음)
     if (this.duel?.shown) {
       const d = this.duel;
       const a = state.cars[d.cars[0]], b = state.cars[d.cars[1]];
       const pa = a?.lap?.carPosition ?? 0, pb = b?.lap?.carPosition ?? 0;
-      const back = pa > pb ? b : a;
-      const close = !!a?.participant && !!b?.participant && Math.abs(pa - pb) === 1 && (back?.lap?.deltaToCarInFrontInMS ?? Infinity) <= G.battleOffMs;
+      // 뒤차 = 순위 숫자가 큰 차. 예전 코드는 앞차를 골라 '앞차의 앞 간격'을 봐서, 붙어 있어도 duelMinMs(10초)마다 내려가고
+      // 쿨타임 뒤 다시 뜨기를 반복했다 (베타 피드백 '배틀 그래픽이 너무 자주' 원인 중 하나)
+      const back = pa > pb ? a : b;
+      const close = !!a?.participant && !!b?.participant && Math.abs(pa - pb) === 1 && (back?.lap?.deltaToCarInFrontInMS ?? Infinity) <= P.exitGapMs;
       const shownMs = (now - d.shownAt) * 1000;
-      if (shownMs >= G.duelMaxMs) return end(G.duelDoneCooldownMs);
+      this.diag.duel = { id: d.key, participants: d.cars, origin: d.origin, shownAt: d.shownAt, expiresAt: d.shownAt + P.duelMaxMs / 1000, offSince: d.offSince };
+      if (shownMs >= P.duelMaxMs) return end(Math.max(P.duelPairCooldownMs, G.duelDoneCooldownMs), 'maxDisplay');
       if (close) d.offSince = null;
       else {
         if (d.offSince === null) d.offSince = now;
-        if ((now - d.offSince) * 1000 >= G.duelOffHoldMs && shownMs >= G.duelMinMs) return end(G.duelPairCooldownMs);
+        if ((now - d.offSince) * 1000 >= P.exitHoldMs && shownMs >= Math.min(G.duelMinMs, P.duelMaxMs)) return end(P.duelPairCooldownMs, 'gapOpened');
       }
       // 처음 뜬 순서(왼쪽 = 그때 앞차)를 유지하고 순위 숫자만 지금 값으로
       return { id: `duel:${d.seq}`, cars: [duelDriver(a!), duelDriver(b!)] };
@@ -673,23 +792,26 @@ export class RaceGraphicsDirector {
     const gapBehind = (from: number) => order[from]?.lap!.deltaToCarInFrontInMS ?? Infinity;
     const ok = (from: number) => {
       const x = order[from - 1], y = order[from];
-      if (!x || !y || gapBehind(from) > G.battleOnMs) return false;
+      if (!x || !y || gapBehind(from) > P.detectGapMs) return false;
       return (this.duelCool.get(pairKey(x.index, y.index)) ?? -Infinity) <= now;
     };
+    this.diag.duel = null;
     let from: number | null = null;
     const fpos = focus !== null ? order.findIndex((c) => c.index === focus) + 1 : 0;
     if (fpos > 1 && ok(fpos - 1)) from = fpos - 1;
     else if (fpos >= 1 && ok(fpos)) from = fpos;
     else if (!focusOnly && ok(1)) from = 1;
     if (from === null) { this.duel = null; return null; }
+    const origin: 'focus' | 'lead' = fpos > 0 && (from === fpos - 1 || from === fpos) ? 'focus' : 'lead';
     const a = order[from - 1]!, b = order[from]!;
     const key = pairKey(a.index, b.index);
-    if (!this.duel || this.duel.key !== key) this.duel = { key, cars: [a.index, b.index], since: now, seq: ++this.duelSeq, shown: false, shownAt: 0, offSince: null };
+    if (!this.duel || this.duel.key !== key) this.duel = { key, cars: [a.index, b.index], since: now, seq: ++this.duelSeq, shown: false, shownAt: 0, offSince: null, origin };
     // 같은 쌍이 duelArmMs 이어지고, 하단 가운데가 비어 있을 때만
     if ((now - this.duel.since) * 1000 < G.duelArmMs || forecastOn || this.card || now < this.bottomFreeAt) return null;
     this.duel.cars = [a.index, b.index];
     this.duel.shown = true;
     this.duel.shownAt = now;
+    this.diag.duelShows++;
     return { id: `duel:${this.duel.seq}`, cars: [duelDriver(a), duelDriver(b)] };
   }
 }
@@ -733,4 +855,32 @@ function cardDriver(car: CarState): BattleCardDriverVM {
     position: car.lap!.carPosition, firstName: firstName(p.name, last), lastName: last,
     teamName: (team.cardName ?? team.name).toUpperCase(), teamKey: team.key, teamColor: team.color, raceNumber: p.raceNumber,
   };
+}
+
+interface TowerBattleState {
+  key: string;
+  cars: [number, number];
+  origin: 'focus' | 'lead';
+  from: number;
+  shownAt: number;
+  offSince: number | null;
+  reason: string;
+  /** 띄울 때의 관전 컨텍스트 version */
+  ctx: number;
+}
+
+/** 개발자 진단 (방송 화면에는 안 나온다). 시각은 sessionTime 초 */
+export interface BattleDiag {
+  tower: { id: string; participants: number[]; origin: string; from: number; shownAt: number; expiresAt: number | null; reason: string; offSince: number | null } | null;
+  towerArm: { id: string; since: number } | null;
+  towerSuppressed: { id: string; reason: string; remainingMs: number } | null;
+  towerCooldownLeftMs: number;
+  lastTowerEnd: { id: string; at: number; reason: string; shownMs: number } | null;
+  duel: { id: string; participants: number[]; origin: string; shownAt: number; expiresAt: number; offSince: number | null } | null;
+  lastDuelEnd: { id: string; at: number; reason: string } | null;
+  context: { focus: number | null; previous: number | null; version: number; changedAt: number } | null;
+  contextInvalidations: number;
+  staleRejected: number;
+  towerShows: number;
+  duelShows: number;
 }

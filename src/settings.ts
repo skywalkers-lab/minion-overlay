@@ -7,6 +7,7 @@ import path from 'node:path';
 import { STEWARDS } from './logic/raceGraphics.ts';
 import { SC_PIT_LOSS_OPTS } from './logic/scPitLoss.ts';
 import { TEAMS } from './shared/teams.ts';
+import { BATTLE_POLICY, CUSTOM_DEFAULT, policyFor, type BattleFrequency, type BattlePolicy } from './logic/battlePolicy.ts';
 
 export interface OverlaySettings {
   /** 타워 머리 글자 */
@@ -87,7 +88,26 @@ export interface OverlayOptions {
   photoBust: number;
   /** 아래쪽 그래픽은 비추는 차(관전 차·플레이어 차) 위주: 배틀은 그 차가 낀 것만, 피트 타이머는 그 차만, 랩 타이머는 그 차가 플라잉 랩이면 다른 차를 새로 띄우지 않음 */
   focusOnly: boolean;
+  /** 배틀 그래픽 빈도 (베타 피드백 2026-12-16). 기존 설정 파일에 없으면 normal */
+  battleFrequency: BattleFrequency;
+  /** CUSTOM일 때 쓰는 값 (ms) */
+  battleCustom: BattleCustom;
 }
+
+export type BattleCustom = Pick<BattlePolicy, 'detectGapMs' | 'detectHoldMs' | 'exitGapMs' | 'exitHoldMs' | 'displayMs' | 'globalCooldownMs' | 'sameCooldownMs' | 'duelMaxMs' | 'duelPairCooldownMs'>;
+/** CUSTOM 칸: 설정 창이 이 목록으로 입력칸을 만든다 (min/max ms) */
+export const BATTLE_CUSTOM_FIELDS: { key: keyof BattleCustom; label: string; min: number; max: number; step: number }[] = [
+  { key: 'detectGapMs', label: '배틀 감지 간격', min: 200, max: 3000, step: 100 },
+  { key: 'detectHoldMs', label: '감지 유지 시간', min: 0, max: 20000, step: 500 },
+  { key: 'exitGapMs', label: '배틀 종료 간격', min: 300, max: 5000, step: 100 },
+  { key: 'exitHoldMs', label: '종료 유지 시간', min: 0, max: 20000, step: 500 },
+  { key: 'displayMs', label: '타워 배틀 최대 표시 (0 = 끝날 때까지)', min: 0, max: 120000, step: 1000 },
+  { key: 'globalCooldownMs', label: '전체 쿨타임', min: 0, max: 600000, step: 1000 },
+  { key: 'sameCooldownMs', label: '같은 배틀 쿨타임', min: 0, max: 1200000, step: 1000 },
+  { key: 'duelMaxMs', label: '배터리 카드 최대 표시', min: 5000, max: 120000, step: 1000 },
+  { key: 'duelPairCooldownMs', label: '배터리 카드 같은 쌍 쿨타임', min: 0, max: 600000, step: 1000 },
+];
+const customOf = (p: BattlePolicy): BattleCustom => Object.fromEntries(BATTLE_CUSTOM_FIELDS.map((f) => [f.key, p[f.key]])) as BattleCustom;
 
 /** 설정 창 '배치'에서 옮길 수 있는 그래픽 묶음. sel = 렌더러의 요소 id */
 export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [number, number, number, number] }[] = [
@@ -108,14 +128,14 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT) };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
-  options: { ...OVERLAY_OPTIONS },
+  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom } },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
 };
 
@@ -164,6 +184,13 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       duelStyle: pick(o.duelStyle, d.options.duelStyle, ['battery', 'china', 'classic'] as const),
       photoBust: Math.round(num(o.photoBust, d.options.photoBust, 0.5, 1.2) * 100) / 100,
       focusOnly: bool(o.focusOnly, d.options.focusOnly),
+      battleFrequency: pick(o.battleFrequency, d.options.battleFrequency, ['off', 'low', 'normal', 'high', 'custom'] as const),
+      battleCustom: (() => {
+        const c = (typeof o.battleCustom === 'object' && o.battleCustom !== null ? o.battleCustom : {}) as Record<string, unknown>;
+        const out = Object.fromEntries(BATTLE_CUSTOM_FIELDS.map((f) => [f.key, Math.round(num(c[f.key], d.options.battleCustom[f.key], f.min, f.max))])) as BattleCustom;
+        if (out.exitGapMs < out.detectGapMs) out.exitGapMs = out.detectGapMs; // 히스테리시스: 종료 간격은 감지 간격 이상
+        return out;
+      })(),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};
@@ -196,6 +223,7 @@ export function applySettings(s: OverlaySettings): void {
   STEWARDS.collisionPenaltyWindowMs = s.graphics.collisionWindowSec * 1000;
   SC_PIT_LOSS_OPTS.enabled = s.graphics.scPitLoss;
   Object.assign(OVERLAY_OPTIONS, s.options);
+  Object.assign(BATTLE_POLICY, policyFor(s.options.battleFrequency, s.options.battleCustom));
   for (const g of SESSION_GRAPHICS) SESSION_SHOW[g.id] = { ...(s.sessions[g.id] ?? g.def) };
   for (const [key, def] of Object.entries(DEFAULT_TEAM_COLORS)) {
     const t = TEAMS[key];

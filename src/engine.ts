@@ -18,6 +18,7 @@ import { SessionInfoDirector } from './logic/sessionInfo.ts';
 import { TrackMapDirector } from './logic/trackMap.ts';
 import { MiniSectorTracker } from './logic/miniSectors.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
+import { SpectatorContext } from './logic/battlePolicy.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
 export type ControlMessage =
@@ -58,6 +59,10 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly miniSectors = new MiniSectorTracker();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
+  /** 관전 컨텍스트 (BUG-001): 기준 차가 바뀔 때마다 version이 오른다 */
+  private spectator = new SpectatorContext();
+  /** 서버 실행마다 다른 값: 렌더러가 다른 실행의 VM과 version을 섞어 비교하지 않게 */
+  private readonly instance = Math.random().toString(36).slice(2, 8);
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
   parseErrors = 0;
@@ -80,13 +85,14 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
       parseErrors: this.parseErrors,
       lastPacketAgoMs: this.lastPacketAt ? Date.now() - this.lastPacketAt : null,
       session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
+      battle: this.race.diag,
     };
   }
 
@@ -133,7 +139,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const focus = focusCarIndex(this.state, hl);
     // 비추는 차 위주 (사용자 2026-12-12: 관전·1인칭 모두 관련 없는 정보가 아래에 뜨면 정신없다)
     const only = OVERLAY_OPTIONS.focusOnly ? focus : null;
-    const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null);
+    const ctx = this.spectator.update(focus, this.state.sessionTime, this.state.sessionUID);
+    const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null, ctx);
     this.miniSectors.update(this.state);
     const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state), this.featureEvents.update(this.state));
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
@@ -145,6 +152,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const style = this.onboardStyle ?? OVERLAY_OPTIONS.onboardStyle;
     const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
+      context: { instance: this.instance, version: ctx.version, focus: ctx.focus },
       tower,
       corner: this.cornerLabel(focus),
       lapTimers: this.lapTimers.build(this.state, hl, only),

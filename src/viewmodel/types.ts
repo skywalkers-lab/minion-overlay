@@ -500,6 +500,8 @@ export interface LapsToGoVM {
 
 export interface OverlayVM {
   sessionTime: number;
+  /** 관전 컨텍스트 (BUG-001). 렌더러는 같은 instance에서 version이 뒤로 간 VM을 버린다 */
+  context?: { instance: string; version: number; focus: number | null };
   /** 코너 표시기 'TURN 7' (비추는 차가 코너 근처일 때, 배운 트랙 윤곽에서 찾은 추정 번호). 없으면 null */
   corner?: { number: number } | null;
   tower: TowerVM;

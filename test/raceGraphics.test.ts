@@ -288,6 +288,9 @@ test('하단 배틀 그래픽이 깜빡이지 않는다: 배터리 모드에서 
 
 test('배터리 카드: 간격이 잠깐 벌어져도(1.5초 넘김 2초) 그대로, 추월해도 같은 카드', async () => {
   const { RaceGraphicsDirector } = await import('../src/logic/raceGraphics.ts');
+  // 최대 표시 시간에 걸리지 않게 HIGH(예전 동작) 정책으로 본다
+  const { BATTLE_POLICY, BATTLE_PRESETS } = await import('../src/logic/battlePolicy.ts');
+  const saved = { ...BATTLE_POLICY }; Object.assign(BATTLE_POLICY, BATTLE_PRESETS.high);
   const d = new RaceGraphicsDirector();
   const mk = (i: number, name: string, team: number) => ({
     index: i, participant: { name, teamId: team, raceNumber: 10 + i }, status: null, telemetry: null, telemetry2: null,
@@ -301,8 +304,10 @@ test('배터리 카드: 간격이 잠깐 벌어져도(1.5초 넘김 2초) 그대
     state.sessionTime += 0.1;
     const t = state.sessionTime;
     // 0.8초 → 6~8초 사이 2초 벌어짐 → 12초에 추월 (순위 맞바꿈) → 25초부터 3초 넘게 벌어짐
-    cars[1]!.lap.deltaToCarInFrontInMS = t >= 6 && t < 8 ? 2000 : t >= 25 ? 3000 : 800;
-    if (t >= 12) { cars[0]!.lap.carPosition = 2; cars[1]!.lap.carPosition = 1; }
+    // 간격은 언제나 뒤차(순위 숫자가 큰 차)에 적는다: 추월 뒤에는 cars[0]이 뒤차
+    const gapMs = t >= 6 && t < 8 ? 2000 : t >= 25 ? 3000 : 800;
+    if (t >= 12) { cars[0]!.lap.carPosition = 2; cars[1]!.lap.carPosition = 1; cars[0]!.lap.deltaToCarInFrontInMS = gapMs; cars[1]!.lap.deltaToCarInFrontInMS = 0; }
+    else cars[1]!.lap.deltaToCarInFrontInMS = gapMs;
     ids.push(d.build(state).batteryDuel?.id ?? null);
   }
   const shown = ids.filter(Boolean);
@@ -310,4 +315,5 @@ test('배터리 카드: 간격이 잠깐 벌어져도(1.5초 넘김 2초) 그대
   const firstOn = ids.findIndex(Boolean), lastOn = ids.length - 1 - [...ids].reverse().findIndex(Boolean);
   assert.ok(ids.slice(firstOn, lastOn + 1).every(Boolean), '중간에 끊기지 않음');
   assert.ok(lastOn * 0.1 >= 27.5 && lastOn * 0.1 < 29, `${lastOn * 0.1}`);
+  Object.assign(BATTLE_POLICY, saved);
 });

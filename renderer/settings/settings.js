@@ -12,6 +12,7 @@ let current = 'general';
 
 let layoutGroups = [];
 let sessionGraphics = [];
+let battleCustomFields = [];
 
 // [id, 제목] 또는 구분 제목 문자열
 const PAGES = [
@@ -50,7 +51,7 @@ function toast(msg, err = false) {
 
 async function load() {
   const [c, s] = await Promise.all([fetch('/api/catalog').then((r) => r.json()), fetch('/api/settings').then((r) => r.json())]);
-  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? []; sessionGraphics = s.sessionGraphics ?? [];
+  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? []; sessionGraphics = s.sessionGraphics ?? []; battleCustomFields = s.battleCustomFields ?? [];
 }
 
 function nav() {
@@ -438,7 +439,22 @@ const pages = {
     const box = el('section', 'box');
     box.append(el('h3', null, '배틀 카드'), el('p', 'note', '1초 안쪽으로 붙은 배틀이 이어지면 아래쪽에 두 드라이버를 보여 줍니다. 바꾸면 오버레이가 한 번 새로 고쳐집니다.'));
     box.append(field('모양', selectInput(o, 'duelStyle', [['battery', 'BATTERY POWER 막대 (디자인 참고)'], ['china', '중국 GP 카드'], ['classic', '예전 배틀 카드 + 속도 비교']])));
-    return [box, layoutBox(['battle'])];
+    // 배틀 그래픽 빈도 (베타 피드백 2026-12-16): 타워 BATTLE FOR·배터리 카드·배틀 카드·배틀 예고를 얼마나 자주 띄울지
+    const fq = el('section', 'box');
+    fq.append(el('h3', null, '배틀 그래픽 빈도'), el('p', 'note', '타워의 BATTLE FOR 표시와 아래쪽 배틀 카드를 얼마나 자주 띄울지 정합니다. 배틀이 감지돼도 바로 띄우지 않고, 최대 표시 시간과 쿨타임을 지켜 다른 드라이버들의 간격을 볼 시간을 남깁니다. 선두 배틀, 마지막 2랩, 추월 직후는 쿨타임을 건너뛸 수 있습니다.'));
+    const custom = el('div', 'custom-battle');
+    const sel = selectInput(o, 'battleFrequency', [['off', 'OFF: 배틀 그래픽 끄기'], ['low', 'LOW: 타워 간격 읽기 우선'], ['normal', 'NORMAL: 균형 (기본)'], ['high', 'HIGH: 예전처럼 배틀이 이어지는 동안 계속'], ['custom', 'CUSTOM: 직접 정하기']]);
+    const showCustom = () => { custom.hidden = o.battleFrequency !== 'custom'; };
+    sel.addEventListener('change', showCustom);
+    fq.append(field('빈도', sel));
+    const c = o.battleCustom ??= {};
+    for (const f of battleCustomFields) {
+      // 값은 ms로 저장하고 화면에는 초로 보여 준다
+      const proxy = { get v() { return (c[f.key] ?? f.min) / 1000; }, set v(x) { c[f.key] = Math.round(x * 1000); } };
+      custom.append(field(f.label, numInput(proxy, 'v', f.min / 1000, f.max / 1000, f.step / 1000), '초'));
+    }
+    fq.append(custom); showCustom();
+    return [box, fq, layoutBox(['battle'])];
   },
   trackMap() {
     const box = el('section', 'box');

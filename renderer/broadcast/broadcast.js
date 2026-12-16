@@ -120,13 +120,20 @@ function probeTeamLogo(key) {
   img.src = `/assets/teams/${key}.png`;
 }
 
+let ctxSeen = null;
 function connect() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => ($('conn').hidden = true);
   ws.onclose = () => { $('conn').hidden = false; setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === 'vm') { lastVm = m.vm; lastVmAt = performance.now(); staleShown = false; render(m.vm); }
+    if (m.type === 'vm') {
+      // 관전 컨텍스트가 뒤로 간 VM(같은 서버 실행에서 version이 더 작음)은 버린다: 늦게 온 이전 관전 차 데이터가 새 화면을 덮지 않게 (BUG-001)
+      const c = m.vm.context;
+      if (c && ctxSeen && c.instance === ctxSeen.instance && c.version < ctxSeen.version) { window.MINION_STALE_REJECTED = (window.MINION_STALE_REJECTED ?? 0) + 1; return; }
+      if (c) ctxSeen = c;
+      lastVm = m.vm; lastVmAt = performance.now(); staleShown = false; render(m.vm);
+    }
     else if (m.type === 'settings') applyOverlaySettings(m.settings);
     // 설정 창에서 그림·글꼴을 바꾸면 다시 읽는다 (로고 유무·글꼴은 처음 읽을 때 정해지므로 새로 고침)
     else if (m.type === 'assetsChanged') setTimeout(() => location.reload(), 150);
