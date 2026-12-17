@@ -811,16 +811,21 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .tb-raceControl .tb-bang { flex: none; margin-left: 3px; font-size: 56px; animation: tb-bang-in 250ms var(--out) 450ms both; }
 
 .tb-penalty.expanded .tb-long { padding: 4px 21px 0 6px; background: linear-gradient(90deg, #1d2d50, #22345c); }
-/* 드라이버 경고 태그 (OFF TRACK 2346초 / STOPPED 2606초): 높이 63, 왼쪽 노랑·검정 사선 + 경고 삼각형 + 노랑 글자, 오른쪽 이름 */
-.tb-alert { animation: tb-flip 300ms linear both; background: rgba(28, 26, 32, .94); }
-.al-haz { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 16px;
-  background: linear-gradient(90deg, transparent 0 60%, rgba(28,26,32,.94) 100%), repeating-linear-gradient(135deg, #3a3418 0 9px, #17150f 9px 18px); }
-.al-haz b { font-weight: 700; font-size: 23px; color: #f2d200; letter-spacing: .01em; }
-.al-tri { position: relative; width: 40px; height: 35px; display: grid; place-items: end center; font-style: normal; font-weight: 700; font-size: 22px; line-height: 30px; color: #f2d200; }
-.al-tri::before { content: ''; position: absolute; inset: 0; background: #f2d200; clip-path: polygon(50% 0, 100% 100%, 0 100%, 50% 0, 50% 14%, 9% 92%, 91% 92%, 50% 14%); }
-.al-who { display: flex; align-items: center; gap: 7px; padding: 0 22px 0 14px; font-size: 21px; }
-.al-who b { font-weight: 700; font-size: 22px; }
-.al-who img { height: 24px; max-width: 36px; object-fit: contain; }
+/* 드라이버 경고 태그 OFF TRACK / STOPPED. 2026 아부다비 581초 실측 (offtrack_banner_T581): 배너 x 664–1258 (595×65, y 45–109, 화면 가운데),
+   바탕 남색 세로 그라데이션 #322E3A → #1A1721 (2026 카드 공통), 노랑·검정 사선은 왼쪽에만 있고 오른쪽으로 사라짐,
+   삼각형 외곽선 52×48 (왼쪽 여백 16), 'OFF TRACK' 대문자 높이 20 (글자 시작 = 삼각형 끝 +18), 이름은 45px 뒤, 성 대문자 높이 18, 오른쪽 끝 팀 로고 */
+.tb-alert { height: 65px; transform: translate(-50%, 1px); animation: tb-flip 300ms linear both; background: linear-gradient(180deg, #322e3a 0%, #1d1a25 45%, #1a1721 100%); }
+.tb-alert::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 340px; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(242, 210, 0, .42) 0 9px, transparent 9px 18px);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 22%, transparent 100%); mask-image: linear-gradient(90deg, #000 0, #000 22%, transparent 100%); }
+.al-haz { position: relative; display: flex; align-items: center; gap: 18px; padding: 0 0 0 17px; }
+.al-haz b { font-weight: 700; font-size: 26px; color: #f2d200; letter-spacing: .005em; line-height: 1; } /* F1 Display Bold: 폭 170, 대문자 20 */
+.al-tri { position: relative; width: 52px; height: 48px; display: grid; place-items: end center; font-style: normal; font-weight: 700; font-size: 27px; line-height: 40px; color: #f2d200; margin-top: -3px; }
+.al-tri::before { content: ''; position: absolute; inset: 0; background: #f2d200; clip-path: polygon(50% 0, 100% 100%, 0 100%, 50% 0, 50% 13%, 8% 93%, 92% 93%, 50% 13%); }
+.al-who { position: relative; display: flex; align-items: center; gap: 9px; padding: 0 35px 0 43px; font-size: 24px; }
+.al-who span { font-size: 21.5px; } /* 이름 'Arvid' 64×16 */
+.al-who b { font-weight: 700; font-size: 24px; } /* 성 대문자 18 */
+.al-who img { height: 22px; max-width: 40px; object-fit: contain; margin-left: 7px; } /* 로고 24×21, 성과 16 떨어짐 */
 
 /* ───────── N LAPS TO GO (10_laps_to_go) ─────────
    등장 24f: 눕힌 빨간 평면이 일어섬 → 양쪽 끝 LED 블록이 가운데로 모임 → 글자가 가운데부터 리빌.

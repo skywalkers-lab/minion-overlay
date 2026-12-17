@@ -75,6 +75,8 @@ export const RACE_GRAPHICS = {
   /** 네 바퀴가 모두 트랙 밖(잔디·자갈·모래 등)에 이만큼 있으면 OFF TRACK */
   offTrackMs: 600,
   offTrackCooldownMs: 30000,
+  /** 다른 차 OFF TRACK 사이 최소 간격 (비추는 차는 예외). 첫 랩처럼 여러 대가 한꺼번에 나가도 배너가 줄줄이 뜨지 않게 (추정값) */
+  offTrackGlobalGapMs: 15000,
   /** 큐에서 이보다 오래 기다린 경고 태그는 버린다 (이미 지난 일) */
   alertStaleMs: 8000,
   /**
@@ -252,6 +254,7 @@ export class RaceGraphicsDirector {
   private lastCollisionInv = -Infinity;
   private offSince = new Map<number, number>();
   private lastOffAlert = new Map<number, number>();
+  private lastOffAny = -Infinity;
   /** 차별 랩 시작 순간의 앞차 간격 기록 (배틀 예고용) */
   private gapLog = new Map<number, { lap: number; ahead: number; gap: number }[]>();
   private forecast: { vm: BattleForecastVM; since: number; pair: [number, number] } | null = null;
@@ -282,7 +285,7 @@ export class RaceGraphicsDirector {
       this.cardDue = null;
       this.lastCollision.clear(); this.quietCollisions = []; this.lastCollisionInv = -Infinity;
       this.offSince.clear();
-      this.lastOffAlert.clear();
+      this.lastOffAlert.clear(); this.lastOffAny = -Infinity;
       this.gapLog.clear();
       this.forecast = null;
       this.forecastLast.clear();
@@ -368,8 +371,10 @@ export class RaceGraphicsDirector {
       const since = this.offSince.get(car.index);
       if (since === undefined) { this.offSince.set(car.index, now); continue; }
       const last = this.lastOffAlert.get(car.index) ?? -Infinity;
-      if ((now - since) * 1000 >= RACE_GRAPHICS.offTrackMs && (now - last) * 1000 >= RACE_GRAPHICS.offTrackCooldownMs) {
+      const globalOk = car.index === focus || (now - this.lastOffAny) * 1000 >= RACE_GRAPHICS.offTrackGlobalGapMs;
+      if ((now - since) * 1000 >= RACE_GRAPHICS.offTrackMs && (now - last) * 1000 >= RACE_GRAPHICS.offTrackCooldownMs && globalOk) {
         this.lastOffAlert.set(car.index, now);
+        this.lastOffAny = now;
         this.queue.push({ kind: 'alert', carIndex: car.index, due: now, alert: 'OFF TRACK' });
       }
     }
