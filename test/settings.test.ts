@@ -79,3 +79,11 @@ test('team names: sanitized, applied to TEAMS, constructors standings use the cu
   assert.equal(TEAMS.mercedes!.cardName, 'Mercedes-AMG');
   assert.equal(TEAMS.redbull!.custom, false);
 });
+
+test('settings: 방송사 로고 선택 (기본 F1 TV, 모르는 값은 기본으로) + 사용자 로고 칸', () => {
+  assert.equal(sanitizeSettings({}).options.channelLogo, 'f1tv');
+  assert.equal(sanitizeSettings({ options: { channelLogo: 'sky' } }).options.channelLogo, 'sky');
+  assert.equal(sanitizeSettings({ options: { channelLogo: 'off' } }).options.channelLogo, 'off');
+  assert.equal(sanitizeSettings({ options: { channelLogo: '../evil' } }).options.channelLogo, 'f1tv');
+  assert.ok(validSlot('brand/channel-logo.png'));
+});

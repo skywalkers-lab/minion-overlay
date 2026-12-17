@@ -113,6 +113,48 @@ fiaSrc.onload = () => {
   document.body.classList.add('has-fia-logo');
 };
 fiaSrc.src = '/assets/brand/fia.png';
+
+// ───── 방송사 로고 (오른쪽 위) ─────
+// F1 TV 중계 실측 (아부다비 1920×1080): 흰 로고 x 1603–1811, y 60–93, 살짝 비침(0.9).
+// 그림의 투명 여백은 잘라 내고, 오른쪽 끝(1811)과 세로 가운데(77)에 맞춘다.
+// F1 TV 비율(약 6:1)은 208×33 그대로, 다른 비율 로고는 같은 면적으로 (높이 70까지) — 다른 방송사 자리는 실측 전 추정.
+const CHANNEL_BOX = { right: 1811, cy: 77, w: 208, h: 33, maxH: 70 };
+(function channelLogo() {
+  const key = OPTS.channelLogo ?? 'f1tv';
+  if (key === 'off' || params.has('tracker')) return;
+  const cv = $('channelLogo');
+  const draw = (img) => {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return false;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return false;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ar = bw / bh;
+    const B = CHANNEL_BOX;
+    let dh = Math.sqrt((B.w * B.h) / ar), dw = dh * ar;
+    if (dw > B.w) { dw = B.w; dh = dw / ar; }
+    if (dh > B.maxH) { dh = B.maxH; dw = dh * ar; }
+    // F1 TV처럼 가로로 긴 로고(비율 ±15%)는 실측 상자를 그대로 채운다: 받은 F1 TV PNG(5.8:1)는 중계 로고(6.3:1)보다 조금 좁다
+    const boxAr = B.w / B.h;
+    if (Math.abs(ar / boxAr - 1) <= 0.15) { dw = B.w; dh = B.h; }
+    const sc = 2; // 선명하게 두 배로 그린다
+    cv.width = Math.round(dw * sc); cv.height = Math.round(dh * sc);
+    const o = cv.getContext('2d'); o.imageSmoothingQuality = 'high';
+    o.drawImage(c, x0, y0, bw, bh, 0, 0, cv.width, cv.height);
+    Object.assign(cv.style, { left: `${B.right - dw}px`, top: `${B.cy - dh / 2}px`, width: `${dw}px`, height: `${dh}px` });
+    cv.hidden = false;
+    return true;
+  };
+  const builtIn = new Image();
+  builtIn.onload = () => draw(builtIn);
+  const custom = new Image();
+  custom.onload = () => { if (!draw(custom)) builtIn.src = `/broadcast/channel/${key}.png`; };
+  custom.onerror = () => { builtIn.src = `/broadcast/channel/${key}.png`; };
+  custom.src = '/assets/brand/channel-logo.png';
+})();
 const teamLogoOk = new Map(); // teamKey → true/false (한 번만 확인)
 const logoWait = new Map(); // teamKey → 확인 중에 만든 그래픽이 로고를 붙일 콜백 (확인 중인 키만 들어 있음)
 function probeTeamLogo(key) {

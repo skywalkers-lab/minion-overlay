@@ -118,7 +118,12 @@ export interface OverlayOptions {
   rundown: RundownEntry[];
   /** 받은 게임 UDP를 다른 프로그램(SimHub 등)으로 그대로 전달 (src/udp/forward.ts) */
   udpForward: UdpForwardSetting;
+  /** 오른쪽 위 방송사 로고 (F1 TV 중계 실측 자리). brand/channel-logo.png를 올리면 그 그림이 우선 */
+  channelLogo: ChannelLogo;
 }
+
+export const CHANNEL_LOGOS = ['off', 'f1tv', 'f1', 'espn', 'espnWhite', 'sky'] as const;
+export type ChannelLogo = (typeof CHANNEL_LOGOS)[number];
 
 export type BattleCustom = Pick<BattlePolicy, 'detectGapMs' | 'detectHoldMs' | 'exitGapMs' | 'exitHoldMs' | 'displayMs' | 'globalCooldownMs' | 'sameCooldownMs' | 'duelMaxMs' | 'duelPairCooldownMs'>;
 /** CUSTOM 칸: 설정 창이 이 목록으로 입력칸을 만든다 (min/max ms) */
@@ -158,7 +163,7 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
 /** 엔진이 읽는 설정 일부 (applySettings가 바꾼다) */
 export const CURRENT_SETTINGS: { championship: ChampionshipSetting } = { championship: DEFAULT_CHAMPIONSHIP };
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' } };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' }, channelLogo: 'f1tv' };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
@@ -168,7 +173,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   drivers: [],
   championship: DEFAULT_CHAMPIONSHIP,
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
-  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' } },
+  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' }, channelLogo: 'f1tv' },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
 };
 
@@ -252,6 +257,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       // 2026-12-17 실측으로 기본값이 바뀌어 키 이름을 새로 (예전 trackStyle 값은 읽지 않음)
       trackMapStyle: sanitizeStyle(o.trackMapStyle, false),
       rundown: sanitizeRundown(o.rundown),
+      channelLogo: pick(o.channelLogo, d.options.channelLogo, CHANNEL_LOGOS),
       udpForward: (() => { const u = (typeof o.udpForward === 'object' && o.udpForward !== null ? o.udpForward : {}) as Record<string, unknown>; return { on: bool(u.on, false), targets: str(u.targets, d.options.udpForward.targets, 200) }; })(),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {

@@ -1733,3 +1733,7 @@ body.has-timing-sponsor .ll-tag { display: flex; }
 .ct-row .code .ln { display: inline-block; white-space: nowrap; }
 .ct-constructors .ct-row .code .ln { display: block; width: max-content; }
 .ct-constructors .ct-title span:first-child { transform: scaleX(.98); } /* CONSTRUCTORS' 192px */
+
+/* 방송사 로고: 위치·크기는 broadcast.js가 그림 비율에 맞춰 정한다 (F1 TV 실측 x 1603–1811, y 60–93) */
+.channel-logo { position: absolute; opacity: 0.9; pointer-events: none; z-index: 5; }
+.channel-logo[hidden] { display: none; }

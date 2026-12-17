@@ -24,6 +24,7 @@ export interface AssetCategory {
 
 const BRAND: AssetSlot[] = [
   { slot: 'brand/logo.png', label: '방송 로고 (F1 로고)', hint: '타워 맨 위. 흰색·투명 배경 PNG', kind: 'image' },
+  { slot: 'brand/channel-logo.png', label: '방송사 로고 (오른쪽 위)', hint: '올리면 기본 방송사 로고 대신 이 그림. 투명 배경 PNG, F1 TV 로고 자리(208×33)에 맞춤', kind: 'image' },
   { slot: 'brand/fia.png', label: 'FIA 로고', hint: '타워 머리, 페널티·레이스 컨트롤 배너, SC 띠', kind: 'image' },
   { slot: 'brand/timing-sponsor.png', label: '타이밍 스폰서 탭', hint: '랩 타이머·결과 카드 위 탭 (예: TAG Heuer)', kind: 'image' },
   { slot: 'brand/speed-sponsor.png', label: '스피드 스폰서 탭', hint: '속도 박스·속도 비교 카드 탭 (예: Aramco)', kind: 'image' },
@@ -63,7 +64,7 @@ export function catalog(assetsDir: string): AssetCategory[] {
 
 /** 쓰기를 허락하는 칸인지. 글꼴은 확장자 없이 'fonts/<key>' 로 받는다 */
 export function validSlot(slot: string): boolean {
-  if (/^brand\/(logo|fia|timing-sponsor|speed-sponsor|fastest-icon)\.png$/.test(slot)) return true;
+  if (/^brand\/(logo|channel-logo|fia|timing-sponsor|speed-sponsor|fastest-icon)\.png$/.test(slot)) return true;
   if (/^brand\/sponsors\/[a-z0-9-]{1,32}\.png$/.test(slot)) return true;
   if (/^teams\/[a-z]{2,16}\.png$/.test(slot)) return Object.values(TEAMS).some((t) => slot === `teams/${t.key}.png`);
   if (/^drivers\/[A-Z]{2,24}\.png$/.test(slot)) return true;

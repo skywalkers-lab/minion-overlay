@@ -331,7 +331,10 @@ const pages = {
     txt.append(el('h3', null, '타워 머리 글자'), el('p', 'note', 'F1 로고 옆 두 줄과, 방송 로고 그림이 없을 때 대신 쓰는 글자 로고입니다.'));
     txt.append(field('로고 옆 첫 줄', textInput(t, 'fiaLine1')), field('로고 옆 둘째 줄', textInput(t, 'fiaLine2')), field('™ 표시', checkInput(t, 'trademark')),
       field('글자 로고 (그림 없을 때)', textInput(t, 'wordmark')), field('글자 로고 아래 줄', textInput(t, 'wordmarkSub')));
-    return [slotsBox('brand'), txt];
+    const ch = el('section', 'box');
+    ch.append(el('h3', null, '방송사 로고'), el('p', 'note', '오른쪽 위, F1 TV 중계에서 잰 자리(x 1603–1811, y 60–93)에 보여 줍니다. 위 "방송사 로고 (오른쪽 위)" 칸에 그림을 올리면 고른 로고 대신 그 그림을 씁니다. 바꾸면 오버레이가 한 번 새로 고쳐집니다.'));
+    ch.append(field('로고', selectInput(settings.options, 'channelLogo', [['f1tv', 'F1 TV (기본)'], ['f1', 'F1'], ['espn', 'ESPN (빨강)'], ['espnWhite', 'ESPN (흰색)'], ['sky', 'Sky Sports F1'], ['off', '끄기']])));
+    return [slotsBox('brand'), ch, txt];
   },
   teams() {
     const box = el('section', 'box');
