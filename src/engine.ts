@@ -53,19 +53,19 @@ export type ControlMessage =
 export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [Error] }> {
   readonly state: RaceState = createRaceState();
   controls: TowerControls = { ...defaultTowerControls };
-  private readonly lapTimers = new LapTimerDirector();
-  private readonly quali = new QualiGraphicsDirector();
+  private lapTimers = new LapTimerDirector();
+  private quali = new QualiGraphicsDirector();
   private readonly onboard = new OnboardDirector();
-  private readonly driverId = new DriverIdDirector();
+  private driverId = new DriverIdDirector();
   private onboardStyle: OnboardStyle | null = null;
   private readonly radio = new TeamRadioDirector();
   private readonly pitWindow = new PitWindowDirector();
-  private readonly pitStopTimer = new PitStopTimerDirector();
-  private readonly scPitLoss = new ScPitLossDirector();
-  private readonly warnings = new WarningTracker();
-  private readonly pitPhase = new PitPhaseTracker();
+  private pitStopTimer = new PitStopTimerDirector();
+  private scPitLoss = new ScPitLossDirector();
+  private warnings = new WarningTracker();
+  private pitPhase = new PitPhaseTracker();
   private readonly qualiCarry = new QualiCarryTracker();
-  private readonly featureEvents = new FeatureEventTracker();
+  private featureEvents = new FeatureEventTracker();
   private readonly speedTrap = new SpeedTrapDirector();
   private readonly sessionInfo = new SessionInfoDirector();
   private readonly trackMap = new TrackMapDirector();
@@ -74,13 +74,13 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastSituation: Situation | null = null;
   /** 순위표 황색기 띠를 마지막으로 본 sessionTime (해제 뒤 GREEN FLAG 띠용) */
   private yellowBandAt: number | null = null;
-  private readonly miniSectors = new MiniSectorTracker();
-  readonly gapRefresh = new GapRefresh();
+  private miniSectors = new MiniSectorTracker();
+  gapRefresh = new GapRefresh();
   private readonly sectors = new FastestSectorsDirector();
-  private readonly race = new RaceGraphicsDirector();
+  private race = new RaceGraphicsDirector();
   /** 런다운 (방송 진행표): 정해진 때에 그래픽을 켜고 끈다. 운영자 조작이 이긴다 */
   private readonly rundown = new RundownDirector();
-  private readonly lastLap = new LastLapDirector();
+  private lastLap = new LastLapDirector();
   /** 관전 컨텍스트 (BUG-001): 기준 차가 바뀔 때마다 version이 오른다 */
   private spectator = new SpectatorContext();
   /** 서버 실행마다 다른 값: 렌더러가 다른 실행의 VM과 version을 섞어 비교하지 않게 */
@@ -144,7 +144,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; udpForward: unknown; gapRefresh: unknown; lapTimer: unknown; trackSituation: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; udpForward: unknown; gapRefresh: unknown; flashback: unknown; lapTimer: unknown; trackSituation: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
@@ -155,6 +155,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       rundown: this.rundown.diag,
       udpForward: this.forwarder?.stats ?? null,
       gapRefresh: this.gapRefresh.stats,
+      flashback: this.flashbackDiag,
       lapTimer: this.lapTimers.diag(),
       trackSituation: this.lastSituation ? {
         stale: this.lastSituation.stale, neutral: this.lastSituation.neutral,
@@ -180,6 +181,36 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       if (err instanceof PacketParseError) this.emit('parseError', err);
       else throw err;
     }
+  }
+
+  /** 마지막으로 처리한 플래시백 번호 (state.flashback.count) */
+  private flashbacksSeen = 0;
+  readonly flashbackDiag = { count: 0, last: null as { from: number; to: number } | null };
+
+  /**
+   * 플래시백 (2026-12-17, VymaxCore DataEventJournal의 BranchCut 아이디어를 우리 식으로): 시계가 뒤로 가면
+   * 그 뒤에 쌓인 대기열·타이머·카드는 일어나지 않은 일이 되므로 그래픽 디렉터를 새로 만든다.
+   * 상태 쪽 기록(이벤트·섹터 통과·랩 완료)은 rewindState가 이미 잘랐다. 운영자 조작(타워 모드·강조·런다운·지도)은 그대로 둔다.
+   */
+  private checkFlashback(): void {
+    const fb = this.state.flashback;
+    if (fb.count === this.flashbacksSeen) return;
+    this.flashbacksSeen = fb.count;
+    this.flashbackDiag.count++;
+    this.flashbackDiag.last = fb.from !== null && fb.to !== null ? { from: Math.round(fb.from * 10) / 10, to: Math.round(fb.to * 10) / 10 } : null;
+    this.lapTimers = new LapTimerDirector();
+    this.quali = new QualiGraphicsDirector();
+    this.driverId = new DriverIdDirector();
+    this.pitStopTimer = new PitStopTimerDirector();
+    this.scPitLoss = new ScPitLossDirector();
+    this.warnings = new WarningTracker();
+    this.pitPhase = new PitPhaseTracker();
+    this.featureEvents = new FeatureEventTracker();
+    this.miniSectors = new MiniSectorTracker();
+    this.race = new RaceGraphicsDirector();
+    this.lastLap = new LastLapDirector();
+    this.gapRefresh = new GapRefresh();
+    this.yellowBandAt = null;
   }
 
   control(msg: ControlMessage): void {
@@ -223,6 +254,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   viewModel(): OverlayVM {
+    this.checkFlashback();
     this.runRundown();
     const hl = this.controls.highlightCarIndex;
     const focus = focusCarIndex(this.state, hl);

@@ -84,9 +84,28 @@ export interface RaceState {
   sessionPacketAt: number | null;
   /** 마지막 Session 패킷 overallFrameIdentifier (늦게 도착한 옛 패킷 무시) */
   sessionPacketFrame: number | null;
+  /** 플래시백 (같은 세션에서 sessionTime이 뒤로 감): count가 오르면 로직들이 그 뒤 기록·대기열을 버린다 */
+  flashback: { count: number; from: number | null; to: number | null };
 }
 
 const EVENT_LOG_LIMIT = 100;
+export const FLASHBACK_MIN_S = 1;
+
+/** 플래시백으로 시계가 to로 돌아갔다: 그 뒤 시각의 이벤트·섹터 통과·랩 완료·기록을 버린다 */
+export function rewindState(state: RaceState, from: number, to: number): void {
+  state.flashback = { count: state.flashback.count + 1, from, to };
+  state.events = state.events.filter((e) => e.sessionTime <= to);
+  if (state.fastestLap && state.fastestLap.sessionTime > to) state.fastestLap = null;
+  for (const [ci, v] of [...state.speedTraps]) if (v.sessionTime > to) state.speedTraps.delete(ci);
+  if (state.safetyCarSince !== null && state.safetyCarSince > to) state.safetyCarSince = null;
+  for (const car of state.cars) {
+    const t = car.timing;
+    t.splits = t.splits.filter((sp) => sp.sessionTime <= to);
+    if (t.lastFinished && t.lastFinished.sessionTime > to) t.lastFinished = null;
+    if (t.flyingSince !== null && t.flyingSince > to) t.flyingSince = null;
+    if (car.motionAt !== null && car.motionAt > to) car.motionAt = null;
+  }
+}
 
 function emptyCar(index: number): CarState {
   return { index, lap: null, participant: null, status: null, startingTyre: null, retirementReason: null, timing: emptyTiming(), telemetry: null, telemetry2: null, motion: null, motionAt: null };
@@ -108,6 +127,7 @@ export function createRaceState(): RaceState {
     speedTraps: new Map(),
     sessionPacketAt: null,
     sessionPacketFrame: null,
+    flashback: { count: 0, from: null, to: null },
   };
 }
 
@@ -127,6 +147,8 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
     Object.assign(state, createRaceState());
     state.sessionUID = header.sessionUID;
   }
+  // 플래시백: 같은 세션에서 시계가 1초 넘게 뒤로 가면, 그 시각 뒤에 생긴 기록을 지운다 (패킷 순서가 조금 섞이는 것은 1초 안)
+  if (header.sessionTime < state.sessionTime - FLASHBACK_MIN_S) rewindState(state, state.sessionTime, header.sessionTime);
   state.sessionTime = header.sessionTime;
   state.playerCarIndex = header.playerCarIndex;
 
