@@ -1,3 +1,4 @@
+import { sanitizeDrivers, setDriverTable, type DriverEntry } from './logic/driverTable.ts';
 /**
  * 사용자 설정 (설정 창에서 바꾼다). 에셋 폴더의 settings.json 에 저장되고, 바뀌면 바로 엔진·렌더러에 반영된다.
  * 에셋 폴더는 .gitignore 되어 있어 저장소에는 올라가지 않는다.
@@ -34,6 +35,8 @@ export interface OverlaySettings {
     scPitLoss: boolean;
   };
   /** 팀 색 덮어쓰기 (teamKey → #RRGGBB). 비우면 기본 색 */
+  /** 드라이버 이름·번호·약자 표 (driverTable.ts) */
+  drivers: DriverEntry[];
   teamColors: Record<string, string>;
   /** 그래픽 묶음별 표시·위치·크기 (1920×1080 기준 px) */
   layout: Record<string, LayoutItem>;
@@ -152,6 +155,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
+  drivers: [],
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
   options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' } },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
@@ -201,6 +205,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       scPitLoss: bool(g.scPitLoss, d.graphics.scPitLoss),
     },
     teamColors,
+    drivers: sanitizeDrivers(r.drivers),
     layout: Object.fromEntries(LAYOUT_GROUPS.map((gr) => {
       const it = ((r.layout ?? {}) as Record<string, any>)[gr.id] ?? {};
       return [gr.id, { on: bool(it.on, true), x: Math.round(num(it.x, 0, -1920, 1920)), y: Math.round(num(it.y, 0, -1080, 1080)), scale: Math.round(num(it.scale, 1, 0.4, 2) * 100) / 100 }];
@@ -257,6 +262,7 @@ export function applySettings(s: OverlaySettings): void {
   STEWARDS.collisionPenaltyWindowMs = s.graphics.collisionWindowSec * 1000;
   SC_PIT_LOSS_OPTS.enabled = s.graphics.scPitLoss;
   Object.assign(OVERLAY_OPTIONS, s.options);
+  setDriverTable(s.drivers);
   Object.assign(BATTLE_POLICY, policyFor(s.options.battleFrequency, s.options.battleCustom));
   LAP_TIMER_POLICY.mode = s.options.lapTimerMode;
   LAP_TIMER_POLICY.practice = { ...s.options.lapTimerPractice };

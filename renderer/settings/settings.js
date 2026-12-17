@@ -37,6 +37,7 @@ const PAGES = [
   ['brand', '브랜드 로고·글자'],
   ['teams', '팀 로고·색'],
   ['drivers', '드라이버 사진'],
+  ['driverTable', '드라이버 이름 표'],
   ['fonts', '글꼴'],
   ['tracker', '트래커 배경'],
   '도구',
@@ -360,6 +361,51 @@ const pages = {
     return [slotsBox('drivers', add), crop];
   },
   fonts() { return [slotsBox('fonts')]; },
+  driverTable() {
+    const list = settings.drivers ??= [];
+    const box = el('section', 'box');
+    box.append(el('h3', null, '드라이버 이름·번호·약자 표'), el('p', 'note', '리그·온라인에서 게임 이름(게이머태그)을 중계 이름으로 바꿉니다. 순위표 약자, 카드 이름, 드라이버 사진(성 이름 파일)이 모두 이 이름을 씁니다. 게임 이름 칸에 #33처럼 쓰면 게임 차량 번호로 맞춥니다. 비운 칸은 게임 값을 그대로 씁니다.'));
+    const t = el('table', 'sess drivers');
+    const hd = el('tr'); for (const h of ['게임 이름', '중계 이름 (성은 마지막 단어)', '약자', '번호', '']) hd.append(el('th', null, h)); t.append(hd);
+    list.forEach((it, i) => {
+      const tr = el('tr');
+      const td = (n) => { const c = el('td'); c.append(n); tr.append(c); return c; };
+      const m = textInput(it, 'match'); m.placeholder = 'xX_Max_Xx 또는 #33'; td(m);
+      const n = textInput(it, 'name'); n.placeholder = 'Max VERSTAPPEN'; n.style.width = '220px'; td(n);
+      const c = textInput(it, 'code'); c.maxLength = 3; c.style.width = '56px'; c.placeholder = 'VER'; c.addEventListener('input', () => { c.value = c.value.toUpperCase(); it.code = c.value; }); td(c);
+      const no = el('input'); no.type = 'number'; no.min = 0; no.max = 99; no.style.width = '64px'; no.value = it.number ?? ''; no.onchange = () => { it.number = no.value === '' ? null : Math.max(0, Math.min(99, Math.round(Number(no.value)))); saveSettings(); }; td(no);
+      const del = el('button', 'btn', '삭제'); del.onclick = () => { list.splice(i, 1); saveSettings(); render(); }; td(del);
+      t.append(tr);
+    });
+    box.append(t);
+    const add = el('button', 'btn', '항목 추가');
+    add.onclick = () => { if (list.length >= 60) return toast('최대 60명입니다', true); list.push({ match: '', name: '', code: '', number: null }); render(); };
+    const live = el('button', 'btn', '지금 게임 참가자 채우기');
+    live.onclick = async () => {
+      const d = await fetch('/api/participants').then((r) => r.json()).catch(() => null);
+      const ps = d?.participants ?? [];
+      if (!ps.length) return toast('게임에서 받은 참가자가 없습니다', true);
+      let added = 0;
+      for (const p of ps) if (!list.some((e) => e.match.trim().toLowerCase() === p.game.trim().toLowerCase()) && list.length < 60) { list.push({ match: p.game, name: '', code: '', number: null }); added++; }
+      saveSettings(); render(); toast(`${added}명을 추가했습니다`);
+    };
+    const row = el('div', 'row'); row.append(add, live);
+    box.append(row);
+    const imp = el('section', 'box');
+    imp.append(el('h3', null, 'CSV 가져오기'), el('p', 'note', '머리글이 있으면 열 이름으로 찾습니다 (match·gamertag·게임 / name·이름 / code·약자 / number·번호). 머리글이 없으면 게임 이름, 중계 이름, 약자, 번호 순서입니다. 가져오면 표 전체가 바뀝니다.'));
+    const file = el('input'); file.type = 'file'; file.accept = '.csv,.txt,text/csv';
+    const res = el('span', 'status');
+    file.onchange = async () => {
+      const f = file.files?.[0]; if (!f) return;
+      const text = await f.text();
+      const r = await fetch('/api/drivers/csv', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Minion': '1' }, body: text }).then((x) => x.json()).catch(() => null);
+      if (!r || !r.entries) { res.textContent = '읽지 못했습니다'; return; }
+      list.splice(0, list.length, ...r.entries); saveSettings(); render();
+      toast(`${r.entries.length}명을 가져왔습니다${r.errors.length ? ` (${r.errors.length}건 건너뜀)` : ''}`);
+    };
+    imp.append(file, res);
+    return [box, imp];
+  },
   tracker() {
     const box = el('section', 'box');
     const open = el('a', 'btn', '트래커 화면 열기'); open.href = '/tracker/'; open.target = '_blank';

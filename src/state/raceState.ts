@@ -1,3 +1,4 @@
+import { mapParticipant } from '../logic/driverTable.ts';
 import { MAX_CARS, ResultStatus, SafetyCarEventType, SafetyCarStatus } from '../parser/constants.ts';
 import type {
   CarMotionData,
@@ -161,7 +162,7 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
       state.numActiveCars = parsed.packet.numActiveCars;
       parsed.packet.participants.forEach((p, i) => {
         const car = state.cars[i];
-        if (car) car.participant = p;
+        if (car) car.participant = mapParticipant(p);
       });
       break;
     }

@@ -8,6 +8,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { ControlMessage, OverlayEngine } from '../engine.ts';
 import type { TowerModeSetting } from '../viewmodel/types.ts';
 import { applySettings, BATTLE_CUSTOM_FIELDS, defaultTeamColors, LAYOUT_GROUPS, SESSION_GRAPHICS, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
+import { parseDriverCsv } from '../logic/driverTable.ts';
 import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
 import { importAssets } from '../../scripts/import-assets.ts';
 import { createZip, readZip, type ZipEntry } from './zip.ts';
@@ -265,6 +266,20 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       const addrs: string[] = [];
       for (const list of Object.values(os.networkInterfaces())) for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) addrs.push(a.address);
       return json(res, 200, { port, addrs });
+    }
+    if (route === 'drivers/csv' && req.method === 'POST') {
+      // 드라이버 이름 표 CSV → 표 (저장은 설정 창이 PUT /api/settings로)
+      let text = '';
+      try { text = (await readBody(req, 256 * 1024)).toString('utf8'); } catch { return json(res, 400, { error: '파일이 너무 큽니다' }); }
+      return json(res, 200, parseDriverCsv(text));
+    }
+    if (route === 'participants' && req.method === 'GET') {
+      // 드라이버 이름 표 도우미: 지금 게임이 보내는 참가자 (원래 이름 = 표의 match)
+      const list = engine.state.cars.filter((c) => c.participant && c.participant.name).map((c) => {
+        const p = c.participant as typeof c.participant & { rawName?: string };
+        return { index: c.index, game: p!.rawName ?? p!.name, name: p!.name, number: p!.raceNumber, teamId: p!.teamId, ai: p!.aiControlled === 1 };
+      });
+      return json(res, 200, { participants: list });
     }
     if (route === 'diag' && req.method === 'GET') {
       const st = engine.stats();
