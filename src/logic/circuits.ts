@@ -65,7 +65,18 @@ export interface CircuitUser {
   /** 마샬 구간별 방송 이름·라벨 위치 (키 = 원본 인덱스) */
   zones: Record<string, { name?: string; labelOffset?: { dx: number; dy: number }; showNumber?: boolean }>;
   drs: DrsZone[];
+  /** /tracker/ 전체 화면: 지도(1000 상자)를 배경 그림 위에 맞춘 값. x,y = 지도 가운데가 놓일 화면 px(1920×1080), scale = 화면 px/지도 단위, rot = 도, mirror = 좌우 뒤집기. null = 기본 배치 */
+  tracker?: TrackerCalib | null;
   updatedAt: string | null;
+}
+export interface TrackerCalib { x: number; y: number; scale: number; rot: number; mirror: boolean }
+
+export function sanitizeTracker(raw: unknown): TrackerCalib | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const n = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  return { x: r2(n(r.x, -2000, 4000, 1100)), y: r2(n(r.y, -2000, 3000, 560)), scale: Math.round(n(r.scale, 0.05, 10, 1) * 10000) / 10000, rot: r2(((n(r.rot, -3600, 3600, 0) % 360) + 360) % 360), mirror: r.mirror === true };
 }
 
 export interface CircuitFile {
@@ -207,7 +218,7 @@ export function sanitizeUser(raw: unknown, L: number): { user: CircuitUser; issu
     return [{ id: typeof z.id === 'string' ? z.id.slice(0, 20) : `drs${i + 1}`, start: z.start, end: z.end, detection: ok(z.detection) ? z.detection : null }];
   }) : [];
   if (corners) issues.push(...validateCorners(corners, L));
-  return { user: { corners, style: sanitizeStyle(r.style, true), zones, drs, updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt.slice(0, 40) : null }, issues };
+  return { user: { corners, style: sanitizeStyle(r.style, true), zones, drs, tracker: sanitizeTracker(r.tracker), updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt.slice(0, 40) : null }, issues };
 }
 
 function sanitizeLearned(raw: unknown): LearnedTrack | null {

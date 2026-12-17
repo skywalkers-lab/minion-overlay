@@ -23,7 +23,9 @@ import { MiniSectorTracker } from './logic/miniSectors.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import { SpectatorContext } from './logic/battlePolicy.ts';
 import { RundownDirector, type RundownGraphic } from './logic/rundown.ts';
-import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
+import type { OverlayVM, TowerModeSetting, TrackerVM } from './viewmodel/types.ts';
+import { TRACKER } from './logic/trackMap.ts';
+import { TRACK_ART } from './shared/tracks.ts';
 
 /** 황색기 해제 뒤 GREEN FLAG / TRACK CLEAR 띠 유지 (초, 추정 — 2025 호주 장면은 키프레임이라 길이를 못 잼) */
 export const GREEN_FLAG_BAND_SEC = 4;
@@ -289,6 +291,21 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     // 오른쪽 아래도 한 번에 하나 (몬자 레이스 게임 녹화 f_00229: 피트 타이머와 LIVE SPEED가 겹침). 피트 타이머·SC 손실 박스가 먼저
     if (vm.pitStopTimer || vm.scPitLoss) vm.liveSpeed = null;
     return vm;
+  }
+
+  /** /tracker/ 전체 화면용 (서버가 그 페이지 연결에만 붙여 보낸다) */
+  trackerVM(): TrackerVM {
+    const s = this.state.session;
+    const c = s ? this.trackMap.registry.get(s.trackId) : null;
+    const calib = c?.user.tracker ?? null;
+    return {
+      map: this.trackMap.build(this.state, this.controls.highlightCarIndex, this.lastSituation, { tracker: true, disconnected: this.disconnected }),
+      art: s ? TRACK_ART[s.trackId] ?? null : null,
+      circuitId: c?.id ?? null,
+      trackId: s?.trackId ?? null,
+      calibrated: !!calib,
+      calib: calib ?? TRACKER.defaultCalib,
+    };
   }
 
   flush(): void {

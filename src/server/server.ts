@@ -12,7 +12,7 @@ import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
 import { importAssets } from '../../scripts/import-assets.ts';
 import { createZip, readZip, type ZipEntry } from './zip.ts';
 import { circuitDetail, listCircuits, previewCircuit } from '../logic/circuitPreview.ts';
-import { CORNER_DIRS, parseCircuit, sanitizeUser, emptyUser, type CircuitFile } from '../logic/circuits.ts';
+import { CORNER_DIRS, parseCircuit, sanitizeUser, sanitizeTracker, emptyUser, type CircuitFile } from '../logic/circuits.ts';
 import { TRACK_STYLE_FIELDS, TRACK_MAP_MODES } from '../logic/trackStyle.ts';
 
 // 데스크톱 앱 배포판은 서버를 한 파일로 묶어 돌리므로 렌더러 폴더를 환경 변수로 알려 준다
@@ -202,9 +202,19 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       try { raw = await body(2 * 1024 * 1024); } catch { return json(res, 400, { error: 'JSON을 읽지 못했습니다' }); }
       const { user, issues } = sanitizeUser(raw?.user, c.trackLength);
       if (issues.some((i) => i.level === 'error')) return json(res, 400, { error: '고칠 것이 있어 저장하지 않았습니다', issues });
+      // 편집기는 트래커 맞춤 값을 모른다: 안 보냈으면 그대로 둔다
+      if (raw?.user && raw.user.tracker === undefined) user.tracker = c.user.tracker ?? null;
       reg.setUser(trackId, user);
       engine.touch();
       return json(res, 200, { ok: true, issues, detail: circuitDetail(reg, trackId, live) });
+    }
+    // /tracker/ 맞춤 값만 저장 (트래커 화면의 맞춤 모드). tracker: null 이면 기본 배치로
+    if (parts[1] === 'tracker' && parts.length === 2 && req.method === 'PUT') {
+      let raw: any;
+      try { raw = await body(16 * 1024); } catch { return json(res, 400, { error: 'JSON을 읽지 못했습니다' }); }
+      reg.setUser(trackId, { ...c.user, tracker: raw?.tracker === null ? null : sanitizeTracker(raw?.tracker), updatedAt: new Date().toISOString() });
+      engine.touch();
+      return json(res, 200, { ok: true, tracker: reg.get(trackId)!.user.tracker ?? null });
     }
     if (parts.length === 1 && req.method === 'DELETE') {
       const part = url.searchParams.get('part') ?? 'user';
@@ -343,6 +353,13 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       return;
     }
     let rel = decodeURIComponent(url.pathname);
+    // /tracker/ = 방송 화면의 트래커 모드 (배경 그림 + 순위표 + 큰 지도)
+    if (rel === '/tracker' || rel === '/tracker/') {
+      const q = new URLSearchParams(url.search); q.set('tracker', '1');
+      res.writeHead(302, { Location: `/broadcast/?${q.toString()}` });
+      res.end();
+      return;
+    }
     if (rel === '/') {
       res.writeHead(302, { Location: '/broadcast/' });
       res.end();
@@ -369,12 +386,26 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   };
   wssClients = () => wss.clients.size;
   broadcast = (msg) => { const data = JSON.stringify(msg); for (const ws of wss.clients) send(ws, data); };
-  engine.on('vm', (vm) => broadcast({ type: 'vm', vm }));
+  // /tracker/ 페이지 연결: 'view' 인사를 보낸 연결에만 화면 px 지도(tracker)를 붙인다 (방송 화면에는 안 보냄)
+  const trackerClients = new WeakSet<WebSocket>();
+  engine.on('vm', (vm) => {
+    const data = JSON.stringify({ type: 'vm', vm });
+    let tdata: string | null = null;
+    for (const ws of wss.clients) {
+      if (trackerClients.has(ws)) send(ws, (tdata ??= JSON.stringify({ type: 'vm', vm: { ...vm, tracker: engine.trackerVM() } })));
+      else send(ws, data);
+    }
+  });
   wss.on('connection', (ws) => {
     send(ws, JSON.stringify({ type: 'settings', settings }));
     send(ws, JSON.stringify({ type: 'vm', vm: engine.viewModel() }));
     ws.on('message', (raw) => {
-      const msg = parseControl(raw.toString());
+      const text = raw.toString();
+      if (text.length < 200 && /"type":"view"/.test(text)) {
+        try { const m = JSON.parse(text); if (m?.type === 'view' && m.view === 'tracker') { trackerClients.add(ws); send(ws, JSON.stringify({ type: 'vm', vm: { ...engine.viewModel(), tracker: engine.trackerVM() } })); } } catch { /* 무시 */ }
+        return;
+      }
+      const msg = parseControl(text);
       if (msg) engine.control(msg);
     });
   });

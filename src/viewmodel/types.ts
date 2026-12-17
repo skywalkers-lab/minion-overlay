@@ -564,6 +564,19 @@ export interface LapsToGoVM {
   laps: number | null;
 }
 
+/** /tracker/ 전체 화면 페이지에만 보내는 것 (그 페이지가 연결했을 때만 만든다) */
+export interface TrackerVM {
+  /** 화면 px(1920×1080) 좌표의 지도 */
+  map: TrackMapVM | null;
+  /** 배경 그림 칸 이름 (assets/tracker/<art>.png). 이 서킷에 그림 이름이 없으면 null */
+  art: string | null;
+  circuitId: string | null;
+  trackId: number | null;
+  /** 사용자가 맞춘 값이 있는지, 지금 쓰는 값 */
+  calibrated: boolean;
+  calib: { x: number; y: number; scale: number; rot: number; mirror: boolean };
+}
+
 export interface OverlayVM {
   sessionTime: number;
   /** 관전 컨텍스트 (BUG-001). 렌더러는 같은 instance에서 version이 뒤로 간 VM을 버린다 */
@@ -581,6 +594,8 @@ export interface OverlayVM {
   lapsToGo: LapsToGoVM | null;
   /** 런다운 남은 시간 알림 'N MINUTES TO GO' (LAPS TO GO 자리, 그게 비어 있을 때만) */
   timeNotice?: LapsToGoVM | null;
+  /** /tracker/ 페이지에만 (서버가 그 연결에만 붙인다) */
+  tracker?: TrackerVM;
   battleCard: BattleCardVM | null;
   batteryDuel: BatteryDuelVM | null;
   battleForecast: BattleForecastVM | null;

@@ -65,3 +65,19 @@ export function flagCodeOf(fileBase: string): string | null {
   if (/^[a-z]{2}$/.test(key)) return key;
   return FLAG_ALIASES[key] ?? null;
 }
+
+/**
+ * /tracker/ 배경 그림 이름 (사용자 자기 그림, 2560×1440 PNG: 'Las Vegas.png' → las-vegas). 에셋 칸 tracker/<이름>.png.
+ * 같은 서킷의 역방향 레이아웃은 같은 그림을 쓴다. 게임에 없는 서킷 이름도 받아 둔다 (가져오기에서 버리지 않게).
+ */
+export const TRACK_ART_SLUGS = ['abu-dhabi', 'australia', 'austria', 'bahrain', 'baku', 'brazil', 'canada', 'catalunya', 'china', 'hungary', 'imola', 'japan', 'jeddah', 'las-vegas', 'madrid', 'mexico', 'miami', 'monaco', 'monza', 'portimao', 'qatar', 'sepang', 'silverstone', 'singapore', 'sochi', 'spa', 'texas', 'turkey', 'zandvoort'] as const;
+export const TRACK_ART: Record<number, (typeof TRACK_ART_SLUGS)[number]> = {
+  0: 'australia', 2: 'china', 3: 'bahrain', 4: 'catalunya', 5: 'monaco', 6: 'canada', 7: 'silverstone', 9: 'hungary', 10: 'spa', 11: 'monza',
+  12: 'singapore', 13: 'japan', 14: 'abu-dhabi', 15: 'texas', 16: 'brazil', 17: 'austria', 19: 'mexico', 20: 'baku', 26: 'zandvoort', 27: 'imola',
+  29: 'jeddah', 30: 'miami', 31: 'las-vegas', 32: 'qatar', 39: 'silverstone', 40: 'austria', 41: 'zandvoort', 42: 'madrid',
+};
+/** 파일 이름 → 그림 이름 ('Abu Dhabi.png', 'abu_dhabi.png', 'Las-Vegas.PNG') */
+export function trackArtSlug(file: string): string | null {
+  const s = file.replace(/\.png$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return (TRACK_ART_SLUGS as readonly string[]).includes(s) ? s : null;
+}

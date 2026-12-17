@@ -38,6 +38,7 @@ const PAGES = [
   ['teams', '팀 로고·색'],
   ['drivers', '드라이버 사진'],
   ['fonts', '글꼴'],
+  ['tracker', '트래커 배경'],
   '도구',
   ['remote', '다른 기기에서 보기'],
   ['pack', '에셋 묶음 (백업·옮기기)'],
@@ -350,6 +351,14 @@ const pages = {
     return [slotsBox('drivers', add), crop];
   },
   fonts() { return [slotsBox('fonts')]; },
+  tracker() {
+    const box = el('section', 'box');
+    const open = el('a', 'btn', '트래커 화면 열기'); open.href = '/tracker/'; open.target = '_blank';
+    const cal = el('a', 'btn', '지도 맞추기 (맞춤 모드)'); cal.href = '/tracker/?calibrate=1'; cal.target = '_blank';
+    const row = el('div', 'row'); row.append(open, cal);
+    box.append(el('h3', null, '/tracker/ 전체 화면'), el('p', 'note', '서킷 배경 그림 위에 순위표와 차 위치를 보여 주는 전체 화면 페이지입니다 (OBS 브라우저 소스: http://localhost:8080/tracker/). 그림이 없으면 우리 트랙 선으로 그립니다. 그림을 넣었으면 맞춤 모드에서 지도를 끌어 그림의 트랙에 맞춘 뒤 저장하세요: 끌기 = 옮기기, 휠 = 크기, Shift+휠 = 회전.'), row);
+    return [box, slotsBox('tracker')];
+  },
   layout() {
     const box = el('section', 'box');
     box.append(el('h3', null, '끌어서 옮기기'), el('p', 'note', '상자를 끌면 그 그래픽 묶음이 옮겨집니다. 화면 가운데나 다른 그래픽의 가장자리·가운데 가까이 가면 자석처럼 붙고 노란 안내선이 보입니다 (Alt를 누른 채 끌면 자유롭게). 휠을 굴리면 크기가 바뀝니다. 바로 저장되고 실행 중인 오버레이에도 곧바로 반영됩니다. 그래픽이 보이려면 게임이나 가짜 레이스(npm run mock)가 돌고 있어야 합니다.'));

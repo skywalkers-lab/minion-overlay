@@ -11,6 +11,7 @@
  *
  * 게임은 트랙 모양을 보내지 않으므로 달리는 차의 좌표로 배운다. 배운 값은 서킷 파일에 저장돼 재시작해도 남는다.
  */
+import type { TrackerCalib } from './circuits.ts';
 import type { RaceState } from '../state/raceState.ts';
 import type { TrackMapVM, TrackMapCarVM, HaloTurnVM, HaloTurnDir } from '../viewmodel/types.ts';
 import { teamInfo } from '../shared/teams.ts';
@@ -57,6 +58,32 @@ const shared = new CircuitRegistry();
 export function resetTrackOutlines(): void { shared.setDir(null); }
 
 const filledOf = (l: LearnedTrack) => l.n.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
+
+/** /tracker/ 전체 화면 지도 */
+export const TRACKER = {
+  w: 1920, h: 1080,
+  /** 크기 토큰 배율 (점·이름표·선 두께가 방송 지도 상자의 몇 배) */
+  zoom: 1.35,
+  /** 맞춤 값이 없을 때: 순위표(왼쪽 92–337) 오른쪽 빈자리 가운데 */
+  defaultCalib: { x: 1130, y: 560, scale: 0.98, rot: 0, mirror: false } as TrackerCalib,
+};
+
+/** 지도(1000 상자) → 화면 px. 상자 가운데를 (x,y)로, 회전·뒤집기·배율 */
+export function trackerXf(c: TrackerCalib): (p: { x: number; y: number }) => { x: number; y: number } {
+  const rad = (c.rot * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+  const m = TRACK_MAP.box / 2;
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  return (p) => {
+    let dx = p.x - m; const dy = p.y - m;
+    if (c.mirror) dx = -dx;
+    return { x: r1(c.x + (dx * cos - dy * sin) * c.scale), y: r1(c.y + (dx * sin + dy * cos) * c.scale) };
+  };
+}
+
+function trackerGeometry(g: MapGeometry, c: TrackerCalib): MapGeometry {
+  const xf = trackerXf(c);
+  return { ...g, pts: g.pts.map(xf), at: (d) => xf(g.at(d)), map: (x, z) => xf(g.map(x, z)), key: `${g.key}|t${c.x},${c.y},${c.scale},${c.rot},${c.mirror ? 1 : 0}` };
+}
 
 export interface MapGeometry {
   /** 중심선 (지도 좌표, 칸 순서 = 랩 거리) */
@@ -329,23 +356,26 @@ export class TrackMapDirector {
     return m.mode;
   }
 
-  build(state: RaceState, highlight: number | null, sit: Situation | null = null, opt: { disconnected?: boolean; battle?: number[]; force?: boolean } = {}): TrackMapVM | null {
-    if (!this.on && !opt.force) return null;
+  build(state: RaceState, highlight: number | null, sit: Situation | null = null, opt: { disconnected?: boolean; battle?: number[]; force?: boolean; tracker?: boolean } = {}): TrackMapVM | null {
+    if (!this.on && !opt.force && !opt.tracker) return null;
     const s = state.session;
     if (!s) return null;
     const circuit = this.registry.get(s.trackId);
     const style = effectiveStyle(circuit?.user.style);
-    const g = this.geometry(state, style);
+    let g = this.geometry(state, style);
     if (!g) return null;
+    // /tracker/ 전체 화면: 지도 좌표를 화면 px(1920×1080)로 옮긴다 (사용자 맞춤 값 또는 기본 배치). 크기 토큰은 TRACKER.zoom 배
+    const calib = opt.tracker ? (circuit?.user.tracker ?? null) : null;
+    if (opt.tracker) g = trackerGeometry(g, calib ?? TRACKER.defaultCalib);
     const corners = this.circuitCorners(state);
     const mode = this.pickMode(state, style, sit);
     // 화면 맞춤: 트랙이 방송 지도 상자(385×255)에 꽉 차게. upp = 화면 1px이 지도 몇 단위인지 (크기 토큰은 화면 px)
     let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
     for (const q of g.pts) { bx0 = Math.min(bx0, q.x); bx1 = Math.max(bx1, q.x); by0 = Math.min(by0, q.y); by1 = Math.max(by1, q.y); }
     const SC = TRACK_MAP.screen;
-    const upp = Math.max((bx1 - bx0) / (SC.w - 2 * SC.margin), (by1 - by0) / (SC.h - 2 * SC.margin), 0.05);
+    const upp = opt.tracker ? TRACKER.zoom : Math.max((bx1 - bx0) / (SC.w - 2 * SC.margin), (by1 - by0) / (SC.h - 2 * SC.margin), 0.05);
     const r2 = (v: number) => Math.round(v * 100) / 100;
-    const fit = { x: r2((bx0 + bx1) / 2 - (SC.w * upp) / 2), y: r2((by0 + by1) / 2 - (SC.h * upp) / 2), w: r2(SC.w * upp), h: r2(SC.h * upp) };
+    const fit = opt.tracker ? { x: 0, y: 0, w: TRACKER.w, h: TRACKER.h } : { x: r2((bx0 + bx1) / 2 - (SC.w * upp) / 2), y: r2((by0 + by1) / 2 - (SC.h * upp) / 2), w: r2(SC.w * upp), h: r2(SC.h * upp) };
     const p0 = g.at(0), p1 = g.at(g.L / TRACK_MAP.bins * 2);
     const dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1;
     // 출발선 (체커 띠): 트랙 폭보다 조금 길게

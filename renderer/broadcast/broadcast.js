@@ -125,7 +125,7 @@ function probeTeamLogo(key) {
 let ctxSeen = null;
 function connect() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => ($('conn').hidden = true);
+  ws.onopen = () => { $('conn').hidden = true; if (params.has('tracker')) ws.send(JSON.stringify({ type: 'view', view: 'tracker' })); };
   ws.onclose = () => { $('conn').hidden = false; setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
@@ -402,6 +402,7 @@ setInterval(() => {
 }, 500);
 
 function render(vm) {
+  window.MinionTracker?.update(vm);
   let t = vm.tower;
   const bp = battlePhase(t.battle, performance.now());
   // 옛 배틀을 해제하는 동안 새 배틀은 아직 없는 것처럼 그린다 (선두 배틀이면 제목 줄도)

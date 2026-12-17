@@ -1570,3 +1570,27 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .did-plate .roll-out { animation: did-roll-out 160ms ease-in both; }
 @keyframes did-roll-in { from { transform: translateY(72px); } to { transform: none; } }
 @keyframes did-roll-out { from { transform: none; } to { transform: translateY(-72px); } }
+
+/* ───────── /tracker/ 전체 화면 (tracker.js): 서킷 배경 그림 + 순위표 + 화면 px 지도 ─────────
+   그림이 없으면 우리 트랙 선을 남색 바탕(2026 카드 계열) 위에 그린다. 그림이 있으면 그림 속 트랙 선을 쓰고 우리 선은 숨긴다 */
+body.tracker { background: #0b0d18; }
+body.tracker .canvas > *:not(#tower):not(.trk-bg):not(.trk-map) { display: none !important; }
+.trk-bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 80% at 62% 50%, #1d1a3a 0%, #121126 55%, #0b0d18 100%); }
+.trk-bg::after { content: ''; position: absolute; inset: 0; opacity: .5;
+  background: linear-gradient(rgba(120, 130, 255, .05) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, rgba(120, 130, 255, .05) 1px, transparent 1px) 0 0 / 48px 48px; }
+.trk-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+body.trk-has-art .trk-art { display: block; }
+body.trk-has-art .trk-bg::after { display: none; }
+.trk-map { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.trk-map .tmx { filter: drop-shadow(0 0 2px rgba(0, 0, 0, .5)); }
+body.trk-has-art .trk-map :is(.tmx-shadow-line, .tmx-line, .tmx-line-in, .tmx-pit-line, .tmx-chequer-bg, .tmx-chequer-sq, .tmx-corner, .tmx-sector-dot, .tmx-sector-txt, .tmx-arrow) { display: none; }
+/* 맞춤 모드: 우리 중심선을 빨간 반투명으로 (그림 선과 겹치게 맞춘다) */
+body.trk-calibrate.trk-has-art .trk-map .tmx-line { display: inline; stroke: #ff2a4a; stroke-opacity: .55; }
+body.trk-calibrate .trk-map { cursor: move; }
+.trk-panel { position: fixed; right: 16px; top: 16px; z-index: 50; width: 330px; padding: 12px 14px; background: rgba(12, 12, 20, .92); color: #fff; font: 13px/1.45 'Segoe UI', sans-serif; border: 1px solid #333; border-radius: 6px; }
+.trk-panel b { display: block; font-size: 15px; margin-bottom: 4px; }
+.trk-panel .help { color: #aaa; margin-bottom: 6px; }
+.trk-panel .vals { font-family: Consolas, monospace; margin-bottom: 8px; }
+.trk-panel button { margin: 0 6px 6px 0; padding: 4px 10px; background: #2a2a38; color: #fff; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
+.trk-panel .msg { color: #8fd18f; min-height: 1.2em; }

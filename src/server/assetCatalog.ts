@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { KNOWN_SURNAMES } from '../shared/drivers.ts';
 import { TEAMS } from '../shared/teams.ts';
+import { TRACK_ART_SLUGS } from '../shared/tracks.ts';
 
 export interface AssetSlot {
   slot: string;
@@ -55,6 +56,7 @@ export function catalog(assetsDir: string): AssetCategory[] {
     { id: 'brand', title: '브랜드 로고', note: 'PNG를 올리면 바로 오버레이에 반영됩니다. 되돌리면 기본 그림(또는 글자 로고)으로 돌아갑니다.', slots: [...BRAND, ...sponsors] },
     { id: 'teams', title: '팀 로고', note: '타워, 배틀 카드, 랩 타이머 등 팀 로고가 들어가는 모든 곳에 쓰입니다. 없으면 팀 색 막대로 대신합니다.', slots: teams },
     { id: 'drivers', title: '드라이버 사진', note: '파일 이름은 성(대문자)으로 저장됩니다. 상반신이 보이는 투명 배경 PNG가 가장 잘 맞습니다. 새 드라이버는 아래 칸에 성을 적고 올리세요.', slots: drivers },
+    { id: 'tracker', title: '트래커 배경', note: '/tracker/ 전체 화면 페이지의 서킷 배경 그림 (2560×1440 또는 1920×1080 PNG). 폴더에서 가져오기로 Backgrounds 폴더를 고르면 이름대로 한 번에 들어갑니다. 지도 맞춤은 /tracker/?calibrate=1 에서.', slots: TRACK_ART_SLUGS.map((k) => ({ slot: `tracker/${k}.png`, label: k.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' '), kind: 'image' as const })) },
     { id: 'fonts', title: '글꼴', note: '공식 서체 파일을 올리면 해당 굵기에 바로 쓰입니다. 없으면 무료 Titillium Web으로 대신합니다.', slots: FONTS },
   ];
 }
@@ -67,6 +69,7 @@ export function validSlot(slot: string): boolean {
   if (/^drivers\/[A-Z]{2,24}\.png$/.test(slot)) return true;
   if (/^flags\/[a-z]{2}\.png$/.test(slot)) return true;
   if (/^design\/halo-[12]\.png$/.test(slot)) return true;
+  if (/^tracker\/[a-z-]{2,24}\.png$/.test(slot)) return (TRACK_ART_SLUGS as readonly string[]).includes(slot.slice(8, -4));
   if (/^fonts\/[a-z-]+$/.test(slot)) return FONT_KEYS.has(slot.slice('fonts/'.length));
   return false;
 }

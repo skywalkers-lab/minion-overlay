@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_ASSETS_DIR } from '../src/server/server.ts';
 import { KNOWN_SURNAMES } from '../src/shared/drivers.ts';
-import { flagCodeOf } from '../src/shared/tracks.ts';
+import { flagCodeOf, trackArtSlug } from '../src/shared/tracks.ts';
 
 export interface AssetMatch { target: string; score: number }
 
@@ -84,6 +84,11 @@ export function classifyAsset(file: string): AssetMatch | null {
     const plain = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
     const hit = KNOWN_SURNAMES.find((s) => new RegExp(`\\b${s}\\b`).test(plain));
     if (hit) return { target: `drivers/${hit}.png`, score: 0 };
+  }
+  // 트래커 배경 (사용자 자기 그림): 'Tracker/Backgrounds/Las Vegas.png' → tracker/las-vegas.png
+  if (/^backgrounds?$/i.test(parent)) {
+    const slug = trackArtSlug(base);
+    return slug ? { target: `tracker/${slug}.png`, score: 0 } : null;
   }
   if (/^flags?$/i.test(parent)) {
     const code = flagCodeOf(base);
