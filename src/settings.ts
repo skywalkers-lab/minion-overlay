@@ -41,6 +41,8 @@ export interface OverlaySettings {
   /** 리그 순위 (LIVE DRIVERS' CHAMPIONSHIP) */
   championship: ChampionshipSetting;
   teamColors: Record<string, string>;
+  /** 팀 이름 바꾸기 (2026-12-17 사용자): name = 순위표·짧은 이름, card = 카드 팀 줄·컨스트럭터 순위의 긴 이름. 비우면 기본 */
+  teamNames: Record<string, { name?: string; card?: string }>;
   /** 그래픽 묶음별 표시·위치·크기 (1920×1080 기준 px) */
   layout: Record<string, LayoutItem>;
   /** 그래픽별 모양 선택 */
@@ -162,6 +164,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
+  teamNames: {},
   drivers: [],
   championship: DEFAULT_CHAMPIONSHIP,
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
@@ -170,6 +173,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
 };
 
 const DEFAULT_TEAM_COLORS: Record<string, string> = Object.fromEntries(Object.values(TEAMS).map((t) => [t.key, t.color]));
+const DEFAULT_TEAM_NAMES: Record<string, { name: string; card: string | undefined }> = Object.fromEntries(Object.values(TEAMS).map((t) => [t.key, { name: t.name, card: t.cardName }]));
 
 const str = (v: unknown, def: string, max = 40) => (typeof v === 'string' ? v.slice(0, max) : def);
 const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
@@ -198,6 +202,15 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       if (k in DEFAULT_TEAM_COLORS && typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) teamColors[k] = v.toUpperCase();
     }
   }
+  const teamNames: Record<string, { name?: string; card?: string }> = {};
+  if (typeof r.teamNames === 'object' && r.teamNames !== null) {
+    const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) : '');
+    for (const [k, v] of Object.entries(r.teamNames as Record<string, unknown>)) {
+      if (!(k in DEFAULT_TEAM_NAMES) || typeof v !== 'object' || v === null) continue;
+      const name = clean((v as Record<string, unknown>).name), card = clean((v as Record<string, unknown>).card);
+      if (name || card) teamNames[k] = { ...(name ? { name } : {}), ...(card ? { card } : {}) };
+    }
+  }
   return {
     text: {
       fiaLine1: str(t.fiaLine1, d.text.fiaLine1),
@@ -213,6 +226,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       scPitLoss: bool(g.scPitLoss, d.graphics.scPitLoss),
     },
     teamColors,
+    teamNames,
     drivers: sanitizeDrivers(r.drivers),
     championship: sanitizeChampionship(r.championship),
     layout: Object.fromEntries(LAYOUT_GROUPS.map((gr) => {
@@ -283,6 +297,18 @@ export function applySettings(s: OverlaySettings): void {
     const t = TEAMS[key];
     if (t) t.color = s.teamColors[key] ?? def;
   }
+  for (const [key, def] of Object.entries(DEFAULT_TEAM_NAMES)) {
+    const t = TEAMS[key]; if (!t) continue;
+    const o = s.teamNames[key];
+    t.name = o?.name ?? def.name;
+    // 짧은 이름만 바꾸면 카드에도 그 이름을 쓴다 (기본 긴 이름이 옛 이름으로 남지 않게)
+    t.cardName = o?.card ?? (o?.name ? undefined : def.card);
+    t.custom = !!(o?.name || o?.card);
+  }
+}
+
+export function defaultTeamNames(): Record<string, { name: string; card: string | undefined }> {
+  return Object.fromEntries(Object.entries(DEFAULT_TEAM_NAMES).map(([k, v]) => [k, { ...v }]));
 }
 
 export function defaultTeamColors(): Record<string, string> {

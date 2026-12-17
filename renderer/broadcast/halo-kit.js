@@ -340,6 +340,10 @@
         const a2 = lo[li + 3] / 255; lo[li + 3] = Math.round(clamp01(a1 >= 0.999 ? 0 : (a2 - a1) / (1 - a1)) * 255);
       }
     }
+    // 위쪽 호 쪽(띠 호 중심 반지름 1438 밖)은 투명: 렌더러의 clip-path와 같은 원. 그림 2 위쪽의 팀 로고 조각이 배경판에 남지 않게
+    for (let y = pl.y; y < pl.y + pl.h; y++) for (let x = pl.x; x < pl.x + pl.w; x++) {
+      if (Math.hypot(x - K2.arcC[0], y - K2.arcC[1]) > 1438) pl.out.data[((y - pl.y) * pl.w + (x - pl.x)) * 4 + 3] = 0;
+    }
     const plate = finish(pl);
     // 줄 칸이 서로 겹쳐서(위 줄 '2'가 아래 칸에 걸침) 한 글자가 두 줄 색을 받았다 → 글자 기울기(20°) 방향 수직 좌표로 줄을 정한다
     const sn = Math.sin(20 * Math.PI / 180), cs = Math.cos(20 * Math.PI / 180);
@@ -349,17 +353,50 @@
     const lab = K2.sectors.map((r, k) => alphaMask(W, r, (x, y) => (mLab[y * W + x] && rowOf(x, y) === k ? decomp(R, E, W, x, y)[1] : 0)));
     // 위 막대만 (띠 호 중심에서 반지름 1250~1301. 아래 AERO 막대는 1200~1236)
     const aero = alphaMask(W, K2.aeroBar, (x, y) => { const rr = Math.hypot(x - K2.arcC[0], y - K2.arcC[1]); if (rr < 1250 || rr > 1301) return 0; const [t, r] = proj(px(E, W, x, y), BAR_LINE, BAR); return r < 10 ? t : 0; });
-    return { K: K2, plate, lab, aero };
+    // 2025 규정(DRS) 칸 (사용자 2026-12-17 그림): AERO 글자를 지운 조각(patch)을 덮고, 아래 막대 안쪽만 초록으로 채운다
+    const isWord = (P) => Math.min(...P) > 60 && Math.max(...P) - Math.min(...P) < 25;
+    const mWord = dilate(rectMask(W, H, K2.aeroBar, (x, y) => { const rr = Math.hypot(x - K2.arcC[0], y - K2.arcC[1]); return rr > 1185 && rr < 1250 && isWord(px(E, W, x, y)); }), W, H, 2);
+    let wx0 = W, wy0 = H, wx1 = 0, wy1 = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mWord[y * W + x]) { if (x < wx0) wx0 = x; if (x > wx1) wx1 = x; if (y < wy0) wy0 = y; if (y > wy1) wy1 = y; }
+    const E2 = E.slice(); inpaint(E2, W, H, mWord, false, K2.arcC);
+    let drsPatch = null;
+    if (wx1 > wx0) { // 글자 자리만 덮는다 (사각형 전체를 덮으면 반투명 띠가 두 번 겹쳐 밝은 네모가 보였다)
+      const pp = makePlate(E2, W, H, [wx0 - 2, wy0 - 2, wx1 + 3, wy1 + 3], K2.arcC, () => false);
+      for (let y = pp.y; y < pp.y + pp.h; y++) for (let x = pp.x; x < pp.x + pp.w; x++) {
+        const i = ((y - pp.y) * pp.w + (x - pp.x)) * 4 + 3;
+        pp.out.data[i] = mWord[y * W + x] ? Math.max(pp.out.data[i], 250) : 0;
+      }
+      drsPatch = finish(pp);
+    }
+    const drs = alphaMask(W, K2.aeroBar, (x, y) => {
+      const rr = Math.hypot(x - K2.arcC[0], y - K2.arcC[1]); if (rr < 1190 || rr > 1245) return 0;
+      const P = px(E2, W, x, y); const c = Math.max(...P) - Math.min(...P);
+      return c < 12 && Math.max(...P) > 28 && Math.max(...P) < 60 ? 1 : 0;
+    });
+    return { K: K2, plate, lab, aero, drs, drsPatch };
   }
 
+  // 디자인 그림을 넣지 않았으면 앱에 내장된 기본 키트 (사용자 2026-12-17: 같은 디자인에서 뽑은 배경판·조각, 팀 로고·움직이는 숫자는 지운 것)
+  // halo-default.json 은 scripts/halo-default.cjs 로 만든다. 좌표표(K)는 코드 쪽 값을 쓴다
+  async function builtIn() {
+    try {
+      const r = await fetch('/broadcast/halo-default.json'); if (!r.ok) return null;
+      const kit = await r.json(); kit.K = K; if (kit.lower) kit.lower.K = K2; kit.builtIn = true; return kit;
+    } catch { return null; }
+  }
+  /** 키트를 내장용 JSON으로 (계산 중간값 out·canvas는 뺀다) */
+  const serialize = (kit) => JSON.stringify(kit, (k, v) => (k === 'out' || k === 'canvas' || k === 'K' || k === 'ms' ? undefined : v));
   const load = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
   let pending = null;
   window.HaloKit = {
     K,
+    serialize,
+    /** 그림 두 장으로 키트를 바로 만든다 (내장 JSON 만들기용) */
+    async fromUrls(u1, u2) { const [a, b] = await Promise.all([load(u1), load(u2)]); return a ? build(a, b) : null; },
     /** 디자인 그림이 있으면 키트를 만든다 (없으면 null → 예전 CSS 헤일로) */
     get() {
       if (!pending) pending = Promise.all([load('/assets/design/halo-1.png'), load('/assets/design/halo-2.png')])
-        .then(([a, b]) => { if (!a) return null; const t = performance.now(); const kit = build(a, b); kit.ms = Math.round(performance.now() - t); return kit; })
+        .then(([a, b]) => { if (!a) return builtIn(); const t = performance.now(); const kit = build(a, b); kit.ms = Math.round(performance.now() - t); return kit; })
         .catch((e) => { console.error('halo kit', e); return null; });
       return pending;
     },

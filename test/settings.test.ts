@@ -64,3 +64,18 @@ test('세션별 그래픽: 기본은 랩 타이머 연습·예선, 배틀은 레
   } finally { applySettings(sanitizeSettings({})); }
   assert.equal(SESSION_SHOW.battle!.race, true);
 });
+
+test('team names: sanitized, applied to TEAMS, constructors standings use the custom name', () => {
+  const s = sanitizeSettings({ teamNames: { redbull: { name: '  Oracle Red Bull\n', card: '' }, mercedes: { card: 'MERCEDES AMG PETRONAS' }, nope: { name: 'X' }, ferrari: 5 } });
+  assert.deepEqual(s.teamNames, { redbull: { name: 'Oracle Red Bull' }, mercedes: { card: 'MERCEDES AMG PETRONAS' } });
+  applySettings(s);
+  assert.equal(TEAMS.redbull!.name, 'Oracle Red Bull');
+  assert.equal(TEAMS.redbull!.cardName, undefined); // 짧은 이름만 바꾸면 카드도 그 이름
+  assert.equal(TEAMS.mercedes!.name, 'Mercedes');
+  assert.equal(TEAMS.mercedes!.cardName, 'MERCEDES AMG PETRONAS');
+  assert.equal(TEAMS.ferrari!.custom, false);
+  applySettings(sanitizeSettings({}));
+  assert.equal(TEAMS.redbull!.name, 'Red Bull Racing');
+  assert.equal(TEAMS.mercedes!.cardName, 'Mercedes-AMG');
+  assert.equal(TEAMS.redbull!.custom, false);
+});

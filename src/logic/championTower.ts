@@ -52,7 +52,7 @@ export function constructorTable(state: RaceState, set: ChampionshipSetting): Ch
     list = [...sum].map(([team, points]) => ({ team, points }));
   }
   return [...list].sort((a, b) => b.points - a.points)
-    .map((t, i) => ({ position: i + 1, name: CHAMP_TEAM_NAME[t.team] ?? (TEAMS[t.team]?.name ?? t.team).toUpperCase(), teamKey: TEAMS[t.team] ? t.team : null, teamColor: colorOf(t.team), points: String(Math.round(t.points * 10) / 10) }));
+    .map((t, i) => ({ position: i + 1, name: TEAMS[t.team]?.custom ? (TEAMS[t.team]!.cardName ?? TEAMS[t.team]!.name).toUpperCase() : CHAMP_TEAM_NAME[t.team] ?? (TEAMS[t.team]?.name ?? t.team).toUpperCase(), teamKey: TEAMS[t.team] ? t.team : null, teamColor: colorOf(t.team), points: String(Math.round(t.points * 10) / 10) }));
 }
 
 export class ChampTowerDirector {

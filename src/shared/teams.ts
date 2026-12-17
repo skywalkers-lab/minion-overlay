@@ -9,6 +9,8 @@ export interface TeamInfo {
   /** 중계 카드 팀 줄에 쓰는 긴 이름 (실제 라스베이거스 배틀 카드: MERCEDES-AMG). 없으면 name */
   cardName?: string;
   color: string;
+  /** 사용자가 설정에서 이름을 바꿨으면 true (컨스트럭터 순위의 중계 줄바꿈 대신 이 이름을 쓴다) */
+  custom?: boolean;
 }
 
 export const TEAMS: Record<string, TeamInfo> = {

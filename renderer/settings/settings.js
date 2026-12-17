@@ -8,6 +8,7 @@ const W = { 'X-Minion': '1' };
 let catalog = null;
 let settings = null;
 let defaultTeamColors = {};
+let defaultTeamNames = {};
 let current = 'general';
 
 let layoutGroups = [];
@@ -57,7 +58,7 @@ function toast(msg, err = false) {
 
 async function load() {
   const [c, s] = await Promise.all([fetch('/api/catalog').then((r) => r.json()), fetch('/api/settings').then((r) => r.json())]);
-  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; layoutGroups = s.layoutGroups ?? []; sessionGraphics = s.sessionGraphics ?? []; battleCustomFields = s.battleCustomFields ?? []; lapTimerFields = s.lapTimerFields ?? [];
+  catalog = c; settings = s.settings; defaultTeamColors = s.defaultTeamColors; defaultTeamNames = s.defaultTeamNames ?? {}; layoutGroups = s.layoutGroups ?? []; sessionGraphics = s.sessionGraphics ?? []; battleCustomFields = s.battleCustomFields ?? []; lapTimerFields = s.lapTimerFields ?? [];
 }
 
 function nav() {
@@ -346,7 +347,29 @@ const pages = {
       const f = el('div', 'field'); f.append(el('label', null, sl.label), inp, reset); g.append(f);
     }
     box.append(g);
-    return [slotsBox('teams'), box];
+    // 팀 이름 (2026-12-17 사용자): 짧은 이름 = 순위표·카드 기본, 긴 이름 = 배틀·결과 카드 팀 줄과 컨스트럭터 순위
+    const nb = el('section', 'box');
+    nb.append(el('h3', null, '팀 이름'), el('p', 'note', '비워 두면 기본 이름을 씁니다. 긴 이름은 배틀 카드·결과 카드의 팀 줄과 컨스트럭터 순위에 쓰이고, 비우면 짧은 이름을 씁니다. 화면에는 대문자로 나옵니다.'));
+    const tbl = el('div', 'teamn');
+    tbl.append(el('b', null, '팀'), el('b', null, '짧은 이름'), el('b', null, '긴 이름 (카드)'), el('span'));
+    if (!settings.teamNames) settings.teamNames = {};
+    for (const sl of cat.slots) {
+      const key = sl.slot.slice('teams/'.length, -4);
+      const def = defaultTeamNames[key]; if (!def) continue;
+      const cur = settings.teamNames[key] ?? {};
+      const mk = (field, ph) => {
+        const i = el('input'); i.type = 'text'; i.maxLength = 40; i.placeholder = ph; i.value = cur[field] ?? '';
+        i.onchange = () => { const o = { ...(settings.teamNames[key] ?? {}) }; const v = i.value.trim(); if (v) o[field] = v; else delete o[field];
+          if (Object.keys(o).length) settings.teamNames[key] = o; else delete settings.teamNames[key]; saveSettings(); };
+        return i;
+      };
+      const ni = mk('name', def.name), ci = mk('card', def.card ?? def.name);
+      const reset = el('button', 'btn', '기본');
+      reset.onclick = () => { delete settings.teamNames[key]; ni.value = ''; ci.value = ''; saveSettings(); };
+      tbl.append(el('span', null, sl.label), ni, ci, reset);
+    }
+    nb.append(tbl);
+    return [slotsBox('teams'), box, nb];
   },
   drivers() {
     const add = el('div', 'addrow');

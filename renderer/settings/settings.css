@@ -41,6 +41,8 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.
 .field input[type=color] { width: 44px; height: 30px; border: 0; background: none; padding: 0; }
 .teamc { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 18px; }
 .teamc .field > label:first-child { min-width: 130px; }
+.teamn { display: grid; grid-template-columns: 150px minmax(140px, 1fr) minmax(160px, 1.3fr) auto; gap: 6px 12px; align-items: center; }
+.teamn > b { font-size: 12px; opacity: .7; font-weight: 600; }
 .preview { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #3a3d44; position: relative; }
 .preview iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; }
 .status { font-size: 13.5px; color: var(--muted); }

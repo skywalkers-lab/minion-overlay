@@ -312,6 +312,10 @@ export interface HaloLowerVM {
   sectorFrac: number;
   /** 지금 구간의 달리는 시간 '17.862' */
   sectorTime: string | null;
+  /** SECTOR 1·2·3 줄 옆 시간 (끝낸 구간 = 구간 시간, 지금 구간 = 달리는 시간, 남은 구간 = null). 새 랩 첫 5초는 앞 랩 세 구간 */
+  sectorTimes?: (string | null)[];
+  /** 2025 규정 차(DRS)면 AERO 대신 DRS 칸: allowed = 쓸 수 있는 구간, open = 날개 열림. 2026 규정이면 null */
+  drs?: { allowed: boolean; open: boolean } | null;
   /** 트랙 윤곽 (1000×1000 상자 좌표 'x,y x,y …'), 아직 못 배웠으면 null */
   trackPath: string | null;
   /** 미니섹터 색 (섹터마다 6칸, 모두 18칸): 'p' 퍼플 / 'g' 그린 / 'y' 옐로 / null 아직 안 지남·색 없음 (estimated) */

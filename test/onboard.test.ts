@@ -136,6 +136,29 @@ test('헤일로 아래쪽 호: 구간 진행·구간 시간·선두와 간격', 
   assert.equal(w.sectorTime, '1:15.500');
 });
 
+test('헤일로 아래쪽 호: 섹터별 시간 3칸, 새 랩 첫 5초는 앞 랩 세 구간, 2025 규정이면 DRS 칸', () => {
+  const state = { sessionTime: 100, packetFormat: 2026, session: { trackLength: 3000, sector2LapDistanceStart: 1000, sector3LapDistanceStart: 2200 } } as never;
+  const gauge = { ers: 0.5 } as CarGaugeVM;
+  const lapBase = { lapDistance: 2500, carPosition: 2, deltaToRaceLeaderInMS: 1000, currentLapNum: 5 };
+  const s3 = { lap: { ...lapBase, sector: 2, currentLapTimeInMS: 70_000, sector1TimeInMS: 23_123, sector2TimeInMS: 24_000 }, timing: { lastFinished: null } } as never;
+  assert.deepEqual(haloLowerOf(state, s3, gauge, null).sectorTimes, ['23.123', '24.000', '22.877']);
+  const s1 = { lap: { ...lapBase, sector: 0, lapDistance: 100, currentLapTimeInMS: 2_000, sector1TimeInMS: 0, sector2TimeInMS: 0 }, timing: { lastFinished: null } } as never;
+  assert.deepEqual(haloLowerOf(state, s1, gauge, null).sectorTimes, ['2.000', null, null]);
+  // 결승선을 막 넘음: 앞 랩(4랩) 세 구간을 5초 동안 그대로
+  const fin = { lapNum: 4, lapMs: 71_000, s1: 23_123, s2: 24_000, s3: 23_877, valid: true, flying: true, sessionTime: 98 };
+  const hold = { lap: { ...lapBase, sector: 0, lapDistance: 100, currentLapTimeInMS: 2_000, sector1TimeInMS: 0, sector2TimeInMS: 0 }, timing: { lastFinished: fin } } as never;
+  assert.deepEqual(haloLowerOf(state, hold, gauge, null).sectorTimes, ['23.123', '24.000', '23.877']);
+  assert.deepEqual(haloLowerOf({ ...(state as object), sessionTime: 104 } as never, hold, gauge, null).sectorTimes, ['2.000', null, null]);
+  // DRS: UDP 2025 형식이거나, 2026 팩이 2025 규정이라고 알려 줄 때만
+  assert.equal(haloLowerOf(state, s3, gauge, null).drs, null);
+  const drsCar = { ...(s3 as object), status: { drsAllowed: 1 }, telemetry: { drs: 1 } } as never;
+  assert.deepEqual(haloLowerOf({ ...(state as object), packetFormat: 2025 } as never, drsCar, gauge, null).drs, { allowed: true, open: true });
+  const regs25 = { ...(drsCar as object), telemetry2: { regulations2026: false } } as never;
+  assert.deepEqual(haloLowerOf(state, regs25, gauge, null).drs, { allowed: true, open: true });
+  const regs26 = { ...(drsCar as object), telemetry2: { regulations2026: true } } as never;
+  assert.equal(haloLowerOf(state, regs26, gauge, null).drs, null);
+});
+
 test('연습 랩 타이머: 최대 세 칸, 한 번 자리 잡은 칸은 옆으로 밀리지 않는다', () => {
   const e = new OverlayEngine();
   const col = new Map<string, number>();

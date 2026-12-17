@@ -1061,8 +1061,14 @@ function buildHaloLower(L, hk, upperPlate) {
   map.innerHTML = '<polygon class="o"/><polygon class="i"/>';
   const gap = el('div', 'hk-lgap');
   const labs = L.lab.map((m) => hkMasked(m, 'hk-lab'));
-  const time = el('div', 'hk-time');
+  // 섹터 시간: SECTOR 1·2·3 줄마다 하나 (사용자 2026-12-17 그림). 줄 간격 = 구간 이름 칸 간격
+  const r0 = K2.sectors[0];
+  const times = K2.sectors.map((rk) => { const t = el('div', 'hk-time'); t.style.translate = `${rk[0] - r0[0]}px ${rk[1] - r0[1]}px`; return t; });
   const mark = el('i', 'hk-mark');
+  // 2025 규정(DRS): 아래 막대가 DRS 칸. 그림의 AERO 글자를 막대 색으로 덮고 DRS 글자를 쓴다
+  const drs = L.drs ? hkMasked(L.drs, 'hk-drs') : el('div', 'hk-drs');
+  const drsP = L.drsPatch ? hkImg(L.drsPatch, 'hk-drsp') : el('i', 'hk-drsp');
+  const drsT = el('div', 'hk-drst', 'DRS');
   // 점선 눈금 x → 각도 (점선 호 중심 K2.dashC, 반지름 K2.dashR)
   const angOf = (x) => Math.asin((x - K2.dashC[0]) / K2.dashR);
   // 미니섹터: 점선 호 위에 섹터마다 N칸 색 호 (퍼플·그린·옐로). 색이 없는 칸은 그림의 흰 점선이 보인다
@@ -1087,9 +1093,19 @@ function buildHaloLower(L, hk, upperPlate) {
   // 그림 2에 같이 찍힌 위쪽 헤일로 끝(기어 숫자·이름)은 띠 호 중심 반지름 밖이라 잘라 낸다
   lp.style.clipPath = `circle(1438px at ${K2.arcC[0] - L.plate.x}px ${K2.arcC[1] - L.plate.y}px)`;
   lp.style.maskImage = lp.style.webkitMaskImage = 'linear-gradient(to bottom, transparent 0, #000 110px)'; // 잘린 위 끝이 직선으로 안 보이게
-  low.append(lp, aero, pct, map, gap, ...labs, time, ms, mark);
+  low.append(lp, drsP, drs, drsT, aero, pct, map, gap, ...labs, ...times, ms, mark);
   upperPlate.after(low); // 위쪽 배경판 바로 위, 위쪽 움직이는 부분(RPM 막대 등) 아래
-  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, time, mark, segs, cellA, miniKey: '', ang, K2, path: null, sector: -1 };
+  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, times, timeText: [], drs, drsT, drsP, drsKey: '', mark, segs, cellA, miniKey: '', ang, K2, path: null, sector: -1 };
+}
+const HK_MAP_W = 175, HK_MAP_H = 120, HK_MAP_EDGE = 7; // .hk-map 칸 크기, 바깥 선(11px) 절반 + 여유
+/** 'x,y x,y …' 점들을 w×h 칸에 비율 유지로 꽉 채우는 viewBox (가장자리 edge px은 선 두께 몫) */
+function fitViewBox(points, w, h, edge) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const pt of points.split(' ')) { const [x, y] = pt.split(',').map(Number); if (!Number.isFinite(x) || !Number.isFinite(y)) continue; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (!(x1 > x0) || !(y1 > y0)) return '0 0 1000 1000';
+  const k = Math.min((w - 2 * edge) / (x1 - x0), (h - 2 * edge) / (y1 - y0));
+  const vw = w / k, vh = h / k, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return `${(cx - vw / 2).toFixed(1)} ${(cy - vh / 2).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`;
 }
 function updateHaloLower(c, v) {
   c.el.classList.toggle('on', !!v); if (!v) return;
@@ -1099,21 +1115,26 @@ function updateHaloLower(c, v) {
   setClass(c.aero, `hk-aero m-${v.ersMode ?? 'none'}`);
   setText(c.pct, v.aero == null ? '' : `${Math.round(a * 100)}%`);
   setClass(c.gap, `hk-lgap${v.gapTrend ? ` tr-${v.gapTrend}` : ''}`);
-  if (c.path !== v.trackPath) { c.path = v.trackPath; c.poly.forEach((p) => p.setAttribute('points', v.trackPath ?? '')); c.map.style.visibility = v.trackPath ? '' : 'hidden'; }
-  setText(c.gap, v.gapToLeader ?? '');
-  if (c.timeText !== v.sectorTime) { // KH의 '.' 양옆 여백이 그림보다 넓어서 좁힌다
-    c.timeText = v.sectorTime; c.time.textContent = '';
-    const [a, b] = (v.sectorTime ?? '').split('.');
-    c.time.append(a ?? ''); if (b !== undefined) { c.time.append(el('s', null, '.'), b); }
+  if (c.path !== v.trackPath) {
+    c.path = v.trackPath; c.poly.forEach((p) => p.setAttribute('points', v.trackPath ?? '')); c.map.style.visibility = v.trackPath ? '' : 'hidden';
+    // 윤곽은 1000 정사각 상자 좌표라 가로로 긴 지도 칸(175×120)에서는 세로에 맞춰 작아졌다 (사용자 2026-12-17) → 실제 윤곽 범위로 칸을 꽉 채운다
+    if (v.trackPath) c.map.setAttribute('viewBox', fitViewBox(v.trackPath, HK_MAP_W, HK_MAP_H, HK_MAP_EDGE));
   }
+  setText(c.gap, v.gapToLeader ?? '');
+  const st = v.sectorTimes ?? [0, 1, 2].map((k) => (k === v.sector ? v.sectorTime : null));
+  c.times.forEach((t, k) => { // KH의 '.' 양옆 여백이 그림보다 넓어서 좁힌다
+    const txt = st[k] ?? null; if (c.timeText[k] === txt) return; c.timeText[k] = txt; t.textContent = '';
+    if (txt == null) return;
+    const [a, b] = txt.split('.'); t.append(a ?? ''); if (b !== undefined) t.append(el('s', null, '.'), b);
+  });
+  const dk = v.drs ? `${v.drs.allowed ? 1 : 0}${v.drs.open ? 1 : 0}` : '';
+  if (c.drsKey !== dk) { c.drsKey = dk; for (const e of [c.drs, c.drsT, c.drsP]) { e.classList.toggle('on', !!v.drs); e.classList.toggle('open', !!v.drs?.open); e.classList.toggle('allowed', !!v.drs?.allowed); } }
   const mk = (v.mini ?? []).map((x) => x ?? '-').join('');
   if (c.miniKey !== mk) { c.miniKey = mk; c.segs.forEach((p, i) => p.setAttribute('class', v.mini?.[i] ?? '')); }
   // 구간 이름 색: 랩 타이머와 같은 규칙 (끝낸 구간 보라·초록·노랑, 아직이면 흰색)
   const sk = (v.sectorStatus ?? []).join(',');
   if (c.statKey !== sk) { c.statKey = sk; c.labs.forEach((l, i) => { l.classList.remove('overall', 'pb', 'slower'); const st = v.sectorStatus?.[i]; if (st && st !== 'none') l.classList.add(st); }); }
-  if (c.sector !== v.sector) { // 구간 시간은 지금 구간 줄 옆으로 (줄 간격 = 구간 이름 칸 간격)
-    const r0 = c.K2.sectors[0], rk = c.K2.sectors[v.sector] ?? r0; c.time.style.translate = `${rk[0] - r0[0]}px ${rk[1] - r0[1]}px`;
-    c.sector = v.sector; c.labs.forEach((l, i) => l.classList.toggle('cur', i === v.sector)); }
+  if (c.sector !== v.sector) { c.sector = v.sector; c.labs.forEach((l, i) => l.classList.toggle('cur', i === v.sector)); }
   // 노란 표시: 지금 달리는 점선 칸 위 (그림 2처럼 칸 하나를 덮는다)
   const k = v.sector; const cell = Math.min(5, Math.floor(Math.max(0, Math.min(0.9999, v.sectorFrac)) * 6));
   const [ca0, ca1] = c.cellA[k * 6 + cell]; const th = (ca0 + ca1) / 2;

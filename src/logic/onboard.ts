@@ -94,11 +94,21 @@ export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, 
     frac = clamp01((d - b[sector]!) / Math.max(1, b[sector + 1]! - b[sector]!));
   }
   let sectorTime: string | null = null;
+  // 섹터별 시간 (사용자 2026-12-17 그림): 끝낸 구간은 그 구간 시간, 지금 구간은 달리는 시간, 아직 안 간 구간은 비움.
+  // 새 랩 첫 SECTOR_HOLD_SEC 초는 방금 끝낸 랩의 세 구간을 그대로 둔다 (S3가 결승선을 넘자마자 사라지지 않게)
+  const sectorTimes: (string | null)[] = [null, null, null];
   if (lap) {
     const done = (sector >= 1 ? lap.sector1TimeInMS : 0) + (sector >= 2 ? lap.sector2TimeInMS : 0);
     const ms = Math.max(0, lap.currentLapTimeInMS - done);
-    const sec = ms / 1000;
-    sectorTime = sec >= 60 ? `${Math.floor(sec / 60)}:${(sec % 60).toFixed(3).padStart(6, '0')}` : sec.toFixed(3);
+    sectorTime = fmtSector(ms);
+    const lf = car.timing?.lastFinished;
+    if (sector === 0 && lf && lf.s1 > 0 && lf.s2 > 0 && lf.s3 > 0 && state.sessionTime - lf.sessionTime < SECTOR_HOLD_SEC && lf.lapNum === lap.currentLapNum - 1) {
+      sectorTimes[0] = fmtSector(lf.s1); sectorTimes[1] = fmtSector(lf.s2); sectorTimes[2] = fmtSector(lf.s3);
+    } else {
+      if (sector >= 1 && lap.sector1TimeInMS > 0) sectorTimes[0] = fmtSector(lap.sector1TimeInMS);
+      if (sector >= 2 && lap.sector2TimeInMS > 0) sectorTimes[1] = fmtSector(lap.sector2TimeInMS);
+      sectorTimes[sector] = sectorTime;
+    }
   }
   const lead = lap?.deltaToRaceLeaderInMS ?? 0;
   return {
@@ -108,8 +118,23 @@ export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, 
     sector,
     sectorFrac: frac,
     sectorTime,
+    sectorTimes,
+    drs: isDrsEra(state, car) ? { allowed: (car.status?.drsAllowed ?? 0) === 1, open: (car.telemetry?.drs ?? 0) === 1 } : null,
     trackPath,
   };
+}
+
+/** 2025 규정 차인가: UDP 형식 2025, 또는 2026 시즌 팩이 2025 규정 세션이라고 알려 줄 때 (Car Telemetry 2 m_regulations2026 = 0) */
+export function isDrsEra(state: RaceState, car: CarState): boolean {
+  if (state.packetFormat === 2025) return true;
+  return !!car.telemetry2 && !car.telemetry2.regulations2026;
+}
+
+/** 헤일로 섹터 시간 표시 유지 (새 랩 시작 뒤 앞 랩 세 구간을 보여 주는 시간, estimated) */
+export const SECTOR_HOLD_SEC = 5;
+function fmtSector(ms: number): string {
+  const sec = Math.max(0, ms) / 1000;
+  return sec >= 60 ? `${Math.floor(sec / 60)}:${(sec % 60).toFixed(3).padStart(6, '0')}` : sec.toFixed(3);
 }
 
 function pairDriver(car: CarState): HaloPairDriverVM {

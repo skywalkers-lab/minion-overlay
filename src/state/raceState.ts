@@ -65,6 +65,8 @@ export interface LoggedEvent {
 export interface RaceState {
   sessionUID: bigint | null;
   sessionTime: number;
+  /** 받은 UDP 형식 (헤더 m_packetFormat): 2026 시즌 팩 또는 2025 (DRS 시대) */
+  packetFormat: number;
   session: SessionPacket | null;
   numActiveCars: number;
   cars: CarState[];
@@ -115,6 +117,7 @@ export function createRaceState(): RaceState {
   return {
     sessionUID: null,
     sessionTime: 0,
+    packetFormat: 2026,
     session: null,
     numActiveCars: 0,
     cars: Array.from({ length: MAX_CARS }, (_, i) => emptyCar(i)),
@@ -150,6 +153,7 @@ export function applyPacket(state: RaceState, parsed: ParsedPacket): void {
   // 플래시백: 같은 세션에서 시계가 1초 넘게 뒤로 가면, 그 시각 뒤에 생긴 기록을 지운다 (패킷 순서가 조금 섞이는 것은 1초 안)
   if (header.sessionTime < state.sessionTime - FLASHBACK_MIN_S) rewindState(state, state.sessionTime, header.sessionTime);
   state.sessionTime = header.sessionTime;
+  state.packetFormat = header.packetFormat;
   state.playerCarIndex = header.playerCarIndex;
 
   switch (parsed.kind) {

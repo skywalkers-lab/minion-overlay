@@ -1415,6 +1415,12 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk-lgap.tr-growing, .hk-gap.tr-growing, .h-gap.tr-growing { color: #f2cf1d; }
 .hk-time { left: 1599px; top: 773.6px; transform: translate(-50%, -50%) rotate(22deg) translate(0, 3px); font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 43.5px; color: #fad301; line-height: 1; white-space: nowrap; }
 .hk-time s { text-decoration: none; margin: 0 -3.5px; }
+/* 2025 규정 DRS 칸 (사용자 2026-12-17 그림): 평소 막대 색 + 회색 DRS, 열리면 초록 칸 + 흰 DRS */
+.hk-drs, .hk-drsp { display: none; } .hk-drs { background: #262626; }
+.hk-drs.on, .hk-drst.on, .hk-drsp.on { display: block; }
+.hk-drs.open { background: #22e01e; }
+.hk-drst { display: none; left: 468px; top: 829px; transform: translate(-50%, -50%) rotate(-25deg) skewX(-12deg); font: 700 37px 'Display', sans-serif; color: #7c7c7c; line-height: 1; white-space: nowrap; }
+.hk-drst.open { color: #fff; }
 .hk-time { letter-spacing: 1.5px; }
 .hk-mini { left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
 .hk-mini path { fill: none; stroke: transparent; stroke-width: 8px; transition: stroke 120ms linear; }

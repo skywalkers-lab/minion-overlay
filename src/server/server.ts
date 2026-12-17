@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ControlMessage, OverlayEngine } from '../engine.ts';
 import type { TowerModeSetting } from '../viewmodel/types.ts';
-import { applySettings, BATTLE_CUSTOM_FIELDS, defaultTeamColors, LAYOUT_GROUPS, SESSION_GRAPHICS, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
+import { applySettings, BATTLE_CUSTOM_FIELDS, defaultTeamColors, defaultTeamNames, LAYOUT_GROUPS, SESSION_GRAPHICS, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
 import { parseDriverCsv } from '../logic/driverTable.ts';
 import { parseStandingsCsv } from '../logic/championship.ts';
 import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
@@ -258,7 +258,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       }));
       return json(res, 200, { assetsDir: assetsRoot, categories: cats });
     }
-    if (route === 'settings' && req.method === 'GET') return json(res, 200, { settings, defaultTeamColors: defaultTeamColors(), layoutGroups: LAYOUT_GROUPS, sessionGraphics: SESSION_GRAPHICS, battleCustomFields: BATTLE_CUSTOM_FIELDS, lapTimerFields: LAP_TIMER_FIELDS });
+    if (route === 'settings' && req.method === 'GET') return json(res, 200, { settings, defaultTeamColors: defaultTeamColors(), defaultTeamNames: defaultTeamNames(), layoutGroups: LAYOUT_GROUPS, sessionGraphics: SESSION_GRAPHICS, battleCustomFields: BATTLE_CUSTOM_FIELDS, lapTimerFields: LAP_TIMER_FIELDS });
     if (route === 'settings.js' && req.method === 'GET') {
       // 오버레이가 처음 읽을 때 바로 쓰도록 스크립트로도 준다 (모양 선택은 페이지를 처음 그릴 때 정해진다)
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
