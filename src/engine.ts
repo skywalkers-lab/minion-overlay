@@ -86,6 +86,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
   parseErrors = 0;
+  /** UDP 전달 (main.ts 라이브 모드가 넣는다, 진단용) */
+  forwarder: { stats: unknown } | null = null;
 
   constructor(private readonly maxHz = 30) {
     super();
@@ -140,7 +142,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; lapTimer: unknown; trackSituation: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; udpForward: unknown; lapTimer: unknown; trackSituation: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
@@ -149,6 +151,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
       battle: this.race.diag,
       rundown: this.rundown.diag,
+      udpForward: this.forwarder?.stats ?? null,
       lapTimer: this.lapTimers.diag(),
       trackSituation: this.lastSituation ? {
         stale: this.lastSituation.stale, neutral: this.lastSituation.neutral,

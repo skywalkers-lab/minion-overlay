@@ -16,6 +16,8 @@ import dgram from 'node:dgram';
 import { OverlayEngine } from './engine.ts';
 import { DEFAULT_ASSETS_DIR, startServer } from './server/server.ts';
 import { startUdpReceiver } from './udp/receiver.ts';
+import { UdpForwarder } from './udp/forward.ts';
+import { OVERLAY_OPTIONS } from './settings.ts';
 import { generateMockRace } from './mock/scenario.ts';
 import { generateMockQualifying } from './mock/quali.ts';
 import { playRecording, readRecording, Recorder } from './replay/recording.ts';
@@ -50,8 +52,13 @@ async function main(): Promise<void> {
       const recPath = arg('record') ?? (command === 'record' ? process.argv[3] : undefined);
       const rec = recPath ? new Recorder(recPath) : null;
       if (rec) console.log(`[record] ${recPath}`);
+      // 다른 프로그램으로 전달 (설정 > 일반 > UDP 전달). 설정은 서버가 읽어 OVERLAY_OPTIONS에 넣는다
+      const fwd = new UdpForwarder(udpPort);
+      engine.forwarder = fwd;
       startUdpReceiver(udpPort, (buf) => {
         rec?.write(buf);
+        fwd.configure(OVERLAY_OPTIONS.udpForward);
+        fwd.forward(buf);
         engine.ingest(buf);
       });
       process.on('SIGINT', () => {

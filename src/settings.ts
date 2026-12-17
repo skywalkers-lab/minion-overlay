@@ -2,6 +2,7 @@
  * 사용자 설정 (설정 창에서 바꾼다). 에셋 폴더의 settings.json 에 저장되고, 바뀌면 바로 엔진·렌더러에 반영된다.
  * 에셋 폴더는 .gitignore 되어 있어 저장소에는 올라가지 않는다.
  */
+import type { UdpForwardSetting } from './udp/forward.ts';
 import { DEFAULT_RUNDOWN, sanitizeRundown, type RundownEntry } from './logic/rundown.ts';
 import { LAP_TIMER_FIELDS, LAP_TIMER_MODES, LAP_TIMER_POLICY, LAP_TIMER_PRESETS, type LapTimerExposure, type LapTimerMode } from './logic/lapTimerPolicy.ts';
 import { TRACK_STYLE, TRACK_STYLE_DEFAULT, sanitizeStyle, type TrackStyle } from './logic/trackStyle.ts';
@@ -106,6 +107,8 @@ export interface OverlayOptions {
   trackMapStyle: TrackStyle;
   /** 런다운 (방송 진행표): 정해진 때에 띄울 그래픽 (src/logic/rundown.ts) */
   rundown: RundownEntry[];
+  /** 받은 게임 UDP를 다른 프로그램(SimHub 등)으로 그대로 전달 (src/udp/forward.ts) */
+  udpForward: UdpForwardSetting;
 }
 
 export type BattleCustom = Pick<BattlePolicy, 'detectGapMs' | 'detectHoldMs' | 'exitGapMs' | 'exitHoldMs' | 'displayMs' | 'globalCooldownMs' | 'sameCooldownMs' | 'duelMaxMs' | 'duelPairCooldownMs'>;
@@ -143,14 +146,14 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })) };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' } };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
-  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })) },
+  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' } },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
 };
 
@@ -221,6 +224,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       // 2026-12-17 실측으로 기본값이 바뀌어 키 이름을 새로 (예전 trackStyle 값은 읽지 않음)
       trackMapStyle: sanitizeStyle(o.trackMapStyle, false),
       rundown: sanitizeRundown(o.rundown),
+      udpForward: (() => { const u = (typeof o.udpForward === 'object' && o.udpForward !== null ? o.udpForward : {}) as Record<string, unknown>; return { on: bool(u.on, false), targets: str(u.targets, d.options.udpForward.targets, 200) }; })(),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};

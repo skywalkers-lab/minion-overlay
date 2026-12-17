@@ -280,6 +280,15 @@ const pages = {
     focus.append(el('h3', null, '비추는 차 위주'), el('p', 'note', '관전 중인 차(1인칭이면 내 차)와 관련된 것만 아래쪽에 띄웁니다: 배틀은 그 차가 낀 쌍만, 피트 타이머는 그 차만, 랩 타이머는 그 차가 플라잉 랩이면 다른 차를 새로 띄우지 않고, 퀄리 결과 카드는 그 차와 1위만.'));
     focus.append(field('켜기', checkInput(settings.options, 'focusOnly')));
     out.push(focus);
+    const fwd = el('section', 'box');
+    const uf = settings.options.udpForward ??= { on: false, targets: '127.0.0.1:20778' };
+    fwd.append(el('h3', null, 'UDP 전달 (다른 프로그램과 같이 쓰기)'), el('p', 'note', '게임은 텔레메트리를 한 곳으로만 보냅니다. 켜면 오버레이가 받은 패킷을 그대로 아래 주소로 다시 보냅니다 (예: SimHub는 게임 설정과 다른 포트 20778로 받게 하고 여기에 127.0.0.1:20778). 쉼표로 최대 4곳. 패킷은 바꾸지 않습니다.'));
+    const fwdErr = el('span', 'status');
+    const fwdIn = textInput(uf, 'targets'); fwdIn.style.width = '320px'; fwdIn.placeholder = '127.0.0.1:20778';
+    const checkFwd = () => { const bad = fwdIn.value.split(/[,\s;]+/).filter(Boolean).filter((t) => !/^(localhost|\d{1,3}(\.\d{1,3}){3}):\d{4,5}$/.test(t)); fwdErr.textContent = bad.length ? `형식 확인: ${bad.join(', ')}` : ''; };
+    fwdIn.addEventListener('input', checkFwd); checkFwd();
+    fwd.append(field('켜기', checkInput(uf, 'on')), field('보낼 주소', fwdIn, fwdErr));
+    out.push(fwd);
     const keys = el('section', 'box');
     keys.append(el('h3', null, '단축키 (오버레이 창이 켜져 있을 때, 게임 중에도 동작)'));
     const t = el('table', 'keys');
