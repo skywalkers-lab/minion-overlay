@@ -107,6 +107,7 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'fastestSectors' && typeof m.on === 'boolean') return { type: 'fastestSectors', on: m.on };
   if (m.type === 'speedTrap' && typeof m.on === 'boolean') return { type: 'speedTrap', on: m.on };
   if (m.type === 'championship' && typeof m.on === 'boolean') return { type: 'championship', on: m.on };
+  if (m.type === 'champTower' && (m.kind === 'drivers' || m.kind === 'constructors' || m.kind === 'off')) return { type: 'champTower', kind: m.kind };
   if (m.type === 'sessionInfo' && typeof m.on === 'boolean') return { type: 'sessionInfo', on: m.on };
   if (m.type === 'trackMap' && typeof m.on === 'boolean') return { type: 'trackMap', on: m.on };
   if (m.type === 'lapTimer' && (m.action === 'auto' || m.action === 'hide' || m.action === 'show')) return { type: 'lapTimer', action: m.action };

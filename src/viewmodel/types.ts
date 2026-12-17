@@ -90,6 +90,14 @@ export interface TowerFeatureVM {
   reason: 'highlight' | 'onboard' | 'pole' | 'p1' | 'escape';
 }
 
+/** 순위표 자리 챔피언십 표 (championTower.ts, 2025 상파울루 P2 실측) */
+export interface ChampTowerVM {
+  kind: 'drivers' | 'constructors';
+  /** 두 줄 제목 ["DRIVERS'", 'CHAMPIONSHIP'] */
+  title: string[];
+  rows: { position: number; name: string; teamKey: string | null; points: string }[];
+}
+
 /** LIVE DRIVERS' CHAMPIONSHIP 카드 (championship.ts, 아부다비 1164s 실측) */
 export interface ChampionshipVM {
   id: number;
@@ -117,6 +125,8 @@ export interface TowerVM {
   clock: { label: string; text: string } | null;
   /** 이 순위부터 탈락 구역 (퀄리 Q1·Q2). 없으면 null */
   eliminationFrom: number | null;
+  /** 챔피언십 표 (있으면 행 대신 이것을 그린다) */
+  champ?: ChampTowerVM | null;
   /** 선두 배틀 모드: 맨 위 count대를 풀네임 바로, 그 사이에 큰 간격 칸 */
   battle: TowerBattleVM | null;
 }

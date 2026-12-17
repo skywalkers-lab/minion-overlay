@@ -26,6 +26,7 @@ import { SpectatorContext } from './logic/battlePolicy.ts';
 import { RundownDirector, type RundownGraphic } from './logic/rundown.ts';
 import { LastLapDirector } from './logic/lastLap.ts';
 import { ChampionshipDirector } from './logic/championship.ts';
+import { ChampTowerDirector } from './logic/championTower.ts';
 
 import type { OverlayVM, TowerModeSetting, TrackerVM } from './viewmodel/types.ts';
 import { TRACKER } from './logic/trackMap.ts';
@@ -44,6 +45,7 @@ export type ControlMessage =
   | { type: 'fastestSectors'; on: boolean }
   | { type: 'speedTrap'; on: boolean }
   | { type: 'championship'; on: boolean }
+  | { type: 'champTower'; kind: 'drivers' | 'constructors' | 'off' }
   | { type: 'sessionInfo'; on: boolean }
   | { type: 'trackMap'; on: boolean }
   /** 하단 랩 타이머 운영자 조작: auto(점수대로) / hide(모두 숨김) / show(지금 비추는 차를 바로) */
@@ -85,6 +87,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly rundown = new RundownDirector();
   private lastLap = new LastLapDirector();
   private championship = new ChampionshipDirector();
+  private champTower = new ChampTowerDirector();
   /** 관전 컨텍스트 (BUG-001): 기준 차가 바뀔 때마다 version이 오른다 */
   private spectator = new SpectatorContext();
   /** 서버 실행마다 다른 값: 렌더러가 다른 실행의 VM과 version을 섞어 비교하지 않게 */
@@ -236,6 +239,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (msg.type === 'fastestSectors') this.sectors.trigger(msg.on);
     if (msg.type === 'speedTrap') this.speedTrap.trigger(msg.on);
     if (msg.type === 'championship') this.championship.trigger(msg.on);
+    if (msg.type === 'champTower') this.champTower.trigger(msg.kind);
     if (msg.type === 'sessionInfo') this.sessionInfo.trigger(msg.on);
     if (msg.type === 'trackMap') this.trackMap.trigger(msg.on);
     if (msg.type === 'lapTimer') this.lapTimers.control(msg.action);
@@ -270,6 +274,9 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null, ctx);
     this.miniSectors.update(this.state);
     const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state), this.featureEvents.update(this.state));
+    // 챔피언십 표 (포메이션 랩·세이프티카 자동, 운영자): 순위표 행 대신 그린다
+    tower.champ = this.champTower.build(this.state, CURRENT_SETTINGS.championship);
+    if (tower.champ) { tower.feature = null; tower.battle = null; }
     // 간격은 차마다 계측 구간을 지날 때만 새로 쓴다 (아부다비 실측: 줄마다 약 3–4초)
     this.gapRefresh.apply(this.state, tower);
     const sit = this.updateSituation();

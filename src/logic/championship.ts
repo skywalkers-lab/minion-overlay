@@ -9,7 +9,7 @@
 import type { RaceState } from '../state/raceState.ts';
 import type { ChampionshipVM } from '../viewmodel/types.ts';
 import { displaySurname } from './format.ts';
-import { teamInfo } from '../shared/teams.ts';
+import { TEAMS, teamInfo } from '../shared/teams.ts';
 import { ResultStatus } from '../parser/constants.ts';
 
 export interface ChampionshipSetting {
@@ -17,11 +17,15 @@ export interface ChampionshipSetting {
   finalRound: boolean;
   /** '25,18,15,12,10,8,6,4,2,1' */
   points: string;
-  /** 레이스 전 순위 (이름 = 중계 이름 또는 성) */
-  standings: { name: string; points: number }[];
+  /** 레이스 전 순위 (이름 = 중계 이름 또는 성, team = 팀 키: 컨스트럭터 합산·로고용, 없으면 지금 세션에서 찾음) */
+  standings: { name: string; points: number; team?: string }[];
+  /** 레이스 전 컨스트럭터 순위 (팀 키). 비면 드라이버 점수를 팀별로 합친다 */
+  teams: { team: string; points: number }[];
+  /** 순위표 자리 챔피언십 표 자동 표시 (championTower.ts) */
+  tower: { formation: boolean; safetyCar: boolean; driversSec: number; constructorsSec: number };
 }
 
-export const DEFAULT_CHAMPIONSHIP: ChampionshipSetting = { finalRound: false, points: '25,18,15,12,10,8,6,4,2,1', standings: [] };
+export const DEFAULT_CHAMPIONSHIP: ChampionshipSetting = { finalRound: false, points: '25,18,15,12,10,8,6,4,2,1', standings: [], teams: [], tower: { formation: true, safetyCar: true, driversSec: 12, constructorsSec: 10 } };
 export const CHAMPIONSHIP = { holdMs: 12000, rows: 4 } as const;
 
 export function sanitizeChampionship(raw: unknown): ChampionshipSetting {
@@ -32,9 +36,22 @@ export function sanitizeChampionship(raw: unknown): ChampionshipSetting {
     const e = r as Record<string, unknown>;
     const name = typeof e?.name === 'string' ? e.name.trim().replace(/\s+/g, ' ').slice(0, 40) : '';
     const p = Number(e?.points);
-    if (name && Number.isFinite(p) && p >= 0 && p <= 9999) standings.push({ name, points: Math.round(p * 10) / 10 });
+    const team = typeof e?.team === 'string' && e.team in TEAMS ? e.team : undefined;
+    if (name && Number.isFinite(p) && p >= 0 && p <= 9999) standings.push({ name, points: Math.round(p * 10) / 10, ...(team ? { team } : {}) });
   }
-  return { finalRound: o.finalRound === true, points: pts, standings };
+  const teams: ChampionshipSetting['teams'] = [];
+  if (Array.isArray(o.teams)) for (const r of o.teams.slice(0, 20)) {
+    const e = r as Record<string, unknown>;
+    const p = Number(e?.points);
+    if (typeof e?.team === 'string' && e.team in TEAMS && Number.isFinite(p) && p >= 0 && p <= 9999 && !teams.some((t) => t.team === e.team)) teams.push({ team: e.team, points: Math.round(p * 10) / 10 });
+  }
+  const tw = (typeof o.tower === 'object' && o.tower !== null ? o.tower : {}) as Record<string, unknown>;
+  const sec = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Math.min(60, Math.max(3, Number(v))) : d);
+  const dt = DEFAULT_CHAMPIONSHIP.tower;
+  return {
+    finalRound: o.finalRound === true, points: pts, standings, teams,
+    tower: { formation: typeof tw.formation === 'boolean' ? tw.formation : dt.formation, safetyCar: typeof tw.safetyCar === 'boolean' ? tw.safetyCar : dt.safetyCar, driversSec: sec(tw.driversSec, dt.driversSec), constructorsSec: sec(tw.constructorsSec, dt.constructorsSec) },
+  };
 }
 
 /** CSV 'name,points' (머리글·따옴표·세미콜론 허용) */

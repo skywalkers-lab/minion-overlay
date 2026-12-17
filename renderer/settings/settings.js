@@ -294,7 +294,7 @@ const pages = {
     const keys = el('section', 'box');
     keys.append(el('h3', null, '단축키 (오버레이 창이 켜져 있을 때, 게임 중에도 동작)'));
     const t = el('table', 'keys');
-    for (const [k, d] of [['Ctrl+Alt+O', '오버레이 보이기/숨기기'], ['Ctrl+Alt+T', '순위표 보이기/숨기기'], ['Ctrl+Alt+H', '온보드(헤일로) 켜기/끄기'], ['Ctrl+Alt+B', '온보드 계기 바꾸기'], ['Ctrl+Alt+P', '피트 창 카드'], ['Ctrl+Alt+M', '트랙 지도'], ['Ctrl+Alt+S', '섹터 최고 기록'], ['Ctrl+Alt+V', '스피드 트랩'], ['Ctrl+Alt+I', '세션 정보'], ['Ctrl+Alt+C', '리그 순위 카드']]) {
+    for (const [k, d] of [['Ctrl+Alt+O', '오버레이 보이기/숨기기'], ['Ctrl+Alt+T', '순위표 보이기/숨기기'], ['Ctrl+Alt+H', '온보드(헤일로) 켜기/끄기'], ['Ctrl+Alt+B', '온보드 계기 바꾸기'], ['Ctrl+Alt+P', '피트 창 카드'], ['Ctrl+Alt+M', '트랙 지도'], ['Ctrl+Alt+S', '섹터 최고 기록'], ['Ctrl+Alt+V', '스피드 트랩'], ['Ctrl+Alt+I', '세션 정보'], ['Ctrl+Alt+C', '리그 순위 카드'], ['Ctrl+Alt+D', '순위표 자리 드라이버 챔피언십'], ['Ctrl+Alt+K', '순위표 자리 컨스트럭터 챔피언십']]) {
       const tr = el('tr'); const td = el('td'); td.append(el('kbd', null, k)); tr.append(td, el('td', null, d)); t.append(tr);
     }
     keys.append(t);
@@ -363,18 +363,21 @@ const pages = {
   },
   fonts() { return [slotsBox('fonts')]; },
   championship() {
-    const c = settings.championship ??= { finalRound: false, points: '25,18,15,12,10,8,6,4,2,1', standings: [] };
+    const c = settings.championship ??= { finalRound: false, points: '25,18,15,12,10,8,6,4,2,1', standings: [], teams: [], tower: { formation: true, safetyCar: true, driversSec: 12, constructorsSec: 10 } };
+    c.teams ??= []; c.tower ??= { formation: true, safetyCar: true, driversSec: 12, constructorsSec: 10 };
+    const TEAM_CHOICES = [['', '(자동)'], ['mercedes', 'Mercedes'], ['ferrari', 'Ferrari'], ['redbull', 'Red Bull'], ['mclaren', 'McLaren'], ['aston', 'Aston Martin'], ['alpine', 'Alpine'], ['williams', 'Williams'], ['rb', 'Racing Bulls'], ['haas', 'Haas'], ['audi', 'Audi'], ['cadillac', 'Cadillac'], ['sauber', 'Sauber']];
     const box = el('section', 'box');
     box.append(el('h3', null, "LIVE DRIVERS' CHAMPIONSHIP"), el('p', 'note', '레이스 전 리그 순위(이름, 점수)를 넣으면, 레이스 중 지금 순위의 점수를 더한 실시간 순위 카드를 하단 가운데에 띄웁니다 (단축키 Ctrl+Alt+C, 런다운으로 자동). 비추는 드라이버 줄이 흰색으로 강조됩니다. 이름은 중계 이름 또는 성으로 맞춥니다 (드라이버 이름 표를 쓰면 그 이름).'));
     const pts = textInput(c, 'points'); pts.style.width = '320px';
     box.append(field('마지막 라운드 (문장이 WILL FINISH)', checkInput(c, 'finalRound')), field('점수표 (1위부터, 쉼표)', pts));
     const t = el('table', 'sess drivers');
-    const hd = el('tr'); for (const h of ['순위', '이름', '점수', '']) hd.append(el('th', null, h)); t.append(hd);
+    const hd = el('tr'); for (const h of ['순위', '이름', '팀', '점수', '']) hd.append(el('th', null, h)); t.append(hd);
     c.standings.forEach((it, i) => {
       const tr = el('tr');
       const td = (n) => { const x = el('td'); x.append(n); tr.append(x); return x; };
       td(document.createTextNode(String(i + 1)));
       const n = textInput(it, 'name'); n.style.width = '220px'; td(n);
+      it.team ??= ''; td(selectInput(it, 'team', TEAM_CHOICES));
       td(numInput(it, 'points', 0, 9999, 1));
       const del = el('button', 'btn', '삭제'); del.onclick = () => { c.standings.splice(i, 1); saveSettings(); render(); }; td(del);
       t.append(tr);
@@ -393,7 +396,23 @@ const pages = {
     };
     const row = el('div', 'row'); row.append(add, sort, el('span', 'note', 'CSV (이름, 점수):'), file);
     box.append(row);
-    return [box];
+    const tb = el('section', 'box');
+    tb.append(el('h3', null, '컨스트럭터 순위'), el('p', 'note', '비워 두면 위 드라이버 점수를 팀별로 합칩니다 (팀 칸, 없으면 지금 게임에서 같은 이름의 차 팀).'));
+    const tt = el('table', 'sess drivers');
+    const th = el('tr'); for (const h of ['팀', '점수', '']) th.append(el('th', null, h)); tt.append(th);
+    c.teams.forEach((it, i) => {
+      const tr = el('tr'); const td = (n) => { const x = el('td'); x.append(n); tr.append(x); };
+      td(selectInput(it, 'team', TEAM_CHOICES.slice(1))); td(numInput(it, 'points', 0, 9999, 1));
+      const del = el('button', 'btn', '삭제'); del.onclick = () => { c.teams.splice(i, 1); saveSettings(); render(); }; td(del);
+      tt.append(tr);
+    });
+    const addT = el('button', 'btn', '항목 추가'); addT.onclick = () => { if (c.teams.length >= 12) return; c.teams.push({ team: 'mercedes', points: 0 }); saveSettings(); render(); };
+    tb.append(tt, addT);
+    const tw = el('section', 'box');
+    tw.append(el('h3', null, '순위표 자리 챔피언십 표'), el('p', 'note', '순위표가 잠깐 드라이버 → 컨스트럭터 챔피언십 표로 바뀌었다가 돌아옵니다 (2025 상파울루 중계 모양). 손으로 띄우기: Ctrl+Alt+D 드라이버, Ctrl+Alt+K 컨스트럭터. 레이스가 시작되거나 세이프티카가 들어가면 자동 표는 바로 거둡니다.'));
+    tw.append(field('포메이션 랩 때 자동', checkInput(c.tower, 'formation')), field('세이프티카·VSC 때 자동 (나올 때마다 한 번)', checkInput(c.tower, 'safetyCar')),
+      field('드라이버 표 (초)', numInput(c.tower, 'driversSec', 3, 60, 1)), field('컨스트럭터 표 (초)', numInput(c.tower, 'constructorsSec', 3, 60, 1)));
+    return [box, tb, tw];
   },
   driverTable() {
     const list = settings.drivers ??= [];
