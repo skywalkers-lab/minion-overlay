@@ -9,6 +9,7 @@ import {
   encodeParticipants,
   encodeSession,
   encodeSessionHistory,
+  encodeCarTelemetry,
 } from '../src/mock/encode.ts';
 import { SafetyCarStatus, ZoneFlag } from '../src/parser/constants.ts';
 
@@ -146,8 +147,70 @@ test('Motion 패킷: 차별 월드 좌표 (명세 1325바이트, 차 한 대 54�
 test('포맷이나 크기가 명세와 다르면 에러 (추측해서 읽지 않음)', () => {
   const buf = encodeLapData([]);
   const wrongFormat = Buffer.from(buf);
-  wrongFormat.writeUInt16LE(2025, 0);
+  wrongFormat.writeUInt16LE(2024, 0);
   assert.throws(() => parsePacket(wrongFormat), PacketParseError);
+  // 2025 헤더에 2026 크기 → 형식별 크기 검사에서 걸린다
+  const mixed = Buffer.from(buf);
+  mixed.writeUInt16LE(2025, 0);
+  assert.throws(() => parsePacket(mixed), PacketParseError);
   assert.throws(() => parsePacket(buf.subarray(0, 1300)), PacketParseError);
   assert.throws(() => parsePacket(Buffer.alloc(10)), PacketParseError);
+});
+
+test('F1 25 기본(packetFormat 2025): 형식별 크기·22대·필드 배치', () => {
+  const f = { format: 2025 };
+  const session = encodeSession({ ...f, totalLaps: 57, trackLength: 5412, sessionType: 15, trackId: 3, safetyCarStatus: 0, sector2LapDistanceStart: 1700, sector3LapDistanceStart: 3600 });
+  assert.equal(session.length, 753);
+  const s = parsePacket(session);
+  assert.ok(s?.kind === 'session');
+  if (s?.kind === 'session') {
+    assert.equal(s.packet.header.packetFormat, 2025);
+    assert.equal(s.packet.trackLength, 5412);
+    assert.equal(s.packet.sector3LapDistanceStart, 3600);
+  }
+
+  const lap = encodeLapData([{ carPosition: 3, currentLapNum: 9 }], f);
+  assert.equal(lap.length, 1285);
+  const l = parsePacket(lap);
+  assert.ok(l?.kind === 'lapData' && l.packet.lapData.length === 22 && l.packet.lapData[0]!.carPosition === 3);
+
+  const parts = encodeParticipants([{ name: 'VERSTAPPEN', teamId: 2, raceNumber: 1, driverId: 9 }, { name: 'NORRIS', teamId: 8, raceNumber: 4 }], f);
+  assert.equal(parts.length, 1284);
+  const pp = parsePacket(parts);
+  assert.ok(pp?.kind === 'participants');
+  if (pp?.kind === 'participants') {
+    assert.equal(pp.packet.participants.length, 22);
+    assert.equal(pp.packet.participants[0]!.teamId, 2);
+    assert.equal(pp.packet.participants[0]!.driverId, 9);
+    assert.equal(pp.packet.participants[1]!.name, 'NORRIS');
+    assert.equal(pp.packet.participants[1]!.raceNumber, 4);
+  }
+
+  const tel = encodeCarTelemetry([{ speed: 312, throttle: 1, brake: 0, gear: 8, drs: 1 }], f);
+  assert.equal(tel.length, 1352);
+  const t = parsePacket(tel);
+  assert.ok(t?.kind === 'carTelemetry' && t.packet.carTelemetryData.length === 22);
+  if (t?.kind === 'carTelemetry') {
+    assert.equal(t.packet.carTelemetryData[0]!.speed, 312);
+    assert.equal(t.packet.carTelemetryData[0]!.drs, 1);
+  }
+
+  const st = encodeCarStatus([{ visualTyreCompound: 16, tyresAgeLaps: 4, drsAllowed: 1, ersDeployedThisLap: 1e6 }], f);
+  assert.equal(st.length, 1239);
+  const c = parsePacket(st);
+  assert.ok(c?.kind === 'carStatus');
+  if (c?.kind === 'carStatus') {
+    assert.equal(c.packet.carStatusData[0]!.drsAllowed, 1);
+    assert.equal(c.packet.carStatusData[0]!.tyresAgeLaps, 4);
+    assert.equal(c.packet.carStatusData[0]!.ersDeployedThisLap, 1e6);
+    assert.equal(c.packet.carStatusData[0]!.ersDeployLimit, 4e6); // 규정 한도
+  }
+
+  const mo = encodeMotion([{ x: 1, z: 2, yaw: 0.5 }], f);
+  assert.equal(mo.length, 1349);
+  const m = parsePacket(mo);
+  assert.ok(m?.kind === 'motion' && m.packet.carMotionData.length === 22 && m.packet.carMotionData[0]!.yaw === 0.5);
+
+  assert.equal(encodeEvent({ code: 'SCAR', safetyCarType: 1, eventType: 0 }, f).length, 45);
+  assert.equal(encodeSessionHistory({ ...f, carIdx: 0, stints: [] }).length, 1460);
 });

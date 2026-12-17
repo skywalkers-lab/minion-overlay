@@ -1,7 +1,12 @@
 /** F1 25 2026 Season Pack UDP 명세 상수 (Data Output from F1 25: 2026 Season Pack v1.2) */
 
 export const PACKET_FORMAT = 2026;
+/** F1 25 기본 게임(2025 시즌) UDP 형식. DRS 시대 규정, 22대 */
+export const PACKET_FORMAT_2025 = 2025;
+export const SUPPORTED_FORMATS = [PACKET_FORMAT, PACKET_FORMAT_2025] as const;
 export const MAX_CARS = 24;
+/** 형식별 패킷 안의 차 배열 길이 */
+export const CAR_COUNT: Record<number, number> = { 2026: 24, 2025: 22 };
 export const HEADER_SIZE = 29;
 
 export const PacketId = {
@@ -37,6 +42,30 @@ export const PacketSize: Partial<Record<PacketIdValue, number>> = {
   [PacketId.CarStatus]: 1445,
   [PacketId.SessionHistory]: 1460,
 };
+
+/**
+ * F1 25 (packetFormat 2025) 명세 크기. 2026과 다른 점:
+ * 차 22대, Motion g-force가 float, Session은 섹터3 시작 거리에서 끝남(액티브 에어로/DRS 구역 없음),
+ * Participants의 driverId·networkId·teamId가 u8, CarTelemetry 엔진 온도가 u16,
+ * CarStatus에 ersHarvestedLimitPerLap 없음, CarTelemetry2 패킷 없음.
+ */
+export const PacketSize2025: Partial<Record<PacketIdValue, number>> = {
+  [PacketId.Motion]: 1349,
+  [PacketId.Session]: 753,
+  [PacketId.LapData]: 1285,
+  [PacketId.Event]: 45,
+  [PacketId.Participants]: 1284,
+  [PacketId.CarTelemetry]: 1352,
+  [PacketId.CarStatus]: 1239,
+  [PacketId.SessionHistory]: 1460,
+};
+
+export function packetSizes(format: number): Partial<Record<PacketIdValue, number>> {
+  return format === PACKET_FORMAT_2025 ? PacketSize2025 : PacketSize;
+}
+
+/** 2025 규정 ERS 랩당 배치 한도 4 MJ (2025 패킷에는 한도 필드가 없다) */
+export const ERS_DEPLOY_LIMIT_2025 = 4_000_000;
 
 /** Session.m_safetyCarStatus */
 export const SafetyCarStatus = { None: 0, Full: 1, Virtual: 2, FormationLap: 3 } as const;

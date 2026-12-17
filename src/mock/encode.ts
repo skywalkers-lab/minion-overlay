@@ -3,7 +3,7 @@
  * Mock Telemetry와 테스트에서 "게임이 보낸 것과 같은 바이트"를 만들기 위해 사용한다.
  */
 import { BinaryWriter } from '../parser/reader.ts';
-import { MAX_CARS, PACKET_FORMAT, PacketId, PacketSize } from '../parser/constants.ts';
+import { CAR_COUNT, PACKET_FORMAT, PACKET_FORMAT_2025, PacketId, packetSizes } from '../parser/constants.ts';
 import type { EventDetails, LapData, MarshalZone, ParticipantData } from '../parser/types.ts';
 
 export interface HeaderInput {
@@ -11,10 +11,16 @@ export interface HeaderInput {
   sessionTime?: number;
   frameIdentifier?: number;
   playerCarIndex?: number;
+  /** m_packetFormat. 기본 2026. 2025면 F1 25 기본 게임 배치(22대)로 쓴다 */
+  format?: number;
 }
 
+const fmtOf = (h: HeaderInput): number => h.format ?? PACKET_FORMAT;
+const carsOf = (h: HeaderInput): number => CAR_COUNT[fmtOf(h)] ?? 24;
+const is2025 = (h: HeaderInput): boolean => fmtOf(h) === PACKET_FORMAT_2025;
+
 function writeHeader(w: BinaryWriter, packetId: number, h: HeaderInput): void {
-  w.u16(PACKET_FORMAT).u8(25).u8(1).u8(0).u8(1).u8(packetId);
+  w.u16(fmtOf(h)).u8(25).u8(1).u8(0).u8(1).u8(packetId);
   w.u64(h.sessionUID ?? 1n);
   w.f32(h.sessionTime ?? 0);
   w.u32(h.frameIdentifier ?? 0);
@@ -29,8 +35,9 @@ function writeMinutesMs(w: BinaryWriter, ms: number): void {
   w.u8(minutes);
 }
 
-function size(id: number): number {
-  const s = PacketSize[id as keyof typeof PacketSize];
+function size(id: number, h: HeaderInput = {}): number {
+  const sizes = packetSizes(fmtOf(h));
+  const s = sizes[id as keyof typeof sizes];
   if (s === undefined) throw new Error(`no size for packet ${id}`);
   return s;
 }
@@ -51,7 +58,7 @@ export interface SessionInput extends HeaderInput {
 }
 
 export function encodeSession(s: SessionInput): Buffer {
-  const w = new BinaryWriter(size(PacketId.Session));
+  const w = new BinaryWriter(size(PacketId.Session, s));
   writeHeader(w, PacketId.Session, s);
   w.u8(0).i8(30).i8(20).u8(s.totalLaps).u16(s.trackLength).u8(s.sessionType).i8(s.trackId).u8(0);
   w.u16(s.sessionTimeLeft ?? 3600).u16(s.sessionDuration ?? 7200).u8(80).u8(0).u8(0).u8(255).u8(0);
@@ -106,9 +113,9 @@ export function emptyLapData(): LapData {
 }
 
 export function encodeLapData(cars: Partial<LapData>[], h: HeaderInput = {}): Buffer {
-  const w = new BinaryWriter(size(PacketId.LapData));
+  const w = new BinaryWriter(size(PacketId.LapData, h));
   writeHeader(w, PacketId.LapData, h);
-  for (let i = 0; i < MAX_CARS; i++) {
+  for (let i = 0; i < carsOf(h); i++) {
     const d = { ...emptyLapData(), ...(cars[i] ?? {}) };
     w.u32(d.lastLapTimeInMS).u32(d.currentLapTimeInMS);
     writeMinutesMs(w, d.sector1TimeInMS);
@@ -131,12 +138,13 @@ export type ParticipantInput = Pick<ParticipantData, 'name' | 'teamId' | 'raceNu
   Partial<Pick<ParticipantData, 'driverId' | 'aiControlled' | 'nationality'>>;
 
 export function encodeParticipants(list: ParticipantInput[], h: HeaderInput = {}): Buffer {
-  const w = new BinaryWriter(size(PacketId.Participants));
+  const w = new BinaryWriter(size(PacketId.Participants, h));
   writeHeader(w, PacketId.Participants, h);
   w.u8(list.length);
-  for (let i = 0; i < MAX_CARS; i++) {
+  for (let i = 0; i < carsOf(h); i++) {
     const p = list[i];
-    w.u8(p?.aiControlled ?? 1).u16(p?.driverId ?? 0).u16(0).u16(p?.teamId ?? 0).u8(0);
+    if (is2025(h)) w.u8(p?.aiControlled ?? 1).u8(p?.driverId ?? 0).u8(0).u8(p?.teamId ?? 0).u8(0);
+    else w.u8(p?.aiControlled ?? 1).u16(p?.driverId ?? 0).u16(0).u16(p?.teamId ?? 0).u8(0);
     w.u8(p?.raceNumber ?? 0).u8(p?.nationality ?? 0).cstring(p?.name ?? '', 32);
     w.u8(1).u8(1).u16(0).u8(1).u8(0).skip(12);
   }
@@ -152,6 +160,7 @@ export interface CarStatusInput {
   ersHarvestedThisLapMGUK?: number;
   ersDeployLimit?: number;
   ersDeployedThisLap?: number;
+  drsAllowed?: number;
 }
 
 export interface CarTelemetryInput {
@@ -166,12 +175,12 @@ export interface CarTelemetryInput {
 /** Motion: 위치 x·z와 진행 방향만 채운다 */
 export interface MotionInput { x: number; y?: number; z: number; yaw?: number }
 export function encodeMotion(list: MotionInput[], h: HeaderInput = {}): Buffer {
-  const w = new BinaryWriter(size(PacketId.Motion));
+  const w = new BinaryWriter(size(PacketId.Motion, h));
   writeHeader(w, PacketId.Motion, h);
-  for (let i = 0; i < MAX_CARS; i++) {
+  for (let i = 0; i < carsOf(h); i++) {
     const c = list[i];
     w.f32(c?.x ?? 0).f32(c?.y ?? 0).f32(c?.z ?? 0);
-    w.skip(3 * 4 + 6 * 2 + 3 * 2);
+    w.skip(3 * 4 + 6 * 2 + (is2025(h) ? 3 * 4 : 3 * 2));
     w.f32(c?.yaw ?? 0).skip(2 * 4);
   }
   return w.buf;
@@ -184,9 +193,9 @@ export interface CarTelemetry2Input {
 }
 
 export function encodeCarTelemetry2(list: CarTelemetry2Input[], h: HeaderInput = {}): Buffer {
-  const w = new BinaryWriter(size(PacketId.CarTelemetry2));
+  const w = new BinaryWriter(size(PacketId.CarTelemetry2, h));
   writeHeader(w, PacketId.CarTelemetry2, h);
-  for (let i = 0; i < MAX_CARS; i++) {
+  for (let i = 0; i < carsOf(h); i++) {
     const c = list[i];
     w.u8(c?.activeAeroMode ?? 0).u8(1).u16(0).u8(c?.overtakeAvailable ?? 0).u8(c?.overtakeActive ?? 0).u16(0).u8(c ? 1 : 0).u8(0);
   }
@@ -194,26 +203,28 @@ export function encodeCarTelemetry2(list: CarTelemetry2Input[], h: HeaderInput =
 }
 
 export function encodeCarTelemetry(list: CarTelemetryInput[], h: HeaderInput = {}): Buffer {
-  const w = new BinaryWriter(size(PacketId.CarTelemetry));
+  const w = new BinaryWriter(size(PacketId.CarTelemetry, h));
   writeHeader(w, PacketId.CarTelemetry, h);
-  for (let i = 0; i < MAX_CARS; i++) {
+  for (let i = 0; i < carsOf(h); i++) {
     const c = list[i];
     w.u16(Math.round(c?.speed ?? 0)).f32(c?.throttle ?? 0).f32(0).f32(c?.brake ?? 0).u8(0).i8(c?.gear ?? 0);
     w.u16(c?.engineRPM ?? 0).u8(c?.drs ?? 0).u8(0).u16(0);
-    w.skip(8).skip(8).u8(0).skip(16).skip(4);
+    w.skip(8).skip(8).skip(is2025(h) ? 2 : 1).skip(16).skip(4);
   }
   w.u8(255).u8(255).i8(0);
   return w.buf;
 }
 
 export function encodeCarStatus(list: CarStatusInput[], h: HeaderInput = {}): Buffer {
-  const w = new BinaryWriter(size(PacketId.CarStatus));
+  const w = new BinaryWriter(size(PacketId.CarStatus, h));
   writeHeader(w, PacketId.CarStatus, h);
-  for (let i = 0; i < MAX_CARS; i++) {
+  for (let i = 0; i < carsOf(h); i++) {
     const c = list[i];
-    w.skip(5).skip(12).skip(4).u8(8).u8(0).u16(0);
+    w.skip(5).skip(12).skip(4).u8(8).u8(c?.drsAllowed ?? 0).u16(0);
     w.u8(c?.actualTyreCompound ?? 0).u8(c?.visualTyreCompound ?? 0).u8(c?.tyresAgeLaps ?? 0).i8(0);
-    w.skip(8).f32(c?.ersStoreEnergy ?? 0).u8(c?.ersDeployMode ?? 0).f32(c?.ersHarvestedThisLapMGUK ?? 0).f32(0).f32(c?.ersDeployLimit ?? 0).f32(c?.ersDeployedThisLap ?? 0).u8(0);
+    w.skip(8).f32(c?.ersStoreEnergy ?? 0).u8(c?.ersDeployMode ?? 0).f32(c?.ersHarvestedThisLapMGUK ?? 0).f32(0);
+    if (!is2025(h)) w.f32(c?.ersDeployLimit ?? 0); // 2025에는 한도 필드가 없다
+    w.f32(c?.ersDeployedThisLap ?? 0).u8(0);
   }
   return w.buf;
 }
@@ -240,7 +251,7 @@ export interface SessionHistoryInput extends HeaderInput {
 }
 
 export function encodeSessionHistory(s: SessionHistoryInput): Buffer {
-  const w = new BinaryWriter(size(PacketId.SessionHistory));
+  const w = new BinaryWriter(size(PacketId.SessionHistory, s));
   writeHeader(w, PacketId.SessionHistory, s);
   const laps: LapHistoryInput[] = s.laps ?? (s.lapTimesMs ?? []).map((lapMs) => ({ lapMs, s1: 0, s2: 0, s3: 0 }));
   w.u8(s.carIdx).u8(laps.length).u8(s.stints.length);
@@ -261,7 +272,7 @@ export function encodeSessionHistory(s: SessionHistoryInput): Buffer {
 }
 
 export function encodeEvent(e: EventDetails, h: HeaderInput = {}): Buffer {
-  const w = new BinaryWriter(size(PacketId.Event));
+  const w = new BinaryWriter(size(PacketId.Event, h));
   writeHeader(w, PacketId.Event, h);
   const code = e.code === 'UNKNOWN' ? e.raw : e.code;
   w.buf.write(code.padEnd(4).slice(0, 4), w.position, 'ascii');
