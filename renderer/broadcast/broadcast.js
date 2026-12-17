@@ -365,8 +365,96 @@ function setTowerVisible(on, rowCount) {
     towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro'), q ? 2500 : 1800); // 레이스: 마지막 순위 열이 102f에 자리잡음
   } else {
     tower.classList.add('outro');
+    towerGoneAt = performance.now() + 1470;
     towerTimer = setTimeout(() => { tower.hidden = true; tower.classList.remove('outro'); }, 1470);
   }
+}
+let towerGoneAt = 0;
+
+// 순위표 자리 챔피언십 표 (2025 상파울루 P2 실측, F1_2026_Brazil_Practice2_Full 1081–1146s)
+// 등장: 보통 순위표 등장과 같은 짜임 (로고 → 빨간 헤더가 식음 → 제목 +30f → 빨간 사선 두 줄과 함께 빈 판이 12f 동안 내려옴 +46f
+//   → 행이 아래에서 위로 말려 올라옴 +60..+92f → 1위 빨간 칸 +100f). 퇴장: 통째로 7f 페이드, 미끄러짐 없음.
+// 보통 순위표는 먼저 퇴장(1.47s)한 뒤 표가 나오고, 표가 다 빠진 뒤에 보통 등장으로 돌아온다. 표 사이 빈 시간은 엔진(gap)이 정한다.
+const CT_FADE = 117, CT_H = 838; // 행 영역 y195–1033 (드라이버 24행 34.9px, 컨스트럭터 11행 76.2px)
+// 이름 한 줄은 147px까지 (HULKENBERG·RACING BULLS·ASTON MARTIN이 모두 147px로 눌려 있음). 컨스트럭터는 160px 폭에서 단어로 줄을 나눈 뒤 줄마다 누른다
+const CT_LINE_MAX = 147, CT_WRAP = 160, CT_FONT = '700 19.5px Display';
+let ctFontOk = false, ctCtx = null;
+function ctLines(text) {
+  if (!ctCtx) ctCtx = document.createElement('canvas').getContext('2d');
+  ctCtx.font = CT_FONT;
+  const out = [];
+  for (const w of text.split(/\s+/)) {
+    const cur = out[out.length - 1];
+    if (cur != null && ctCtx.measureText(`${cur} ${w}`).width <= CT_WRAP) out[out.length - 1] = `${cur} ${w}`; else out.push(w);
+  }
+  return out;
+}
+function setCtName(code, text, multi) {
+  code.textContent = '';
+  for (const line of text.includes('\n') ? text.split('\n') : multi ? ctLines(text) : [text]) { const sp = el('span', 'ln', line); code.append(sp); squeeze(sp, CT_LINE_MAX); }
+}
+let ctEl = null, ctKind = '', ctKey = '', ctClearAt = 0;
+function champRowsKey(c) { let n = 0; for (const v of teamLogoOk.values()) if (v) n++; return JSON.stringify(c.rows) + n; }
+function fillChampRows(ol, c) {
+  ol.textContent = '';
+  const n = Math.max(1, c.rows.length);
+  const rowH = CT_H / n;
+  c.rows.forEach((r, i) => {
+    const li = el('li', `row ct-row${r.position === 1 ? ' p1' : ''}`);
+    li.style.top = `${i * rowH}px`; li.style.height = `${rowH}px`; li.style.setProperty('--i', i);
+    const team = el('span', 'team');
+    if (r.teamKey) probeTeamLogo(r.teamKey);
+    if (r.teamKey && teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; team.append(im); }
+    else if (r.teamColor) { const ch = el('i', 'chip'); ch.style.background = r.teamColor; team.append(ch); }
+    const code = el('span', 'code');
+    setCtName(code, r.name, c.kind === 'constructors');
+    li.append(el('span', 'pos', String(r.position)), team, code, el('span', 'val', r.points));
+    ol.append(li);
+  });
+  // 글꼴이 늦게 붙으면 줄 나눔을 다시 (행은 그대로 두어 등장 애니메이션이 끊기지 않게)
+  if (!ctFontOk && c.kind === 'constructors') document.fonts?.load(CT_FONT).then(() => {
+    ctFontOk = true;
+    [...ol.querySelectorAll('.code')].forEach((code, i) => { if (c.rows[i]) setCtName(code, c.rows[i].name, true); });
+  });
+}
+function buildChampTower(c) {
+  const sec = el('section', `tower champ-tower ct-${c.kind} intro`);
+  sec.setAttribute('data-mbg-group', '');
+  const brand = $('tower').querySelector('.brand').cloneNode(true);
+  brand.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+  brand.querySelectorAll('.mbg').forEach((n) => n.remove());
+  brand.classList.remove('mbg-host');
+  const title = el('div', 'ct-title');
+  for (const line of c.title) title.append(el('span', '', line));
+  const ol = el('ol', 'rows ct-rows');
+  fillChampRows(ol, c);
+  sec.append(brand, title, ol);
+  sec.style.setProperty('--rows-h', `${CT_H}px`);
+  sec.style.setProperty('--n', c.rows.length);
+  // 배치 설정(옮기기·크기)은 순위표와 같게
+  const tw = $('tower'); sec.style.translate = tw.style.translate; sec.style.scale = tw.style.scale; sec.style.transformOrigin = tw.style.transformOrigin;
+  sec.classList.toggle('layout-off', tw.classList.contains('layout-off'));
+  tw.after(sec);
+  return sec;
+}
+/** 이번 프레임에 보통 순위표를 내려야 하는지 */
+function champTowerStep(c, now) {
+  const want = c && c.kind !== 'gap' && c.rows.length ? c : null;
+  if (ctEl && (!want || want.kind !== ctKind)) {
+    const old = ctEl; ctEl = null; ctKind = '';
+    old.classList.remove('intro'); old.classList.add('ct-out');
+    setTimeout(() => old.remove(), CT_FADE + 30);
+    ctClearAt = now + CT_FADE;
+  }
+  if (want && !ctEl && now >= ctClearAt && now >= towerGoneAt && !towerShown) {
+    ctEl = buildChampTower(want); ctKind = want.kind; ctKey = champRowsKey(want);
+    const e = ctEl; setTimeout(() => e.classList.remove('intro'), 2200);
+  } else if (want && ctEl) {
+    const k = champRowsKey(want);
+    // 등장 중에는 다시 그리지 않는다 (새 행은 애니메이션을 처음부터 다시 돈다). 로고가 늦게 붙으면 등장 뒤에 바꾼다
+    if (k !== ctKey && !ctEl.classList.contains('intro')) { ctKey = k; fillChampRows(ctEl.querySelector('.ct-rows'), want); }
+  }
+  return !!c || now < ctClearAt;
 }
 
 // 선두 배틀 단계 (08_battle_tower, 진입·해제 각 72f)
@@ -409,8 +497,9 @@ function render(vm) {
   if (t.battle && bp.bt !== t.battle) t = { ...t, battle: null, modeTitle: (t.battle.from ?? 0) === 0 ? null : t.modeTitle };
   const tower = $('tower');
   lastTowerClock = t.clock;
-  setTowerVisible(!!t.visible, t.rows.length);
-  if (!t.visible) {
+  const champHold = champTowerStep(t.visible ? t.champ ?? null : null, performance.now());
+  setTowerVisible(!!t.visible && !champHold, t.rows.length);
+  if (!t.visible || champHold) {
     // 퇴장 중에도 나머지 그래픽은 그린다
     renderOthers(vm);
     return;
@@ -1653,7 +1742,7 @@ function renderLastLap(v) {
 let chCur = null;
 function renderChampionship(v) {
   const layer = $('championship');
-  if (chCur && (!v || v.id !== chCur.id)) { const old = chCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); chCur = null; }
+  if (chCur && (!v || v.id !== chCur.id)) { const old = chCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 180); chCur = null; }
   if (!v) return;
   if (chCur) return;
   const root = el('div', 'ch');
@@ -1673,8 +1762,12 @@ function renderChampionship(v) {
   if (v.focus.number !== null) ph.append(el('span', 'ch-num', String(v.focus.number)));
   { const im = el('img'); im.onerror = () => im.remove(); im.src = `/assets/drivers/${encodeURIComponent(v.focus.photoName)}.png`; ph.append(im); }
   const side = el('div', 'ch-side');
-  const say = el('p', 'ch-say'); for (const l of v.lines ?? [v.sentence]) say.append(el('span', null, l));
-  side.append(el('span', 'ch-asit', 'AS IT STANDS'), say);
+  // 아부다비 5273s 실측: AS IT STANDS는 +16f부터 4.4f에 한 글자, 노란 문장은 +54f부터 2.5f에 한 글자 (줄바꿈도 한 글자), 새 글자는 3f에 걸쳐 밝아짐
+  const type = (into, text, startF, perF, n0 = 0) => { [...text].forEach((ch, i) => { const c = el('i', 'ch-c', ch); c.style.animationDelay = `${((startF + (n0 + i) * perF) * 1000 / 60).toFixed(0)}ms`; into.append(c); }); return n0 + text.length + 1; };
+  const say = el('p', 'ch-say'); let n = 0;
+  for (const l of v.lines ?? [v.sentence]) { const sp = el('span'); n = type(sp, l, 54, 2.5, n); say.append(sp); }
+  const asit = el('span', 'ch-asit'); type(asit, 'AS IT STANDS', 16, 4.4);
+  side.append(asit, say);
   root.append(ph, side);
   layer.append(root);
   chCur = { id: v.id, el: root };

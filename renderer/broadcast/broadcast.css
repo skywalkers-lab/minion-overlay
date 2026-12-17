@@ -1625,8 +1625,40 @@ body.has-timing-sponsor .ll-tag { display: flex; }
 
 /* ───────── LIVE DRIVERS' CHAMPIONSHIP (2025 아부다비 1164s: 871×174, 머리 37 + 줄 34×4, 흰 줄 = 비추는 드라이버) ───────── */
 .ch-layer { position: absolute; left: 525px; top: 860px; width: 871px; height: 174px; }
-.ch { position: absolute; inset: 0; background: #23242d; color: #ecebf0; overflow: hidden; animation: tb-flip 300ms linear both; }
-.ch.leaving { animation: fade-out 200ms linear forwards; }
+.ch { position: absolute; inset: 0; background: #23242d; color: #ecebf0; overflow: hidden; --f: 16.667ms;
+  animation: ch-clip calc(28 * var(--f)) linear both, ch-op calc(27 * var(--f)) linear both; }
+/* 등장 (2026 아부다비 레이스 5273.23s = 0f, 60fps):
+   0–18f 얇은 '/' 사선 띠가 카드 가운데에서 좌우로 넓어짐 (중간 폭 0 → 12 → 75 → 155 → 208 → 315 → 381px, 사선 110px), 판은 반투명에서 +27f 불투명
+   18–28f 왼쪽 아래·오른쪽 위는 그대로, 나머지 두 모서리가 펴지며 직사각형. 그동안 판은 어두운 빨강 (색만 바뀌고 밝기는 판 그대로) → 28–36f 남색
+   행 묶음은 +16f에 40px 아래에서 70f 동안 감속하며 올라옴 (P4는 아래 가장자리에서 들어옴), 점수 +28f부터 12f 왼쪽→오른쪽 와이프, 사진 +22f 6f 와이프 */
+@keyframes ch-clip {
+  0% { clip-path: polygon(490.5px 0, 490.5px 0, 380.5px 174px, 380.5px 174px); }
+  14.29% { clip-path: polygon(478.5px 0, 502.5px 0, 392.5px 174px, 368.5px 174px); }
+  28.57% { clip-path: polygon(415.5px 0, 565.5px 0, 455.5px 174px, 305.5px 174px); }
+  42.86% { clip-path: polygon(335.5px 0, 645.5px 0, 535.5px 174px, 225.5px 174px); }
+  50% { clip-path: polygon(282.5px 0, 698.5px 0, 588.5px 174px, 172.5px 174px); }
+  57.14% { clip-path: polygon(175.5px 0, 805.5px 0, 695.5px 174px, 65.5px 174px); }
+  64.29% { clip-path: polygon(109.5px 0, 871.5px 0, 761.5px 174px, 0 174px); }
+  100% { clip-path: polygon(0 0, 871px 0, 871px 174px, 0 174px); }
+}
+@keyframes ch-op { 0% { opacity: .05; } 51.9% { opacity: .45; } 81.5% { opacity: .85; } 100% { opacity: 1; } }
+.ch::after { content: ''; position: absolute; inset: 0; z-index: 9; pointer-events: none; background: rgb(160, 100, 106); mix-blend-mode: color; /* 실측 f36–42 (71,26,31)→(57,28,33): 채도 낮은 어두운 빨강 (color 섞기는 판 밝기 그대로, 이 색의 색차만 얹음) */
+  animation: ch-red calc(36 * var(--f)) linear both; }
+@keyframes ch-red { 0%, 77.8% { opacity: 1; } 100% { opacity: 0; } }
+.ch-row { animation: ch-rise calc(70 * var(--f)) linear both, fade-in calc(6 * var(--f)) linear both; animation-delay: calc(16 * var(--f)); }
+/* 흰 강조 줄은 왼쪽에서 오른쪽으로 늘어남 (카드 기준 오른쪽 끝 +18f 275px → +22f 319 → +26f 371 → +30f 405 → +36f 441 → +56f 495) */
+.ch-row.focus { background: linear-gradient(#eeebe8, #eeebe8) 0 0 / 495px 100% no-repeat; animation: ch-rise calc(70 * var(--f)) linear both, fade-in calc(6 * var(--f)) linear both, ch-bar calc(40 * var(--f)) linear both; animation-delay: calc(16 * var(--f)); }
+@keyframes ch-bar { 0% { background-size: 250px 100%; } 5% { background-size: 275px 100%; } 15% { background-size: 319px 100%; } 25% { background-size: 371px 100%; } 35% { background-size: 405px 100%; } 50% { background-size: 441px 100%; } 75% { background-size: 478px 100%; } 100% { background-size: 495px 100%; } }
+@keyframes ch-rise { 0% { transform: translateY(40px); } 14.3% { transform: translateY(29px); } 28.6% { transform: translateY(19px); } 42.9% { transform: translateY(13px); }
+  57.1% { transform: translateY(7px); } 71.4% { transform: translateY(3px); } 85.7% { transform: translateY(1px); } 100% { transform: none; } }
+.ch-total { animation: ch-wipe calc(12 * var(--f)) linear both; animation-delay: calc(28 * var(--f)); }
+.ch-gain { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(150 * var(--f)); } /* 추정: 중계는 카드가 떠 있는 동안 나중에 생김 (정확한 시점 미측정) */
+@keyframes ch-wipe { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px 0 -4px 0); } }
+.ch-photo { animation: ch-wipe calc(6 * var(--f)) linear both; animation-delay: calc(22 * var(--f)); }
+.ch-c { font-style: normal; animation: fade-in calc(3 * var(--f)) linear both; }
+/* 퇴장 (5282.75s): 흰 강조 줄이 먼저 회색으로 1f → 카드 통째로 7f 디졸브, 미끄러짐·사선 없음 */
+.ch.leaving { animation: fade-out calc(7 * var(--f)) linear var(--f) forwards; }
+.ch.leaving .ch-row.focus, .ch.leaving .ch-row.focus .ch-pos { background: #8e8c90; animation: none; }
 .ch-head { position: absolute; left: 0; top: 0; width: 497px; height: 37px; background: #25232f; }
 .ch-head > span, .ch-side > .ch-asit { position: absolute; top: 18px; transform: translateY(-50%); font-weight: 400; font-size: 20px; line-height: 1; white-space: nowrap; letter-spacing: .005em; }
 .ch-title { left: 12px; transform: translateY(-50%) scaleX(.969) !important; transform-origin: 0 50%; } /* x 539–880, 대문자 높이 870–884 */
@@ -1640,7 +1672,7 @@ body.has-timing-sponsor .ll-tag { display: flex; }
 .ch-gain { left: 358px; transform: translate(-50%, calc(-50% + var(--chy, 1px))) !important; font-family: 'Position', 'Display'; font-weight: 700; font-size: var(--chn, 20px); } /* 가운데 x 885 (+25·+8·+12 모두) */
 .ch-total { left: 447px; transform: translate(-50%, calc(-50% + var(--chy, 1px))) !important; font-family: 'Position', 'Display'; font-weight: 700; font-size: var(--chn, 20px); } /* 가운데 x 974 */
 .ch-row { --chn: 22px; }
-.ch-row.focus { background: #eeebe8; color: #15141a; --chn: 24.5px; --chy: 2px; }
+.ch-row.focus { color: #15141a; --chn: 24.5px; --chy: 2px; }
 /* 강조 줄만 글자가 크다 (실측 RUSSELL 102px·+12 40px), 나머지 줄은 가로로 좁게 (ANTONELLI 122px, +25 36px) */
 .ch-row:not(.focus) > .ch-name { transform: translateY(-50%) scaleX(.89); transform-origin: 0 50%; }
 
@@ -1652,3 +1684,45 @@ body.has-timing-sponsor .ll-tag { display: flex; }
 .ch-side > .ch-asit { left: 50%; transform: translate(-50%, -50%) scaleX(.88); } /* x 1213–1349 */
 .ch-say { position: absolute; left: 0; right: 0; top: 48px; margin: 0; text-align: center; color: #e4ec66; font-weight: 700; font-size: 20.5px; line-height: 24.5px; letter-spacing: .005em; }
 .ch-say > span { display: block; white-space: nowrap; transform: scaleX(.92); } /* CHAMPIONSHIP x 1192–1369 */
+
+/* 순위표 자리 챔피언십 표 (2025 상파울루 P2 1100s·1135s 실측, 1920×1080)
+   머리 y44–128 (F1 로고·FIA), 밝은 선 129–130, 제목 칸 131–190 #191821 (두 줄 가운데 y150.5/175.5, 대문자 15px),
+   빨간 선 191–194, 행 영역 195–1029 (x92–381: 순위 92–128, 로고 중심 145, 이름 168부터, 점수 가운데 359).
+   드라이버 24행 = 34.75px, 컨스트럭터 11행 = 75.8px (행 높이 = 834 / 행 수). 컨스트럭터 이름은 여러 줄(줄 간격 20.5), 첫 줄이 행 위 +21 */
+.champ-tower { --accent: #f2150a; z-index: 2; }
+.champ-tower .brand { height: 85px; background: linear-gradient(180deg, #2a2830 0, #26252e 30%, #201f29 70%, #1d1c25 100%); } /* 실측: 이 중계의 머리는 보통 순위표 렌더보다 어둡다 (42,39,43 → 29,28,37) */
+.champ-tower .ct-title { position: relative; border-top: 2px solid #4b4a52; border-bottom: 4px solid var(--accent); background: #191821;
+  display: flex; flex-direction: column; align-items: center; padding-top: 8px; box-sizing: content-box; height: 52px;
+  font-weight: 700; font-size: 21px; line-height: 25px; white-space: nowrap; }
+.champ-tower .ct-title span { display: block; transform: scaleX(.93); } /* CHAMPIONSHIP 180px */
+.champ-tower .ct-rows { height: 838px; width: 245px; }
+.champ-tower .row.ct-row { width: 289px; display: block; border-top: 0; transition: none; font-size: 19.5px; }
+.champ-tower .ct-row > * { position: absolute; top: 0; height: 100%; display: flex; align-items: center; }
+.ct-row .pos { left: 0; width: 36px; justify-content: center; padding: 3px 0 0; box-sizing: border-box; }
+.ct-row .team { left: 36px; width: 34px; justify-content: center; }
+.ct-row .team img { max-width: 30px; max-height: 22px; object-fit: contain; }
+.ct-row .team .chip { width: 20px; height: 16px; transform: skewX(-18deg); border-radius: 2px; }
+.ct-row .code { left: 76px; width: 165px; font-weight: 700; padding-top: 2px; white-space: nowrap; }
+.ct-row .val { left: 245px; width: 44px; justify-content: center; font-family: 'Position', 'Display', sans-serif; font-weight: 400; font-size: 20px; padding-top: 2px; transform: none; margin: 0; letter-spacing: 1.5px; text-indent: 1.5px; } /* 380 = 36px 폭 */
+/* 컨스트럭터: 행 위쪽 43px 칸에 순위·로고·점수, 이름은 그 줄에서 시작해 여러 줄로 */
+.ct-constructors .ct-row > * { height: 43px; }
+.ct-constructors .ct-row .code { font-size: 19px; height: auto; display: block; top: 10.5px; line-height: 20.5px; white-space: normal; width: 152px; }
+.champ-tower.intro .ct-title { animation: tw-title calc(9 * var(--f)) var(--out) both; }
+/* 등장 (tA, 로고 첫 화소 f12 = 우리 0f): 빨간 머리 +6..+32 유지 후 +44까지 식음, 제목 +24..+32, 빈 판 +43..+60 거의 일정한 속도로 내려옴,
+   빨간 사선 띠 윗끝 +52..+78, 목록은 위(머리 뒤)에서 아래로 내려오며 꼴찌부터 보임 +59..+95 (감속), 순위 숫자는 4.5f 늦게 따라옴,
+   1위 빨간 칸 +100, 점수 열(바깥 띠째) +100부터 14f 페이드 (f119에 반쯤 보임) */
+.champ-tower.intro .brand::after { animation: ct-cool calc(44 * var(--f)) linear both; }
+@keyframes ct-cool { 0%, 13% { opacity: 0; } 14%, 73% { opacity: 1; } 100% { opacity: 0; } }
+.champ-tower.intro .ct-title { animation-delay: calc(24 * var(--f)); }
+.champ-tower.intro .rows { animation: tw-drop calc(17 * var(--f)) cubic-bezier(.3, .1, .7, .9) both; animation-delay: calc(43 * var(--f)); }
+.champ-tower.intro .rows::before { animation-duration: calc(26 * var(--f)); animation-delay: calc(52 * var(--f)); }
+.champ-tower.intro .row > * { animation: ct-reel calc(36 * var(--f)) var(--reel) both; animation-delay: calc(59 * var(--f)); }
+.champ-tower.intro .row > .pos { animation-delay: calc(63.5 * var(--f)); }
+@keyframes ct-reel { from { transform: translateY(calc(-1 * var(--rows-h, 838px))); } to { transform: none; } }
+.champ-tower.intro .row.p1 > .pos { animation: ct-reel calc(36 * var(--f)) var(--reel) both, p1-fill calc(100 * var(--f)) linear both; animation-delay: calc(63.5 * var(--f)), 0ms; }
+.champ-tower.intro .rows::after, .champ-tower.intro .row > .val { animation: fade-in calc(14 * var(--f)) linear both; animation-delay: calc(100 * var(--f)); }
+.champ-tower .ct-rows::after { content: ''; position: absolute; z-index: -1; left: 245px; top: 0; width: 44px; height: 100%; background: var(--panel); }
+.champ-tower.ct-out { animation: fade-out 117ms linear both; } /* 실측: 7f 통째로 페이드 */
+.ct-row .code .ln { display: inline-block; white-space: nowrap; }
+.ct-constructors .ct-row .code .ln { display: block; width: max-content; }
+.ct-constructors .ct-title span:first-child { transform: scaleX(.98); } /* CONSTRUCTORS' 192px */

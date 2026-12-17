@@ -92,10 +92,11 @@ export interface TowerFeatureVM {
 
 /** 순위표 자리 챔피언십 표 (championTower.ts, 2025 상파울루 P2 실측) */
 export interface ChampTowerVM {
-  kind: 'drivers' | 'constructors';
+  /** gap = 두 표 사이 순위표가 빈 시간 (중계 실측 7.6s, 렌더러는 아무것도 그리지 않음) */
+  kind: 'drivers' | 'constructors' | 'gap';
   /** 두 줄 제목 ["DRIVERS'", 'CHAMPIONSHIP'] */
   title: string[];
-  rows: { position: number; name: string; teamKey: string | null; points: string }[];
+  rows: { position: number; name: string; teamKey: string | null; teamColor: string | null; points: string }[];
 }
 
 /** LIVE DRIVERS' CHAMPIONSHIP 카드 (championship.ts, 아부다비 1164s 실측) */

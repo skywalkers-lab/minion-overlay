@@ -14,19 +14,22 @@ function at(t: number, sc: number) {
     encodeLapData([{ carPosition: 1, currentLapNum: 1, resultStatus: ResultStatus.Active }, { carPosition: 2, currentLapNum: 1, resultStatus: ResultStatus.Active }], { sessionTime: t })];
 }
 
-test('챔피언십 표: 포메이션 랩 8초 뒤 드라이버 → 컨스트럭터, 출발하면 바로 거둠', () => {
+test('챔피언십 표: 포메이션 랩 8초 뒤 드라이버 → (빈 7.6초) → 컨스트럭터, 출발하면 바로 거둠', () => {
   const s = newState(); const d = new ChampTowerDirector();
   feed(s, ...at(100, SafetyCarStatus.FormationLap)); assert.equal(d.build(s, SET), null);
   feed(s, ...at(109, SafetyCarStatus.FormationLap));
   const v = d.build(s, SET)!;
   assert.equal(v.kind, 'drivers');
   assert.deepEqual(v.rows.map((r) => `${r.position} ${r.name} ${r.teamKey} ${r.points}`), ['1 ANTONELLI mercedes 380', '2 HAMILTON ferrari 259', '3 RUSSELL mercedes 250']);
+  // 두 표 사이 7.6초는 순위표가 빈다 (상파울루 P2 실측)
   feed(s, ...at(109 + 12.5, SafetyCarStatus.FormationLap));
+  assert.equal(d.build(s, SET)!.kind, 'gap');
+  feed(s, ...at(109 + 12 + 7.6 + 0.5, SafetyCarStatus.FormationLap));
   assert.equal(d.build(s, SET)!.kind, 'constructors');
-  feed(s, ...at(125, SafetyCarStatus.None));
+  feed(s, ...at(133, SafetyCarStatus.None));
   assert.equal(d.build(s, SET), null);
   // 같은 세션에서 포메이션 랩은 한 번만
-  feed(s, ...at(130, SafetyCarStatus.FormationLap)); feed(s, ...at(140, SafetyCarStatus.FormationLap));
+  feed(s, ...at(135, SafetyCarStatus.FormationLap)); feed(s, ...at(145, SafetyCarStatus.FormationLap));
   assert.equal(d.build(s, SET), null);
 });
 
