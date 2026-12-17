@@ -90,6 +90,19 @@ export interface TowerFeatureVM {
   reason: 'highlight' | 'onboard' | 'pole' | 'p1' | 'escape';
 }
 
+/** LIVE DRIVERS' CHAMPIONSHIP 카드 (championship.ts, 아부다비 1164s 실측) */
+export interface ChampionshipVM {
+  id: number;
+  rows: { position: number; lastName: string; teamKey: string | null; teamColor: string | null; gain: string; total: string; focus: boolean }[];
+  focus: { lastName: string; photoName: string; number: number | null; teamColor: string };
+  /** 'RUSSELL WILL FINISH 3rd IN THE CHAMPIONSHIP' */
+  sentence: string;
+  /** 오른쪽 칸 줄 (4줄) */
+  lines: string[];
+  /** 마지막 라운드가 아니면 문구가 추정 */
+  estimated: boolean;
+}
+
 export interface TowerVM {
   visible: boolean;
   lap: { current: number; total: number; text: string } | null;
@@ -604,6 +617,7 @@ export interface OverlayVM {
   /** 런다운 남은 시간 알림 'N MINUTES TO GO' (LAPS TO GO 자리, 그게 비어 있을 때만) */
   timeNotice?: LapsToGoVM | null;
   lastLap?: LastLapCompareVM | null;
+  championship?: ChampionshipVM | null;
   /** /tracker/ 페이지에만 (서버가 그 연결에만 붙인다) */
   tracker?: TrackerVM;
   battleCard: BattleCardVM | null;

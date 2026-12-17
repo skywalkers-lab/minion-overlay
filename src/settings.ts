@@ -1,4 +1,5 @@
 import { sanitizeDrivers, setDriverTable, type DriverEntry } from './logic/driverTable.ts';
+import { DEFAULT_CHAMPIONSHIP, sanitizeChampionship, type ChampionshipSetting } from './logic/championship.ts';
 /**
  * 사용자 설정 (설정 창에서 바꾼다). 에셋 폴더의 settings.json 에 저장되고, 바뀌면 바로 엔진·렌더러에 반영된다.
  * 에셋 폴더는 .gitignore 되어 있어 저장소에는 올라가지 않는다.
@@ -37,6 +38,8 @@ export interface OverlaySettings {
   /** 팀 색 덮어쓰기 (teamKey → #RRGGBB). 비우면 기본 색 */
   /** 드라이버 이름·번호·약자 표 (driverTable.ts) */
   drivers: DriverEntry[];
+  /** 리그 순위 (LIVE DRIVERS' CHAMPIONSHIP) */
+  championship: ChampionshipSetting;
   teamColors: Record<string, string>;
   /** 그래픽 묶음별 표시·위치·크기 (1920×1080 기준 px) */
   layout: Record<string, LayoutItem>;
@@ -64,6 +67,7 @@ export const SESSION_GRAPHICS: { id: string; label: string; fields: string[]; de
   { id: 'lapsToGo', label: 'LAPS TO GO', fields: ['lapsToGo'], def: { practice: false, quali: false, race: true } },
   { id: 'timeNotice', label: '런다운 남은 시간 알림 (N MINUTES TO GO)', fields: ['timeNotice'], def: { practice: true, quali: true, race: true } },
   { id: 'lastLap', label: 'LAST LAP 비교 카드', fields: ['lastLap'], def: { practice: false, quali: false, race: true } },
+  { id: 'championship', label: '리그 순위 카드', fields: ['championship'], def: { practice: false, quali: false, race: true } },
   { id: 'driverId', label: '드라이버 소개 자막', fields: ['driverId'], def: { practice: true, quali: true, race: true } },
   { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', fields: ['halo', 'liveSpeed'], def: { practice: true, quali: true, race: true } },
   { id: 'topBanner', label: '상단 알림 배너', fields: ['topBanner'], def: { practice: true, quali: true, race: true } },
@@ -141,6 +145,7 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
   { id: 'liveSpeed', label: 'LIVE SPEED 상자', sel: ['liveSpeed'], box: [1586, 752, 244, 214] },
   { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
   { id: 'lastLap', label: 'LAST LAP 비교 카드', sel: ['lastLap'], box: [457, 862, 1008, 173] },
+  { id: 'championship', label: '리그 순위 카드', sel: ['championship'], box: [525, 860, 871, 175] },
   { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
   { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1460, 190, 385, 255] },
   { id: 'corner', label: '코너 표시기 (TURN 번호)', sel: ['cornerLabel'], box: [1400, 984, 160, 46] },
@@ -149,6 +154,8 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
+/** 엔진이 읽는 설정 일부 (applySettings가 바꾼다) */
+export const CURRENT_SETTINGS: { championship: ChampionshipSetting } = { championship: DEFAULT_CHAMPIONSHIP };
 export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' } };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
@@ -156,6 +163,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
   drivers: [],
+  championship: DEFAULT_CHAMPIONSHIP,
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
   options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' } },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
@@ -206,6 +214,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
     },
     teamColors,
     drivers: sanitizeDrivers(r.drivers),
+    championship: sanitizeChampionship(r.championship),
     layout: Object.fromEntries(LAYOUT_GROUPS.map((gr) => {
       const it = ((r.layout ?? {}) as Record<string, any>)[gr.id] ?? {};
       return [gr.id, { on: bool(it.on, true), x: Math.round(num(it.x, 0, -1920, 1920)), y: Math.round(num(it.y, 0, -1080, 1080)), scale: Math.round(num(it.scale, 1, 0.4, 2) * 100) / 100 }];
@@ -263,6 +272,7 @@ export function applySettings(s: OverlaySettings): void {
   SC_PIT_LOSS_OPTS.enabled = s.graphics.scPitLoss;
   Object.assign(OVERLAY_OPTIONS, s.options);
   setDriverTable(s.drivers);
+  CURRENT_SETTINGS.championship = s.championship;
   Object.assign(BATTLE_POLICY, policyFor(s.options.battleFrequency, s.options.battleCustom));
   LAP_TIMER_POLICY.mode = s.options.lapTimerMode;
   LAP_TIMER_POLICY.practice = { ...s.options.lapTimerPractice };

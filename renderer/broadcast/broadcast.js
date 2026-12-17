@@ -397,7 +397,7 @@ setInterval(() => {
   if (!lastVm || staleShown || performance.now() - lastVmAt < STALE_MS) return;
   staleShown = true;
   const v = { ...lastVm, lapTimers: { ...lastVm.lapTimers, slots: [] } };
-  for (const k of ['sectorFlag', 'resultCard', 'liveSpeed', 'halo', 'topBanner', 'lapsToGo', 'timeNotice', 'battleCard', 'batteryDuel', 'battleForecast', 'pitStopTimer', 'scPitLoss', 'driverId', 'teamRadio', 'lastLap']) v[k] = null;
+  for (const k of ['sectorFlag', 'resultCard', 'liveSpeed', 'halo', 'topBanner', 'lapsToGo', 'timeNotice', 'battleCard', 'batteryDuel', 'battleForecast', 'pitStopTimer', 'scPitLoss', 'driverId', 'teamRadio', 'lastLap', 'championship']) v[k] = null;
   render(v);
 }, 500);
 
@@ -580,6 +580,7 @@ function renderOthers(vm) {
   renderSessionInfo(vm.sessionInfo ?? null);
   renderTrackMap(vm.trackMap ?? null);
   renderLastLap(vm.lastLap ?? null);
+  renderChampionship(vm.championship ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderPitStopTimer(vm.pitStopTimer ?? null);
@@ -1646,6 +1647,37 @@ function renderLastLap(v) {
   root.append(tag, card);
   layer.append(root);
   llCur = { id: v.id, el: root };
+}
+
+// ───────── LIVE DRIVERS' CHAMPIONSHIP (2025 아부다비 1164s 실측: x 525–1396, y 860–1034) ─────────
+let chCur = null;
+function renderChampionship(v) {
+  const layer = $('championship');
+  if (chCur && (!v || v.id !== chCur.id)) { const old = chCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); chCur = null; }
+  if (!v) return;
+  if (chCur) return;
+  const root = el('div', 'ch');
+  const hd = el('div', 'ch-head');
+  hd.append(el('span', 'ch-title', "LIVE DRIVERS' CHAMPIONSHIP"), el('span', 'ch-pts', 'POINTS'));
+  root.append(hd);
+  v.rows.forEach((r, i) => {
+    const row = el('div', `ch-row${r.focus ? ' focus' : ''}`); row.style.top = `${37 + i * 34}px`;
+    const logo = el('span', 'ch-logo');
+    if (r.focus && r.teamColor) logo.style.background = r.teamColor;
+    if (r.teamKey) { const im = el('img'); im.onerror = () => im.remove(); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); }
+    const name = el('span', 'ch-name', r.lastName); squeeze(name, 250, '0 50%');
+    row.append(el('span', 'ch-pos', String(r.position)), logo, name, el('span', 'ch-gain', r.gain), el('span', 'ch-total', r.total));
+    root.append(row);
+  });
+  const ph = el('div', 'ch-photo'); ph.style.setProperty('--team', v.focus.teamColor);
+  if (v.focus.number !== null) ph.append(el('span', 'ch-num', String(v.focus.number)));
+  { const im = el('img'); im.onerror = () => im.remove(); im.src = `/assets/drivers/${encodeURIComponent(v.focus.photoName)}.png`; ph.append(im); }
+  const side = el('div', 'ch-side');
+  const say = el('p', 'ch-say'); for (const l of v.lines ?? [v.sentence]) say.append(el('span', null, l));
+  side.append(el('span', 'ch-asit', 'AS IT STANDS'), say);
+  root.append(ph, side);
+  layer.append(root);
+  chCur = { id: v.id, el: root };
 }
 
 // ───────── 팀 라디오 (11_team_radio) ─────────

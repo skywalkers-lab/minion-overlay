@@ -144,6 +144,7 @@ function registerShortcuts() {
   reg('Control+Alt+S', () => control({ type: 'fastestSectors', on: true }));
   reg('Control+Alt+V', () => control({ type: 'speedTrap', on: true }));
   reg('Control+Alt+I', () => control({ type: 'sessionInfo', on: true }));
+  reg('Control+Alt+C', () => control({ type: 'championship', on: true }));
 }
 
 function updateTray() {

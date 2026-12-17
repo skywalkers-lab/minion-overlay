@@ -33,6 +33,7 @@ const PAGES = [
   ['circuits', '서킷 편집기'],
   ['teamRadio', '팀 라디오'],
   ['info', '정보 카드'],
+  ['championship', '리그 순위'],
   '에셋',
   ['brand', '브랜드 로고·글자'],
   ['teams', '팀 로고·색'],
@@ -203,7 +204,7 @@ function previewFrame(onFit) {
 }
 
 // ───── 페이지 ─────
-const RD_GRAPHICS = [['timeNotice', '남은 시간·랩 알림'], ['sessionInfo', '세션 정보 띠'], ['speedTrap', '스피드 트랩'], ['trackMap', '트랙맵'], ['pitWindow', 'PIT WINDOW'], ['fastestSectors', 'FASTEST SECTORS'], ['towerMode', '순위표 모드 바꾸기']];
+const RD_GRAPHICS = [['timeNotice', '남은 시간·랩 알림'], ['sessionInfo', '세션 정보 띠'], ['speedTrap', '스피드 트랩'], ['trackMap', '트랙맵'], ['pitWindow', 'PIT WINDOW'], ['fastestSectors', 'FASTEST SECTORS'], ['towerMode', '순위표 모드 바꾸기'], ['championship', '리그 순위 카드']];
 const RD_WHEN = [['start', '세션 시작 뒤 (초)'], ['lap', '선두 랩 (n랩째 시작)'], ['lapsLeft', '남은 랩'], ['elapsed', '지난 시간 (분)'], ['remaining', '남은 시간 (분)']];
 const RD_MODES = [['currentTyre', 'CURRENT TYRE'], ['startingTyres', 'STARTING TYRES'], ['gainedLost', 'GAINED / LOST'], ['pitStops', 'PIT STOPS'], ['leader', 'LEADER'], ['interval', 'INTERVAL'], ['names', 'NAMES'], ['auto', 'AUTO']];
 const RD_DEFAULT = () => [10, 5, 3].map((m) => ({ id: `tn${m}`, on: true, graphic: 'timeNotice', when: 'remaining', value: m, durationSec: 8, practice: true, quali: true, race: false }));
@@ -293,7 +294,7 @@ const pages = {
     const keys = el('section', 'box');
     keys.append(el('h3', null, '단축키 (오버레이 창이 켜져 있을 때, 게임 중에도 동작)'));
     const t = el('table', 'keys');
-    for (const [k, d] of [['Ctrl+Alt+O', '오버레이 보이기/숨기기'], ['Ctrl+Alt+T', '순위표 보이기/숨기기'], ['Ctrl+Alt+H', '온보드(헤일로) 켜기/끄기'], ['Ctrl+Alt+B', '온보드 계기 바꾸기'], ['Ctrl+Alt+P', '피트 창 카드'], ['Ctrl+Alt+M', '트랙 지도'], ['Ctrl+Alt+S', '섹터 최고 기록'], ['Ctrl+Alt+V', '스피드 트랩'], ['Ctrl+Alt+I', '세션 정보']]) {
+    for (const [k, d] of [['Ctrl+Alt+O', '오버레이 보이기/숨기기'], ['Ctrl+Alt+T', '순위표 보이기/숨기기'], ['Ctrl+Alt+H', '온보드(헤일로) 켜기/끄기'], ['Ctrl+Alt+B', '온보드 계기 바꾸기'], ['Ctrl+Alt+P', '피트 창 카드'], ['Ctrl+Alt+M', '트랙 지도'], ['Ctrl+Alt+S', '섹터 최고 기록'], ['Ctrl+Alt+V', '스피드 트랩'], ['Ctrl+Alt+I', '세션 정보'], ['Ctrl+Alt+C', '리그 순위 카드']]) {
       const tr = el('tr'); const td = el('td'); td.append(el('kbd', null, k)); tr.append(td, el('td', null, d)); t.append(tr);
     }
     keys.append(t);
@@ -361,6 +362,39 @@ const pages = {
     return [slotsBox('drivers', add), crop];
   },
   fonts() { return [slotsBox('fonts')]; },
+  championship() {
+    const c = settings.championship ??= { finalRound: false, points: '25,18,15,12,10,8,6,4,2,1', standings: [] };
+    const box = el('section', 'box');
+    box.append(el('h3', null, "LIVE DRIVERS' CHAMPIONSHIP"), el('p', 'note', '레이스 전 리그 순위(이름, 점수)를 넣으면, 레이스 중 지금 순위의 점수를 더한 실시간 순위 카드를 하단 가운데에 띄웁니다 (단축키 Ctrl+Alt+C, 런다운으로 자동). 비추는 드라이버 줄이 흰색으로 강조됩니다. 이름은 중계 이름 또는 성으로 맞춥니다 (드라이버 이름 표를 쓰면 그 이름).'));
+    const pts = textInput(c, 'points'); pts.style.width = '320px';
+    box.append(field('마지막 라운드 (문장이 WILL FINISH)', checkInput(c, 'finalRound')), field('점수표 (1위부터, 쉼표)', pts));
+    const t = el('table', 'sess drivers');
+    const hd = el('tr'); for (const h of ['순위', '이름', '점수', '']) hd.append(el('th', null, h)); t.append(hd);
+    c.standings.forEach((it, i) => {
+      const tr = el('tr');
+      const td = (n) => { const x = el('td'); x.append(n); tr.append(x); return x; };
+      td(document.createTextNode(String(i + 1)));
+      const n = textInput(it, 'name'); n.style.width = '220px'; td(n);
+      td(numInput(it, 'points', 0, 9999, 1));
+      const del = el('button', 'btn', '삭제'); del.onclick = () => { c.standings.splice(i, 1); saveSettings(); render(); }; td(del);
+      t.append(tr);
+    });
+    box.append(t);
+    const add = el('button', 'btn', '항목 추가');
+    add.onclick = () => { if (c.standings.length >= 60) return toast('최대 60명입니다', true); c.standings.push({ name: '', points: 0 }); render(); };
+    const sort = el('button', 'btn', '점수순 정렬'); sort.onclick = () => { c.standings.sort((a, b) => b.points - a.points); saveSettings(); render(); };
+    const file = el('input'); file.type = 'file'; file.accept = '.csv,.txt,text/csv';
+    file.onchange = async () => {
+      const f = file.files?.[0]; if (!f) return;
+      const r = await fetch('/api/championship/csv', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Minion': '1' }, body: await f.text() }).then((x) => x.json()).catch(() => null);
+      if (!r || !r.standings) return toast('읽지 못했습니다', true);
+      c.standings.splice(0, c.standings.length, ...r.standings); saveSettings(); render();
+      toast(`${r.standings.length}명을 가져왔습니다${r.errors.length ? ` (${r.errors.length}건 건너뜀)` : ''}`);
+    };
+    const row = el('div', 'row'); row.append(add, sort, el('span', 'note', 'CSV (이름, 점수):'), file);
+    box.append(row);
+    return [box];
+  },
   driverTable() {
     const list = settings.drivers ??= [];
     const box = el('section', 'box');

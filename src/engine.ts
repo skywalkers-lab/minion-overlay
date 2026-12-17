@@ -4,7 +4,7 @@ import { applyPacket, createRaceState, type RaceState } from './state/raceState.
 import { buildTower, defaultTowerControls, WarningTracker, PitPhaseTracker, QualiCarryTracker, FeatureEventTracker, type TowerControls } from './logic/tower.ts';
 import { LapTimerDirector } from './logic/lapTimer.ts';
 import { QualiGraphicsDirector } from './logic/qualiGraphics.ts';
-import { OVERLAY_OPTIONS, SESSION_GRAPHICS, SESSION_SHOW, sessionKind } from './settings.ts';
+import { CURRENT_SETTINGS, OVERLAY_OPTIONS, SESSION_GRAPHICS, SESSION_SHOW, sessionKind } from './settings.ts';
 import { DriverIdDirector } from './logic/driverId.ts';
 import { OnboardDirector, focusCarIndex } from './logic/onboard.ts';
 import type { OnboardStyle } from './viewmodel/types.ts';
@@ -25,6 +25,8 @@ import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import { SpectatorContext } from './logic/battlePolicy.ts';
 import { RundownDirector, type RundownGraphic } from './logic/rundown.ts';
 import { LastLapDirector } from './logic/lastLap.ts';
+import { ChampionshipDirector } from './logic/championship.ts';
+
 import type { OverlayVM, TowerModeSetting, TrackerVM } from './viewmodel/types.ts';
 import { TRACKER } from './logic/trackMap.ts';
 import { TRACK_ART } from './shared/tracks.ts';
@@ -41,6 +43,7 @@ export type ControlMessage =
   | { type: 'pitWindow'; on: boolean }
   | { type: 'fastestSectors'; on: boolean }
   | { type: 'speedTrap'; on: boolean }
+  | { type: 'championship'; on: boolean }
   | { type: 'sessionInfo'; on: boolean }
   | { type: 'trackMap'; on: boolean }
   /** 하단 랩 타이머 운영자 조작: auto(점수대로) / hide(모두 숨김) / show(지금 비추는 차를 바로) */
@@ -81,6 +84,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   /** 런다운 (방송 진행표): 정해진 때에 그래픽을 켜고 끈다. 운영자 조작이 이긴다 */
   private readonly rundown = new RundownDirector();
   private lastLap = new LastLapDirector();
+  private championship = new ChampionshipDirector();
   /** 관전 컨텍스트 (BUG-001): 기준 차가 바뀔 때마다 version이 오른다 */
   private spectator = new SpectatorContext();
   /** 서버 실행마다 다른 값: 렌더러가 다른 실행의 VM과 version을 섞어 비교하지 않게 */
@@ -209,6 +213,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     this.miniSectors = new MiniSectorTracker();
     this.race = new RaceGraphicsDirector();
     this.lastLap = new LastLapDirector();
+    this.championship = new ChampionshipDirector();
     this.gapRefresh = new GapRefresh();
     this.yellowBandAt = null;
   }
@@ -230,6 +235,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     if (msg.type === 'pitWindow') this.pitWindow.trigger(msg.on);
     if (msg.type === 'fastestSectors') this.sectors.trigger(msg.on);
     if (msg.type === 'speedTrap') this.speedTrap.trigger(msg.on);
+    if (msg.type === 'championship') this.championship.trigger(msg.on);
     if (msg.type === 'sessionInfo') this.sessionInfo.trigger(msg.on);
     if (msg.type === 'trackMap') this.trackMap.trigger(msg.on);
     if (msg.type === 'lapTimer') this.lapTimers.control(msg.action);
@@ -299,6 +305,10 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const lastLapVm = this.lastLap.build(this.state, focus, bottomBusy || !!driverId);
     const llEnd = this.lastLap.endsAt();
     if (lastLapVm && llEnd !== null) this.race.reserveBottom(llEnd + 1);
+    // 리그 순위 카드도 하단 가운데 (운영자·런다운이 띄운다). 다른 하단 그래픽이 있으면 안 뜬다
+    const champ = this.championship.build(this.state, CURRENT_SETTINGS.championship, focus, bottomBusy || !!driverId || !!lastLapVm);
+    const chEnd = this.championship.endsAt();
+    if (champ && chEnd !== null) this.race.reserveBottom(chEnd + 1);
     const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
       context: { instance: this.instance, version: ctx.version, focus: ctx.focus },
@@ -311,6 +321,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       ...race,
       timeNotice: null,
       lastLap: lastLapVm,
+      championship: champ,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
       pitStopTimer: null,
@@ -334,8 +345,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       }
     }
     // 드라이버 소개 자막은 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
-    if (vm.battleCard || vm.batteryDuel || vm.battleForecast || vm.lapTimers.slots.length > 0) { vm.driverId = null; vm.sessionInfo = null; vm.lastLap = null; }
-    if (vm.lastLap) vm.sessionInfo = null;
+    if (vm.battleCard || vm.batteryDuel || vm.battleForecast || vm.lapTimers.slots.length > 0) { vm.driverId = null; vm.sessionInfo = null; vm.lastLap = null; vm.championship = null; }
+    if (vm.lastLap || vm.championship) vm.sessionInfo = null;
     // 오른쪽 아래도 한 번에 하나 (몬자 레이스 게임 녹화 f_00229: 피트 타이머와 LIVE SPEED가 겹침). 피트 타이머·SC 손실 박스가 먼저
     if (vm.pitStopTimer || vm.scPitLoss) vm.liveSpeed = null;
     return vm;

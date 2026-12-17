@@ -11,7 +11,7 @@ import type { RaceState } from '../state/raceState.ts';
 import type { LapsToGoVM, TowerModeSetting } from '../viewmodel/types.ts';
 import type { SessionKind } from '../settings.ts';
 
-export const RUNDOWN_GRAPHICS = ['timeNotice', 'sessionInfo', 'speedTrap', 'trackMap', 'pitWindow', 'fastestSectors', 'towerMode'] as const;
+export const RUNDOWN_GRAPHICS = ['timeNotice', 'sessionInfo', 'speedTrap', 'trackMap', 'pitWindow', 'fastestSectors', 'towerMode', 'championship'] as const;
 export type RundownGraphic = (typeof RUNDOWN_GRAPHICS)[number];
 export const RUNDOWN_WHEN = ['start', 'lap', 'lapsLeft', 'elapsed', 'remaining'] as const;
 export type RundownWhen = (typeof RUNDOWN_WHEN)[number];

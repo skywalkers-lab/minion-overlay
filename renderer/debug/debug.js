@@ -105,6 +105,8 @@ $('ltHide').onclick = () => send({ type: 'lapTimer', action: 'hide' });
 $('ltAuto').onclick = () => send({ type: 'lapTimer', action: 'auto' });
 $('stOn').onclick = () => send({ type: 'speedTrap', on: true });
 $('stOff').onclick = () => send({ type: 'speedTrap', on: false });
+$('chOn').onclick = () => send({ type: 'championship', on: true });
+$('chOff').onclick = () => send({ type: 'championship', on: false });
 $('pitOn').onclick = () => send({ type: 'pitWindow', on: true });
 $('pitOff').onclick = () => send({ type: 'pitWindow', on: false });
 $('radioOff').onclick = () => send({ type: 'teamRadio', carIndex: null, quote: null });

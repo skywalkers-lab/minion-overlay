@@ -9,6 +9,7 @@ import type { ControlMessage, OverlayEngine } from '../engine.ts';
 import type { TowerModeSetting } from '../viewmodel/types.ts';
 import { applySettings, BATTLE_CUSTOM_FIELDS, defaultTeamColors, LAYOUT_GROUPS, SESSION_GRAPHICS, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
 import { parseDriverCsv } from '../logic/driverTable.ts';
+import { parseStandingsCsv } from '../logic/championship.ts';
 import { catalog, existingFile, sniff, validSlot } from './assetCatalog.ts';
 import { importAssets } from '../../scripts/import-assets.ts';
 import { createZip, readZip, type ZipEntry } from './zip.ts';
@@ -105,6 +106,7 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'pitWindow' && typeof m.on === 'boolean') return { type: 'pitWindow', on: m.on };
   if (m.type === 'fastestSectors' && typeof m.on === 'boolean') return { type: 'fastestSectors', on: m.on };
   if (m.type === 'speedTrap' && typeof m.on === 'boolean') return { type: 'speedTrap', on: m.on };
+  if (m.type === 'championship' && typeof m.on === 'boolean') return { type: 'championship', on: m.on };
   if (m.type === 'sessionInfo' && typeof m.on === 'boolean') return { type: 'sessionInfo', on: m.on };
   if (m.type === 'trackMap' && typeof m.on === 'boolean') return { type: 'trackMap', on: m.on };
   if (m.type === 'lapTimer' && (m.action === 'auto' || m.action === 'hide' || m.action === 'show')) return { type: 'lapTimer', action: m.action };
@@ -266,6 +268,11 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       const addrs: string[] = [];
       for (const list of Object.values(os.networkInterfaces())) for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) addrs.push(a.address);
       return json(res, 200, { port, addrs });
+    }
+    if (route === 'championship/csv' && req.method === 'POST') {
+      let text = '';
+      try { text = (await readBody(req, 256 * 1024)).toString('utf8'); } catch { return json(res, 400, { error: '파일이 너무 큽니다' }); }
+      return json(res, 200, parseStandingsCsv(text));
     }
     if (route === 'drivers/csv' && req.method === 'POST') {
       // 드라이버 이름 표 CSV → 표 (저장은 설정 창이 PUT /api/settings로)

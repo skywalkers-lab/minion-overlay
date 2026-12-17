@@ -1622,3 +1622,34 @@ body.has-timing-sponsor .ll-tag { display: flex; }
 .ll-name { left: 77px; font-weight: 700; font-size: 22px; letter-spacing: .01em; }
 .ll-tyre { left: 983px; font-weight: 700; font-size: 19px; }
 .ll-tyre.tS { color: #e8434f; } .ll-tyre.tM { color: #f5d33a; } .ll-tyre.tH { color: #f0f0f0; } .ll-tyre.tI { color: #43b047; } .ll-tyre.tW { color: #2b7fd6; }
+
+/* ───────── LIVE DRIVERS' CHAMPIONSHIP (2025 아부다비 1164s: 871×174, 머리 37 + 줄 34×4, 흰 줄 = 비추는 드라이버) ───────── */
+.ch-layer { position: absolute; left: 525px; top: 860px; width: 871px; height: 174px; }
+.ch { position: absolute; inset: 0; background: #23242d; color: #ecebf0; overflow: hidden; animation: tb-flip 300ms linear both; }
+.ch.leaving { animation: fade-out 200ms linear forwards; }
+.ch-head { position: absolute; left: 0; top: 0; width: 497px; height: 37px; background: #25232f; }
+.ch-head > span, .ch-side > .ch-asit { position: absolute; top: 18px; transform: translateY(-50%); font-weight: 400; font-size: 20px; line-height: 1; white-space: nowrap; letter-spacing: .005em; }
+.ch-title { left: 12px; transform: translateY(-50%) scaleX(.969) !important; transform-origin: 0 50%; } /* x 539–880, 대문자 높이 870–884 */
+.ch-pts { left: 410px; transform: translateY(-50%) scaleX(.855) !important; transform-origin: 0 50%; } /* x 937–1008 */
+.ch-row { position: absolute; left: 2px; width: 495px; height: 34px; border-top: 1px solid rgba(8, 7, 16, .55); box-sizing: border-box; }
+.ch-row > span { position: absolute; top: 50%; transform: translateY(-50%); line-height: 1; white-space: nowrap; }
+.ch-pos { left: 0; width: 35px; height: 100%; top: 0 !important; transform: none !important; background: #100e1a; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 400; }
+.ch-logo { left: 35px; width: 36px; height: 100%; top: 0 !important; transform: none !important; display: flex; align-items: center; justify-content: center; }
+.ch-logo img { max-height: 21px; max-width: 26px; object-fit: contain; }
+.ch-name { left: 78px; font-weight: 700; font-size: 20px; letter-spacing: .01em; text-transform: uppercase; } /* x 605, 대문자 13–14px */
+.ch-gain { left: 358px; transform: translate(-50%, -50%) !important; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; } /* 가운데 x 885 (+25·+8·+12 모두) */
+.ch-total { left: 447px; transform: translate(-50%, -50%) !important; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; } /* 가운데 x 974 */
+.ch-row.focus { background: #eeebe8; color: #15141a; }
+/* 강조 줄만 글자가 크다 (실측 RUSSELL 102px·+12 40px), 나머지 줄은 가로로 좁게 (ANTONELLI 122px, +25 36px) */
+.ch-row:not(.focus) > .ch-name { transform: translateY(-50%) scaleX(.89); transform-origin: 0 50%; }
+.ch-row:not(.focus) > .ch-gain { transform: translate(-50%, -50%) scaleX(.86) !important; }
+.ch-row:not(.focus) > .ch-total { transform: translate(-50%, -50%) scaleX(.86) !important; }
+
+.ch-row.focus .ch-pos { background: #eeebe8; }
+.ch-photo { position: absolute; left: 497px; top: 0; width: 146px; height: 174px; overflow: hidden; background: #24252f; }
+.ch-num { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); font-family: 'Number', 'Display'; font-weight: 700; font-size: 150px; line-height: 1; color: var(--team); opacity: .95; letter-spacing: -.04em; }
+.ch-photo img { position: absolute; left: 50%; bottom: 0; height: 172px; transform: translateX(-50%); }
+.ch-side { position: absolute; left: 643px; top: 0; width: 228px; height: 174px; background: #25242f; }
+.ch-side > .ch-asit { left: 50%; transform: translate(-50%, -50%) scaleX(.88); } /* x 1213–1349 */
+.ch-say { position: absolute; left: 0; right: 0; top: 48px; margin: 0; text-align: center; color: #e4ec66; font-weight: 700; font-size: 20.5px; line-height: 24.5px; letter-spacing: .005em; }
+.ch-say > span { display: block; white-space: nowrap; transform: scaleX(.92); } /* CHAMPIONSHIP x 1192–1369 */
