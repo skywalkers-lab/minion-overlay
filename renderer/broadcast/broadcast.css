@@ -1594,3 +1594,31 @@ body.trk-calibrate .trk-map { cursor: move; }
 .trk-panel .vals { font-family: Consolas, monospace; margin-bottom: 8px; }
 .trk-panel button { margin: 0 6px 6px 0; padding: 4px 10px; background: #2a2a38; color: #fff; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
 .trk-panel .msg { color: #8fd18f; min-height: 1.2em; }
+
+/* ───────── LAST LAP 비교 카드 (2026 아부다비 208초, lastlap_sectors_T2075) ─────────
+   카드 x 457–1463, y 903–1033 (1007×131), 탭 x 457–662, y 857–902. 줄 가운데 y 925 / 966 / 1010.
+   글자: 머리 대문자 16 (Display Bold), 값 16 (Display Regular), 이름 Bold. 빠른 쪽 차이 초록. 등장·퇴장은 실측 없음 (공통 플립 300ms / 페이드 200ms) */
+.ll-layer { position: absolute; left: 457px; top: 857px; width: 1007px; height: 176px; }
+.ll { position: absolute; inset: 0; }
+.ll.leaving { animation: fade-out 200ms linear forwards; }
+.ll-tag { position: absolute; left: 0; top: 0; width: 206px; height: 46px; background: #1a1512; display: none; align-items: center; padding-left: 8px; box-sizing: border-box; animation: tb-flip 300ms linear both; }
+.ll-tag img { height: 20.5px; } /* 실측 로고 180×18 */
+body.has-timing-sponsor .ll-tag { display: flex; }
+.ll-card { position: absolute; left: 0; top: 46px; width: 1007px; height: 130px; background: linear-gradient(180deg, #2f2c36 0, #2a2731 32%, #1c1924 36%, #1a1721 100%); color: #ecebf0; animation: tb-flip 300ms linear both; overflow: hidden; }
+.ll-row { position: absolute; left: 0; right: 0; height: 44px; display: block; }
+.ll-head { top: 0; }
+.ll-row.r0 { top: 43px; } /* 가운데 y 966 */
+.ll-row.r1 { top: 87px; } /* 가운데 y 1010 */
+.ll-row > span, .ll-row > img, .ll-row > i { position: absolute; top: 50%; transform: translateY(-50%); line-height: 1; white-space: nowrap; }
+.ll-row > .ll-title { left: 13px; font-weight: 400; font-size: 23px; letter-spacing: .01em; transform: translateY(calc(-50% + 1px)) scaleX(.92); transform-origin: 0 50%; } /* 116×16 */
+.ll-row.ll-head > .ll-c { font-weight: 700; font-size: 22px; letter-spacing: 0; font-variant-numeric: normal; transform: translateY(calc(-50% + 2px)) scaleX(.9); } /* SECTOR 1 = 105×16 */
+.ll-c { width: 160px; margin-left: -80px; text-align: center; font-weight: 400; font-size: 22.5px; font-variant-numeric: tabular-nums; }
+.ll-row:not(.ll-head) > .ll-c { transform: translateY(-50%) scaleX(.95); } /* 실측 18.370 = 82, -0.120 = 84 (서체 차이로 ±3px) */
+.ll-c.c0 { left: 425px; } .ll-c.c1 { left: 585px; } .ll-c.c2 { left: 745px; } .ll-c.c3 { left: 912px; }
+.ll-c.faster { color: #3fd35a; }
+.ll-pos { left: 13px; width: 11px; text-align: center; font-size: 20px; }
+.ll-logo { left: 42px; height: 22px; max-width: 26px; object-fit: contain; }
+.ll-chip { left: 46px; width: 6px; height: 20px; }
+.ll-name { left: 77px; font-weight: 700; font-size: 22px; letter-spacing: .01em; }
+.ll-tyre { left: 983px; font-weight: 700; font-size: 19px; }
+.ll-tyre.tS { color: #e8434f; } .ll-tyre.tM { color: #f5d33a; } .ll-tyre.tH { color: #f0f0f0; } .ll-tyre.tI { color: #43b047; } .ll-tyre.tW { color: #2b7fd6; }

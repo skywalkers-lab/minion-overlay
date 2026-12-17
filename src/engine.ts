@@ -23,6 +23,7 @@ import { MiniSectorTracker } from './logic/miniSectors.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import { SpectatorContext } from './logic/battlePolicy.ts';
 import { RundownDirector, type RundownGraphic } from './logic/rundown.ts';
+import { LastLapDirector } from './logic/lastLap.ts';
 import type { OverlayVM, TowerModeSetting, TrackerVM } from './viewmodel/types.ts';
 import { TRACKER } from './logic/trackMap.ts';
 import { TRACK_ART } from './shared/tracks.ts';
@@ -77,6 +78,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly race = new RaceGraphicsDirector();
   /** 런다운 (방송 진행표): 정해진 때에 그래픽을 켜고 끈다. 운영자 조작이 이긴다 */
   private readonly rundown = new RundownDirector();
+  private readonly lastLap = new LastLapDirector();
   /** 관전 컨텍스트 (BUG-001): 기준 차가 바뀔 때마다 version이 오른다 */
   private spectator = new SpectatorContext();
   /** 서버 실행마다 다른 값: 렌더러가 다른 실행의 VM과 version을 섞어 비교하지 않게 */
@@ -253,6 +255,10 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const driverId = this.driverId.build(this.state, focus, !!this.controls.onboard && style !== 'box', bottomBusy);
     const idEnd = this.driverId.endsAt();
     if (driverId && idEnd !== null) this.race.reserveBottom(idEnd + 1);
+    // LAST LAP 비교 카드도 하단 가운데: 비어 있을 때만 뜨고, 떠 있는 동안(+1초) 배틀 그래픽은 기다린다
+    const lastLapVm = this.lastLap.build(this.state, focus, bottomBusy || !!driverId);
+    const llEnd = this.lastLap.endsAt();
+    if (lastLapVm && llEnd !== null) this.race.reserveBottom(llEnd + 1);
     const vm: OverlayVM = {
       sessionTime: this.state.sessionTime,
       context: { instance: this.instance, version: ctx.version, focus: ctx.focus },
@@ -264,6 +270,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (ci) => this.trackMap.haloTurn(this.state, ci), (i) => this.miniSectors.colors(i)),
       ...race,
       timeNotice: null,
+      lastLap: lastLapVm,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
       pitStopTimer: null,
@@ -287,7 +294,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       }
     }
     // 드라이버 소개 자막은 아래쪽 가운데가 비어 있을 때만 (배틀 카드·랩 타이머와 같은 자리)
-    if (vm.battleCard || vm.batteryDuel || vm.battleForecast || vm.lapTimers.slots.length > 0) { vm.driverId = null; vm.sessionInfo = null; }
+    if (vm.battleCard || vm.batteryDuel || vm.battleForecast || vm.lapTimers.slots.length > 0) { vm.driverId = null; vm.sessionInfo = null; vm.lastLap = null; }
+    if (vm.lastLap) vm.sessionInfo = null;
     // 오른쪽 아래도 한 번에 하나 (몬자 레이스 게임 녹화 f_00229: 피트 타이머와 LIVE SPEED가 겹침). 피트 타이머·SC 손실 박스가 먼저
     if (vm.pitStopTimer || vm.scPitLoss) vm.liveSpeed = null;
     return vm;

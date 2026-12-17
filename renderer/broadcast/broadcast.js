@@ -397,7 +397,7 @@ setInterval(() => {
   if (!lastVm || staleShown || performance.now() - lastVmAt < STALE_MS) return;
   staleShown = true;
   const v = { ...lastVm, lapTimers: { ...lastVm.lapTimers, slots: [] } };
-  for (const k of ['sectorFlag', 'resultCard', 'liveSpeed', 'halo', 'topBanner', 'lapsToGo', 'timeNotice', 'battleCard', 'batteryDuel', 'battleForecast', 'pitStopTimer', 'scPitLoss', 'driverId', 'teamRadio']) v[k] = null;
+  for (const k of ['sectorFlag', 'resultCard', 'liveSpeed', 'halo', 'topBanner', 'lapsToGo', 'timeNotice', 'battleCard', 'batteryDuel', 'battleForecast', 'pitStopTimer', 'scPitLoss', 'driverId', 'teamRadio', 'lastLap']) v[k] = null;
   render(v);
 }, 500);
 
@@ -579,6 +579,7 @@ function renderOthers(vm) {
   renderSpeedTrap(vm.speedTrap ?? null);
   renderSessionInfo(vm.sessionInfo ?? null);
   renderTrackMap(vm.trackMap ?? null);
+  renderLastLap(vm.lastLap ?? null);
   renderTeamRadio(vm.teamRadio ?? null);
   renderPitWindow(vm.pitWindow ?? null);
   renderPitStopTimer(vm.pitStopTimer ?? null);
@@ -1615,6 +1616,36 @@ function renderTrackMap(m) {
     tmCur = { el: root, map: window.MinionTrackMap.create(root, { fit: true }) };
   }
   tmCur.map.update(m);
+}
+
+// ───────── LAST LAP 비교 카드 (2026 아부다비 208초 실측: 1007×131 + TAG Heuer 탭, 칸 가운데 x 882/1042/1202/1369) ─────────
+let llCur = null;
+function renderLastLap(v) {
+  const layer = $('lastLap');
+  if (llCur && (!v || v.id !== llCur.id)) { const old = llCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 220); llCur = null; }
+  if (!v) return;
+  if (llCur) return;
+  const root = el('div', 'll');
+  const tag = el('div', 'll-tag'); const ti = el('img'); ti.src = '/assets/brand/timing-sponsor.png'; tag.append(ti);
+  const card = el('div', 'll-card');
+  const hd = el('div', 'll-row ll-head');
+  hd.append(el('span', 'll-title', 'LAST LAP'));
+  ['SECTOR 1', 'SECTOR 2', 'SECTOR 3', `LAP ${v.lap}`].forEach((t, i) => hd.append(el('span', `ll-c c${i}`, t)));
+  card.append(hd);
+  v.rows.forEach((r, ri) => {
+    const row = el('div', `ll-row r${ri}`);
+    row.append(el('span', 'll-pos', String(r.position)));
+    // 로고가 없으면 팀 색 막대 (확인 전이어도 일단 그림을 넣고, 못 읽으면 막대로 바꾼다)
+    const chip = el('i', 'll-chip'); chip.style.background = r.teamColor;
+    { const im = el('img', 'll-logo'); im.onerror = () => im.replaceWith(chip); im.src = `/assets/teams/${r.teamKey}.png`; row.append(im); }
+    row.append(el('span', 'll-name', r.lastName));
+    r.cells.forEach((c, i) => row.append(el('span', `ll-c c${i} ${c.kind}`, c.text)));
+    if (r.tyre) row.append(el('span', `ll-tyre t${r.tyre}`, r.tyre));
+    card.append(row);
+  });
+  root.append(tag, card);
+  layer.append(root);
+  llCur = { id: v.id, el: root };
 }
 
 // ───────── 팀 라디오 (11_team_radio) ─────────

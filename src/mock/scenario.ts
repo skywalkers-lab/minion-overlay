@@ -99,6 +99,8 @@ interface SimCar {
   lastLapMs: number;
   lapStartT: number;
   laps: number[];
+  /** 이번 랩 섹터 기록 (LAST LAP 비교 카드용, 0 = 아직) */
+  secLap?: number; s1?: number; s2?: number;
 }
 
 const SOFT = 16;
@@ -343,7 +345,14 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
       const pos = posOf.get(c.idx)!;
       const ahead = pos > 1 ? running[pos - 2] : undefined;
       const toMs = (m: number) => Math.max(0, Math.round((m / (baseSpeed * 0.98)) * 1000));
+      // 섹터 기록: 이번 랩에서 섹터 2·3 시작 거리를 지난 순간의 랩 시간
+      const ld = ((c.dist % trackLength) + trackLength) % trackLength, cur = raceStarted ? t - c.lapStartT : 0;
+      if (c.secLap !== lapOf(c)) { c.secLap = lapOf(c); c.s1 = 0; c.s2 = 0; }
+      if (raceStarted && !c.s1 && ld >= trackLength * 0.35 && ld < trackLength * 0.9) c.s1 = cur;
+      if (raceStarted && c.s1 && !c.s2 && ld >= trackLength * 0.7 && ld < trackLength * 0.95) c.s2 = cur - c.s1;
       return {
+        sector1TimeInMS: c.s1 ?? 0,
+        sector2TimeInMS: c.s2 ?? 0,
         carPosition: pos,
         currentLapNum: raceStarted ? Math.min(lapOf(c), totalLaps) : 1,
         gridPosition: c.grid,

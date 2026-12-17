@@ -564,6 +564,15 @@ export interface LapsToGoVM {
   laps: number | null;
 }
 
+/** LAST LAP 비교 카드 칸: time = 느린 쪽 기록(흰), faster = 빠른 쪽 차이 '-0.120'(초록) */
+export interface LastLapCellVM { text: string; kind: 'time' | 'faster' }
+/** LAST LAP 비교 카드 (2026 아부다비 실측): 앞차 위, 칸 = SECTOR 1·2·3·LAP */
+export interface LastLapCompareVM {
+  id: string;
+  lap: number;
+  rows: { position: number; lastName: string; teamKey: string; teamColor: string; tyre: TyreLetter | null; cells: LastLapCellVM[] }[];
+}
+
 /** /tracker/ 전체 화면 페이지에만 보내는 것 (그 페이지가 연결했을 때만 만든다) */
 export interface TrackerVM {
   /** 화면 px(1920×1080) 좌표의 지도 */
@@ -594,6 +603,7 @@ export interface OverlayVM {
   lapsToGo: LapsToGoVM | null;
   /** 런다운 남은 시간 알림 'N MINUTES TO GO' (LAPS TO GO 자리, 그게 비어 있을 때만) */
   timeNotice?: LapsToGoVM | null;
+  lastLap?: LastLapCompareVM | null;
   /** /tracker/ 페이지에만 (서버가 그 연결에만 붙인다) */
   tracker?: TrackerVM;
   battleCard: BattleCardVM | null;
