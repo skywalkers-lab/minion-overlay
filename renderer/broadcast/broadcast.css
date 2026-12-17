@@ -1637,13 +1637,12 @@ body.has-timing-sponsor .ll-tag { display: flex; }
 .ch-logo { left: 35px; width: 36px; height: 100%; top: 0 !important; transform: none !important; display: flex; align-items: center; justify-content: center; }
 .ch-logo img { max-height: 21px; max-width: 26px; object-fit: contain; }
 .ch-name { left: 78px; font-weight: 700; font-size: 20px; letter-spacing: .01em; text-transform: uppercase; } /* x 605, 대문자 13–14px */
-.ch-gain { left: 358px; transform: translate(-50%, -50%) !important; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; } /* 가운데 x 885 (+25·+8·+12 모두) */
-.ch-total { left: 447px; transform: translate(-50%, -50%) !important; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; } /* 가운데 x 974 */
-.ch-row.focus { background: #eeebe8; color: #15141a; }
+.ch-gain { left: 358px; transform: translate(-50%, calc(-50% + var(--chy, 1px))) !important; font-family: 'Position', 'Display'; font-weight: 700; font-size: var(--chn, 20px); } /* 가운데 x 885 (+25·+8·+12 모두) */
+.ch-total { left: 447px; transform: translate(-50%, calc(-50% + var(--chy, 1px))) !important; font-family: 'Position', 'Display'; font-weight: 700; font-size: var(--chn, 20px); } /* 가운데 x 974 */
+.ch-row { --chn: 22px; }
+.ch-row.focus { background: #eeebe8; color: #15141a; --chn: 24.5px; --chy: 2px; }
 /* 강조 줄만 글자가 크다 (실측 RUSSELL 102px·+12 40px), 나머지 줄은 가로로 좁게 (ANTONELLI 122px, +25 36px) */
 .ch-row:not(.focus) > .ch-name { transform: translateY(-50%) scaleX(.89); transform-origin: 0 50%; }
-.ch-row:not(.focus) > .ch-gain { transform: translate(-50%, -50%) scaleX(.86) !important; }
-.ch-row:not(.focus) > .ch-total { transform: translate(-50%, -50%) scaleX(.86) !important; }
 
 .ch-row.focus .ch-pos { background: #eeebe8; }
 .ch-photo { position: absolute; left: 497px; top: 0; width: 146px; height: 174px; overflow: hidden; background: #24252f; }
