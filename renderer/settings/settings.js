@@ -479,7 +479,7 @@ const pages = {
     const go = el('button', 'btn primary', '서킷 편집기 열기'); go.onclick = () => { current = 'circuits'; nav(); render(); };
     box.append(go);
     // 전역 표시 설정 (모든 서킷 기본값). 서킷 편집기에서 서킷마다 덮어쓸 수 있다
-    const st = settings.options.trackStyle;
+    const st = settings.options.trackMapStyle;
     const groups = [['map', '지도 디자인 (전역 기본값)'], ['halo', '헤일로 코너 (전역 기본값)'], ['flags', '마샬 구간·황색기 (전역 기본값)']];
     const boxes = groups.map(([g, title]) => { const b = el('section', 'box'); b.append(el('h3', null, title)); return [g, b]; });
     window.CircuitEditor.fields().then((fields) => {

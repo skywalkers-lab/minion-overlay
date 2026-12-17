@@ -24,6 +24,9 @@ import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import { SpectatorContext } from './logic/battlePolicy.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
+/** 황색기 해제 뒤 GREEN FLAG / TRACK CLEAR 띠 유지 (초, 추정 — 2025 호주 장면은 키프레임이라 길이를 못 잼) */
+export const GREEN_FLAG_BAND_SEC = 4;
+
 export type ControlMessage =
   | { type: 'setTowerMode'; mode: TowerModeSetting }
   | { type: 'highlight'; carIndex: number | null }
@@ -64,6 +67,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   /** 마샬 구간·중립화·사고 후보 (트랙맵·타워 황색기 띠 공통) */
   private readonly situation = new TrackSituationEngine();
   private lastSituation: Situation | null = null;
+  /** 순위표 황색기 띠를 마지막으로 본 sessionTime (해제 뒤 GREEN FLAG 띠용) */
+  private yellowBandAt: number | null = null;
   private readonly miniSectors = new MiniSectorTracker();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
@@ -198,6 +203,16 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const sit = this.updateSituation();
     // 황색기 띠의 위치 문구는 트랙 상황 엔진 것 (사용자 확정 코너가 있으면 'SECTOR 2 — TURN 7', 없으면 섹터). 판정(띠를 띄울지)은 그대로
     if (tower.status?.kind === 'yellowFlag' && sit?.message && !sit.stale) tower.status = { ...tower.status, label: sit.message.label, sublabel: sit.message.sublabel };
+    // 중계 문구 선택 (2026 아부다비 실측: 아래 줄 'TRACK HAZARD')
+    if (tower.status?.kind === 'yellowFlag' && TRACK_STYLE.towerYellowText === 'hazard') tower.status = { ...tower.status, sublabel: 'TRACK HAZARD' };
+    // 황색기가 풀리면 잠깐 GREEN FLAG / TRACK CLEAR (2025 호주 실측 #2BA919). 유지 시간은 영상에서 못 잼 → 추정 4초
+    const now = this.state.sessionTime;
+    if (tower.status?.kind === 'yellowFlag') this.yellowBandAt = now;
+    else if (this.yellowBandAt !== null) {
+      const dt = now - this.yellowBandAt;
+      if (!tower.status && TRACK_STYLE.showGreenFlagTransition && !sit?.stale && dt >= 0 && dt <= GREEN_FLAG_BAND_SEC) tower.status = { kind: 'greenFlag', label: 'GREEN FLAG', sublabel: 'TRACK CLEAR', estimated: false };
+      else if (tower.status || dt < 0 || dt > GREEN_FLAG_BAND_SEC) this.yellowBandAt = null;
+    }
     // 배틀 모드는 간격 표시(INTERVAL/LEADER/auto)일 때만 타워에 얹는다
     if (battle && (tower.mode === 'interval' || tower.mode === 'leader') && !tower.status) {
       tower.battle = battle;

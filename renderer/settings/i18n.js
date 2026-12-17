@@ -125,6 +125,7 @@
     '마샬 구간 상태 표시': 'Show marshal zone states', '구간 황색기': 'Local yellow flags', '구간 청색기': 'Local blue flags', '해제 때 잠깐 녹색 (연출)': 'Brief green on clear (visual only)', '황색기 위치 이름 (TURN 7 등)': 'Yellow flag location names (TURN 7…)',
     '확인된 사고 마커 (리타이어·충돌 이벤트)': 'Confirmed incident markers', '추정 사고 후보 (황색 구간 정차 차)': 'Estimated incident candidates (car stopped in a yellow zone)', 'SC 상태': 'SC status', 'VSC 상태': 'VSC status',
     '황색 구간 색': 'Yellow zone colour', '황색 구간 두께': 'Yellow zone width', '황색 구간 불투명도': 'Yellow zone opacity', '황색 구간 빛': 'Yellow zone glow', '발령 애니메이션 (ms)': 'Flag enter animation (ms)', '해제 애니메이션 (ms)': 'Flag exit animation (ms)', '사고 마커 유지 (ms)': 'Incident marker hold (ms)',
+    '트랙 선 모양': 'Track line style', '두 줄 도로 (중계)': 'Double road line (broadcast)', '한 줄': 'Single line', '자동 후보 코너 번호도 표시': 'Also show auto-detected corner numbers', '순위표 황색기 아래 줄': 'Tower yellow flag second line', '위치 (SECTOR 2 — TURN 7)': 'Location (SECTOR 2 — TURN 7)', 'TRACK HAZARD (중계 문구)': 'TRACK HAZARD (broadcast wording)',
     '자동 (상황에 맞게)': 'Auto (by situation)', '모두 (겹치면 숨김)': 'All (hidden on collision)', '비추는 차·선두·배틀': 'Focused car, leader, battle', '비추는 차만': 'Focused car only', '끄기': 'Off', '흰 테두리 + 크게': 'White ring + larger', '빛': 'Glow', '크게만': 'Larger only',
     '자리 옮기기 (안 되면 숨김)': 'Move (hide if no room)', '겹치면 숨김': 'Hide on collision', '그대로': 'Keep', '선 그리기': 'Draw line', '페이드': 'Fade', '휘어진 화살표': 'Curved arrow', '꺾쇠': 'Chevron',
   };

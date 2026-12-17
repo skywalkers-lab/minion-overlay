@@ -108,14 +108,15 @@ test('지도: 회전해도 종횡비 유지·상자 안, 코너 번호 위치는
   const box = (path: string) => { const p = path.split(' ').map((s) => s.split(',').map(Number)); const xs = p.map((q) => q[0]!), ys = p.map((q) => q[1]!); return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), min: Math.min(...xs, ...ys), max: Math.max(...xs, ...ys) }; };
   const a = box(dir.build(st, null)!.path);
   const autoDirs = dir.circuitCorners(st).map((c) => c.dir);
-  reg.setUser(92, { ...emptyUser(), style: { rotation: 90 } });
+  assert.equal(dir.build(st, null)!.corners!.length, 0, '자동 후보 번호는 기본으로 지도에 안 나온다 (중계 = 공식 번호)');
+  reg.setUser(92, { ...emptyUser(), style: { rotation: 90, showAutoCorners: true } });
   const vm = dir.build(st, null)!;
   const b = box(vm.path);
   assert.ok(Math.abs(a.w / a.h - b.h / b.w) < 0.02, '90° 돌리면 가로세로가 바뀌고 비율은 같다');
   assert.ok(b.min >= 59 && b.max <= 941);
   assert.deepEqual(dir.circuitCorners(st).map((c) => c.dir), autoDirs);
   const c0 = dir.circuitCorners(st)[0]!;
-  reg.setUser(92, { ...emptyUser(), style: { rotation: 90 }, corners: [{ ...c0, labelOffset: { dx: 40, dy: -20 }, labelPosition: 'manual' }] });
+  reg.setUser(92, { ...emptyUser(), style: { rotation: 90, showAutoCorners: true }, corners: [{ ...c0, labelOffset: { dx: 40, dy: -20 }, labelPosition: 'manual' }] });
   const vm2 = dir.build(st, null)!;
   const cv = vm2.corners!.find((c) => c.id === c0.id)!;
   const cv0 = vm.corners!.find((c) => c.id === c0.id)!;
@@ -185,12 +186,12 @@ test('지도 모드 자동: 황색기는 바로 RACE CONTROL, 풀리면 3초 이
 
 test('설정: 예전 settings.json(트랙 설정 없음)은 기본값, 잘못된 값은 범위 안으로', () => {
   const s = sanitizeSettings({ options: { focusOnly: false } });
-  assert.deepEqual(s.options.trackStyle, TRACK_STYLE_DEFAULT);
-  const s2 = sanitizeSettings({ options: { trackStyle: { lineWidth: 500, labels: 'bogus', yellowZoneColor: '#ABCDEF', haloPreviewM: -3 } } });
-  assert.equal(s2.options.trackStyle.lineWidth, 30);
-  assert.equal(s2.options.trackStyle.labels, 'all');
-  assert.equal(s2.options.trackStyle.yellowZoneColor, '#abcdef');
-  assert.equal(s2.options.trackStyle.haloPreviewM, 0);
+  assert.deepEqual(s.options.trackMapStyle, TRACK_STYLE_DEFAULT);
+  const s2 = sanitizeSettings({ options: { trackMapStyle: { lineWidth: 500, labels: 'bogus', yellowZoneColor: '#ABCDEF', haloPreviewM: -3 } } });
+  assert.equal(s2.options.trackMapStyle.lineWidth, 30);
+  assert.equal(s2.options.trackMapStyle.labels, TRACK_STYLE_DEFAULT.labels);
+  assert.equal(s2.options.trackMapStyle.yellowZoneColor, '#abcdef');
+  assert.equal(s2.options.trackMapStyle.haloPreviewM, 0);
   assert.deepEqual(sanitizeStyle({ rotation: 45, nope: 1 }, true), { rotation: 45 });
 });
 

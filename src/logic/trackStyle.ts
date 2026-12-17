@@ -14,7 +14,10 @@ export interface TrackStyle {
   rotation: number;
   /** 좌우 뒤집기 (표시만). 실제 주행 방향 반대(역방향 레이아웃)와는 다르다 */
   mirror: boolean;
+  /** 트랙 선 전체 폭 (화면 px). 2026 아부다비 실측: 흰 4 + 어두운 가운데 2~3 + 흰 4 ≈ 11 */
   lineWidth: number;
+  /** double = 중계 지도처럼 두 줄 도로 (흰 테두리 + 어두운 가운데) / single = 한 줄 */
+  lineStyle: 'double' | 'single';
   lineColor: string;
   lineOpacity: number;
   showPit: boolean;
@@ -26,6 +29,8 @@ export interface TrackStyle {
   /** 비추는 차 강조: ring = 흰 테두리 + 크게 / glow = 제한된 빛 / grow = 크게만 */
   highlight: 'ring' | 'glow' | 'grow';
   showCorners: boolean;
+  /** 곡률로 찾은 자동 후보 번호도 지도에 (꺼 두면 사용자가 확정한 코너만. 서킷 가이드 모드는 늘 표시) */
+  showAutoCorners: boolean;
   cornerSize: number;
   showSectors: boolean;
   showDrs: boolean;
@@ -58,6 +63,8 @@ export interface TrackStyle {
   yellowZoneWidth: number;
   yellowZoneOpacity: number;
   yellowZoneGlow: number;
+  /** 순위표 황색기 띠 아래 줄: location = 위치 (SECTOR 2 — TURN 7) / hazard = 중계 문구 TRACK HAZARD */
+  towerYellowText: 'location' | 'hazard';
   flagEnterDurationMs: number;
   flagExitDurationMs: number;
   incidentMarkerDurationMs: number;
@@ -65,15 +72,16 @@ export interface TrackStyle {
 
 export const TRACK_STYLE_DEFAULT: TrackStyle = {
   mode: 'auto', rotation: 0, mirror: false,
-  lineWidth: 9, lineColor: '#f2f3f5', lineOpacity: 1, showPit: true, pitColor: '#8b8f9c',
-  markerSize: 16, labels: 'all', labelSize: 34, highlight: 'ring',
-  showCorners: false, cornerSize: 30, showSectors: false, showDrs: false, showDirection: false,
+  // 2026-12-17 실측 (2026 아부다비·2025 호주 중계): 크기는 모두 화면 px (지도 크기와 무관)
+  lineWidth: 11, lineStyle: 'double', lineColor: '#f8f8f8', lineOpacity: 1, showPit: false, pitColor: '#8b8f9c',
+  markerSize: 15, labels: 'priority', labelSize: 24, highlight: 'ring',
+  showCorners: true, showAutoCorners: false, cornerSize: 13, showSectors: false, showDrs: false, showDirection: false,
   labelCollision: 'avoid', interpolationMs: 120, reveal: 'draw',
   haloCorner: true, haloPreviewM: 200, haloIcon: 'arrow', haloTransition: true, haloShowNext: true, haloShowDistance: false,
   showMarshalZones: true, showLocalYellowFlags: true, showBlueFlags: false, showGreenFlagTransition: true,
-  showIncidentMarkers: true, showEstimatedIncidents: false, showFlagLocationLabels: true,
+  showIncidentMarkers: true, showEstimatedIncidents: false, showFlagLocationLabels: false, towerYellowText: 'location',
   showSafetyCarStatus: true, showVirtualSafetyCarStatus: true,
-  yellowZoneColor: '#ffd400', yellowZoneWidth: 14, yellowZoneOpacity: 1, yellowZoneGlow: 0.35,
+  yellowZoneColor: '#fcd229', yellowZoneWidth: 11, yellowZoneOpacity: 1, yellowZoneGlow: 0,
   flagEnterDurationMs: 600, flagExitDurationMs: 500, incidentMarkerDurationMs: 20000,
 };
 
@@ -89,6 +97,7 @@ export const TRACK_STYLE_FIELDS: StyleField[] = [
   { key: 'rotation', label: '지도 회전 (도)', kind: 'num', min: -180, max: 180, step: 1, group: 'map' },
   { key: 'mirror', label: '좌우 뒤집기 (표시만)', kind: 'bool', group: 'map' },
   { key: 'lineWidth', label: '트랙 선 두께', kind: 'num', min: 2, max: 30, step: 0.5, group: 'map' },
+  { key: 'lineStyle', label: '트랙 선 모양', kind: 'pick', group: 'map', options: [['double', '두 줄 도로 (중계)'], ['single', '한 줄']] },
   { key: 'lineColor', label: '트랙 선 색', kind: 'color', group: 'map' },
   { key: 'lineOpacity', label: '트랙 선 불투명도', kind: 'num', min: 0.1, max: 1, step: 0.05, group: 'map' },
   { key: 'showPit', label: '피트레인 표시', kind: 'bool', group: 'map' },
@@ -101,7 +110,8 @@ export const TRACK_STYLE_FIELDS: StyleField[] = [
   { key: 'interpolationMs', label: '차 움직임 보간 (ms)', kind: 'num', min: 0, max: 400, step: 10, group: 'map' },
   { key: 'reveal', label: '등장 모션', kind: 'pick', group: 'map', options: [['draw', '선 그리기'], ['fade', '페이드'], ['none', '없음']] },
   { key: 'showCorners', label: '코너 번호 표시', kind: 'bool', group: 'map' },
-  { key: 'cornerSize', label: '코너 번호 크기', kind: 'num', min: 10, max: 48, step: 1, group: 'map' },
+  { key: 'showAutoCorners', label: '자동 후보 코너 번호도 표시', kind: 'bool', group: 'map' },
+  { key: 'cornerSize', label: '코너 번호 크기', kind: 'num', min: 8, max: 40, step: 1, group: 'map' },
   { key: 'showSectors', label: '섹터 경계 표시', kind: 'bool', group: 'map' },
   { key: 'showDrs', label: 'DRS 구간 표시', kind: 'bool', group: 'map' },
   { key: 'showDirection', label: '주행 방향 화살표', kind: 'bool', group: 'map' },
@@ -120,6 +130,7 @@ export const TRACK_STYLE_FIELDS: StyleField[] = [
   { key: 'showEstimatedIncidents', label: '추정 사고 후보 (황색 구간 정차 차)', kind: 'bool', group: 'flags' },
   { key: 'showSafetyCarStatus', label: 'SC 상태', kind: 'bool', group: 'flags' },
   { key: 'showVirtualSafetyCarStatus', label: 'VSC 상태', kind: 'bool', group: 'flags' },
+  { key: 'towerYellowText', label: '순위표 황색기 아래 줄', kind: 'pick', group: 'flags', options: [['location', '위치 (SECTOR 2 — TURN 7)'], ['hazard', 'TRACK HAZARD (중계 문구)']] },
   { key: 'yellowZoneColor', label: '황색 구간 색', kind: 'color', group: 'flags' },
   { key: 'yellowZoneWidth', label: '황색 구간 두께', kind: 'num', min: 4, max: 40, step: 1, group: 'flags' },
   { key: 'yellowZoneOpacity', label: '황색 구간 불투명도', kind: 'num', min: 0.2, max: 1, step: 0.05, group: 'flags' },

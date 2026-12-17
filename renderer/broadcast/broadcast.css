@@ -120,6 +120,11 @@ body.has-brand-logo .brand-fallback { display: none; }
 .status .stack { text-align: left; font-size: 26.5px; line-height: 26px; } /* 14 실측: SAFETY 127px·대문자 19px (굵기는 Black 그대로, 크기가 작았음) */
 .status.safetyCarEnding .stack, .status.vscEnding .stack, .status.vsc .stack { line-height: 25.5px; }
 .status.yellowFlag .sub, .status.safetyCarEnding .sub, .status.vscEnding .sub { color: var(--yellow); }
+/* 2026 아부다비 실측: VSC ENDING 띠는 겨자색 #B69E1D (보통 노랑보다 어둡다) */
+.status.vscEnding .main { --yellow: #b69e1d; }
+/* 2025 호주 실측: 황색기 해제 뒤 GREEN FLAG 띠 #2BA919 40px + 아래 줄 초록 TRACK CLEAR (띠 글자색은 노란 띠와 같게 추정) */
+.status.greenFlag .main { background: #2ba919; color: #111; }
+.status.greenFlag .sub { color: #2ba919; }
 .status.redFlag .main { background: var(--accent); color: #fff; }
 .status.redFlag .sub { color: #cd142d; font-size: 22px; white-space: nowrap; padding: 0; letter-spacing: -.07em; } /* 멕시코 f_00433: SESSION STOPPED 대문자 16px·폭 212px, 가운데 */
 .status.formationLap .main { background: #fff; color: #111; font-size: 21px; }
@@ -1255,10 +1260,10 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 /* ───────── 트랙 지도 (VymaxCore Map.djson) ─────────
    1000×1000 칸, 트랙 800×800: 흰 테두리 20 + 안쪽 비움 31 (두 줄 윤곽), 빨간 출발선 10×70, 차 점은 흰 테두리.
    화면 오른쪽 위 340px, 반투명 남색 바탕. 등장·퇴장은 VymaxCore 공통 0.5초 */
-.tm-layer { position: absolute; right: 40px; top: 300px; width: 340px; height: 340px; }
+.tm-layer { position: absolute; left: 1460px; top: 190px; width: 385px; height: 255px; } /* 2026 아부다비 실측: F1 TV 로고 아래 x 1460–1845, y 190–445 */
 .tm-layer > .tm { position: absolute; inset: 0; animation: bf-in 500ms linear both; }
 .tm-layer > .tm.leaving { animation: bf-out 500ms linear both; }
-.tm-layer > .tm .tmx { filter: drop-shadow(0 0 3px rgba(0,0,0,.35)); } /* 회색 원 배경 없음 (사용자 2026-12-12). 그리기는 /shared/trackmap.css */
+.tm-layer > .tm .tmx { filter: drop-shadow(0 0 1px rgba(0,0,0,.4)); } /* 회색 원 배경 없음 (사용자 2026-12-12). 그리기는 /shared/trackmap.css */
 
 /* 공용 움직이는 배경 (motion-bg.js, Background_Animation.mp4 실측). 패널 바탕 위, 글자 아래에 흰 사선 무늬를 약 7%로 깐다 */
 .mbg-host { isolation: isolate; }

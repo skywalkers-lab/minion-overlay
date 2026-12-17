@@ -100,7 +100,7 @@ export interface OverlayOptions {
   lapTimerPractice: LapTimerExposure;
   lapTimerQuali: LapTimerExposure;
   /** 트랙맵·헤일로 코너·마샬 구간 전역 표시 설정 (서킷별 덮어쓰기는 circuits/<id>.json) */
-  trackStyle: TrackStyle;
+  trackMapStyle: TrackStyle;
 }
 
 export type BattleCustom = Pick<BattlePolicy, 'detectGapMs' | 'detectHoldMs' | 'exitGapMs' | 'exitHoldMs' | 'displayMs' | 'globalCooldownMs' | 'sameCooldownMs' | 'duelMaxMs' | 'duelPairCooldownMs'>;
@@ -130,21 +130,21 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
   { id: 'liveSpeed', label: 'LIVE SPEED 상자', sel: ['liveSpeed'], box: [1586, 752, 244, 214] },
   { id: 'battle', label: '배틀 카드·배터리 막대', sel: ['battleCard', 'batteryDuel', 'batteryBar', 'battleForecast'], box: [438, 900, 1050, 140] },
   { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
-  { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1540, 300, 340, 340] },
+  { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1460, 190, 385, 255] },
   { id: 'corner', label: '코너 표시기 (TURN 번호)', sel: ['cornerLabel'], box: [1400, 984, 160, 46] },
   { id: 'teamRadio', label: '팀 라디오', sel: ['teamRadio'], box: [1584, 464, 255, 336] },
   { id: 'info', label: '정보 카드 (피트 창·섹터 최고·스피드 트랩·세션 정보)', sel: ['pitWindow', 'fastestSectors', 'speedTrap', 'sessionInfo'], box: [560, 260, 800, 500] },
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackStyle: { ...TRACK_STYLE_DEFAULT } };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT } };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
-  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackStyle: { ...TRACK_STYLE_DEFAULT } },
+  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT } },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
 };
 
@@ -212,7 +212,8 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       lapTimerMode: pick(o.lapTimerMode, d.options.lapTimerMode, LAP_TIMER_MODES),
       lapTimerPractice: exposureOf(o.lapTimerPractice, LAP_TIMER_PRESETS.practice),
       lapTimerQuali: exposureOf(o.lapTimerQuali, LAP_TIMER_PRESETS.quali),
-      trackStyle: sanitizeStyle(o.trackStyle, false),
+      // 2026-12-17 실측으로 기본값이 바뀌어 키 이름을 새로 (예전 trackStyle 값은 읽지 않음)
+      trackMapStyle: sanitizeStyle(o.trackMapStyle, false),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};
@@ -249,7 +250,7 @@ export function applySettings(s: OverlaySettings): void {
   LAP_TIMER_POLICY.mode = s.options.lapTimerMode;
   LAP_TIMER_POLICY.practice = { ...s.options.lapTimerPractice };
   LAP_TIMER_POLICY.quali = { ...s.options.lapTimerQuali };
-  Object.assign(TRACK_STYLE, s.options.trackStyle);
+  Object.assign(TRACK_STYLE, s.options.trackMapStyle);
   for (const g of SESSION_GRAPHICS) SESSION_SHOW[g.id] = { ...(s.sessions[g.id] ?? g.def) };
   for (const [key, def] of Object.entries(DEFAULT_TEAM_COLORS)) {
     const t = TEAMS[key];

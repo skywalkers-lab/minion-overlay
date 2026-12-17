@@ -104,8 +104,9 @@
     ui.empty.hidden = !!(detail && detail.ready);
     if (!m) { ui.handles.textContent = ''; return; }
     pathPts = m.path.split(' ').map((s) => { const [x, y] = s.split(',').map(Number); return { x, y }; });
-    ui.map.update({ ...m, style: { ...m.style, showCorners: m.style.showCorners || tab === 'corners' || tab === 'halo', showSectors: m.style.showSectors || tab === 'sectors', showDrs: m.style.showDrs || tab === 'drs', showDirection: true } });
+    // viewBox를 먼저 (크기 토큰은 화면 px → 지금 확대 비율로 바꿔 그림)
     ui.svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.w}`);
+    ui.map.update({ ...m, style: { ...m.style, showCorners: m.style.showCorners || tab === 'corners' || tab === 'halo', showSectors: m.style.showSectors || tab === 'sectors', showDrs: m.style.showDrs || tab === 'drs', showDirection: true } });
     drawHandles(m);
   }
 

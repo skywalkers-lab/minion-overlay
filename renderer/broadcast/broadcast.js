@@ -1609,7 +1609,7 @@ function renderTrackMap(m) {
     const root = el('div', 'tm');
     if (params.has('mapflip')) root.style.transform = 'scaleX(-1)';
     layer.append(root);
-    tmCur = { el: root, map: window.MinionTrackMap.create(root) };
+    tmCur = { el: root, map: window.MinionTrackMap.create(root, { fit: true }) };
   }
   tmCur.map.update(m);
 }

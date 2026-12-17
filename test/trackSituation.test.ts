@@ -7,6 +7,7 @@ import path from 'node:path';
 import { TrackSituationEngine, zoneName, type SituationInput } from '../src/logic/trackSituation.ts';
 import { emptyUser } from '../src/logic/circuits.ts';
 import { OverlayEngine } from '../src/engine.ts';
+import { TRACK_STYLE } from '../src/logic/trackStyle.ts';
 import { startServer } from '../src/server/server.ts';
 import { corner, learn, placeCar, sessionState, stadium } from './trackFixtures.ts';
 
@@ -99,7 +100,7 @@ test('엔진: 타워 황색기 띠 문구 = 트랙 상황 엔진 (사용자 코�
   const e = new OverlayEngine();
   const t = stadium();
   learn(e.trackMapDirector, t, 96);
-  e.circuits.setUser(96, { ...emptyUser(), corners: [corner('a', '7', t.L * 0.27, t.L * 0.3, t.L * 0.33)] });
+  e.circuits.setUser(96, { ...emptyUser(), style: { showFlagLocationLabels: true }, corners: [corner('a', '7', t.L * 0.27, t.L * 0.3, t.L * 0.33)] });
   Object.assign(e.state, sessionState(96, t.L, { marshalZones: zonesAt([0, 3, 0, 0, 0]), sector2LapDistanceStart: t.L * 0.2, sector3LapDistanceStart: t.L * 0.6 }));
   placeCar(e.state, t, 0, 100);
   e.control({ type: 'trackMap', on: true });
@@ -107,6 +108,32 @@ test('엔진: 타워 황색기 띠 문구 = 트랙 상황 엔진 (사용자 코�
   assert.deepEqual([vm.tower.status?.label, vm.tower.status?.sublabel], ['YELLOW FLAG', 'SECTOR 2 — TURN 7']);
   assert.equal(vm.trackMap!.flags!.length, 1);
   assert.equal(vm.trackMap!.flags![0]!.name, 'TURN 7');
+});
+
+test('타워: 황색기가 풀리면 GREEN FLAG / TRACK CLEAR 띠가 잠깐 (추정 4초), TRACK HAZARD 문구 선택, 지도는 방송 상자(385×255)에 맞춤', () => {
+  const e = new OverlayEngine();
+  const t = stadium();
+  learn(e.trackMapDirector, t, 97);
+  Object.assign(e.state, sessionState(97, t.L, { marshalZones: zonesAt([0, 3, 0, 0, 0]), sector2LapDistanceStart: t.L * 0.2, sector3LapDistanceStart: t.L * 0.6 }));
+  placeCar(e.state, t, 0, 100);
+  e.control({ type: 'trackMap', on: true });
+  e.state.sessionTime = 100;
+  const prev = TRACK_STYLE.towerYellowText;
+  try {
+    TRACK_STYLE.towerYellowText = 'hazard';
+    assert.deepEqual([e.viewModel().tower.status?.kind, e.viewModel().tower.status?.sublabel], ['yellowFlag', 'TRACK HAZARD']);
+  } finally { TRACK_STYLE.towerYellowText = prev; }
+  const vm0 = e.viewModel();
+  assert.ok(vm0.trackMap!.upp! > 0 && Math.abs(vm0.trackMap!.fit!.w / vm0.trackMap!.fit!.h - 385 / 255) < 0.01);
+  e.state.session!.marshalZones = zonesAt([0, 1, 0, 0, 0]);
+  e.state.sessionTime = 101;
+  assert.deepEqual([e.viewModel().tower.status?.kind, e.viewModel().tower.status?.sublabel], ['greenFlag', 'TRACK CLEAR']);
+  e.state.sessionTime = 103.9;
+  assert.equal(e.viewModel().tower.status?.kind, 'greenFlag');
+  e.state.sessionTime = 104.5;
+  assert.equal(e.viewModel().tower.status, null);
+  e.state.sessionTime = 104.8;
+  assert.equal(e.viewModel().tower.status, null, '한 번 끝나면 다시 안 뜬다');
 });
 
 test('서킷 API: 목록·상세·잘못된 값은 저장 거절·저장·미리보기(저장 안 함)·되돌리기·내보내기/가져오기', async () => {

@@ -16,7 +16,7 @@ export type TowerMode =
 
 export type TowerModeSetting = 'auto' | TowerMode;
 
-export type StatusKind = 'formationLap' | 'safetyCar' | 'safetyCarEnding' | 'vsc' | 'vscEnding' | 'redFlag' | 'yellowFlag';
+export type StatusKind = 'formationLap' | 'safetyCar' | 'safetyCarEnding' | 'vsc' | 'vscEnding' | 'redFlag' | 'yellowFlag' | 'greenFlag';
 
 export interface StatusBandVM {
   kind: StatusKind;
@@ -461,11 +461,12 @@ export interface TrackMapCarVM {
   /** 이름표 자리 (겹치면 null = 숨김). leader = 멀리 떨어져 연결선이 필요 */
   label?: { x: number; y: number; leader: boolean } | null;
 }
-export interface TrackMapCornerVM { id: string; label: string; x: number; y: number; lx: number; ly: number; dir: string; auto: boolean }
+export interface TrackMapCornerVM { id: string; label: string; /** 'TURN' (1번 코너만, 중계 표기) */ prefix?: string | null; x: number; y: number; lx: number; ly: number; dir: string; auto: boolean }
 export interface TrackMapZoneVM { id: string; index: number; flag: string; since: number; path: string; name: string; lx: number; ly: number }
 export interface TrackMapFlagVM { id: string; flag: 'YELLOW' | 'BLUE'; path: string; name: string | null; x: number; y: number }
 export interface TrackMapIncidentVM { id: string; x: number; y: number; code: string; kind: string; estimated: boolean; confidence: string; ended: boolean }
 export interface TrackMapStyleVM {
+  lineStyle?: 'double' | 'single';
   lineWidth: number; lineColor: string; lineOpacity: number; pitColor: string; markerSize: number; labelSize: number;
   highlight: string; showCorners: boolean; cornerSize: number; showSectors: boolean; showDrs: boolean; showDirection: boolean;
   interpolationMs: number; reveal: string;
@@ -494,6 +495,10 @@ export interface TrackMapVM {
   stale?: boolean;
   incidents?: TrackMapIncidentVM[];
   mode?: string;
+  /** 화면 1px = 지도 몇 단위 (방송 지도 상자 385×255 기준). 크기 토큰은 화면 px */
+  upp?: number;
+  /** 방송 지도 상자에 맞춘 viewBox (지도 단위) */
+  fit?: { x: number; y: number; w: number; h: number };
   style?: TrackMapStyleVM;
   cars: TrackMapCarVM[];
 }

@@ -3,6 +3,8 @@
  * VM(TrackMapVM)을 SVG로 그리기만 한다. 계산(좌표·코너·깃발 판정·이름표 자리)은 서버(trackMap.ts, trackSituation.ts)에서.
  *
  * 레이어 (아래 → 위): 그림자 · 피트레인 · 트랙 선 · DRS · 섹터 · 출발선 · 방향 · 구간 깃발 · 코너 번호 · 사고 마커 · 차 점 · 이름표 · 깃발 이름 · 상태 배지
+ * 크기 토큰(선 두께·점·글자)은 화면 px: CSS 변수 --u (화면 1px = 지도 몇 단위)를 곱해 SVG 단위로 바꾼다.
+ * 방송 화면(opt.fit)은 viewBox를 VM.fit(트랙을 385×255 상자에 맞춘 범위)으로, 편집기는 자기 viewBox를 쓰고 --u는 화면 크기로 잰다.
  * 정적 레이어(트랙 형상)는 vm.key가 바뀔 때만 다시 그린다. 깃발·차는 id별로 이어서 갱신 (매 프레임 다시 만들지 않음 = 애니메이션이 처음부터 다시 시작하지 않음).
  */
 (function () {
@@ -23,19 +25,30 @@
     container.append(root);
     const L = {};
     for (const k of ['shadow', 'pit', 'track', 'drs', 'sectors', 'start', 'dir', 'zones', 'flags', 'corners', 'incidents', 'leaders', 'cars', 'labels', 'flagNames', 'extra']) L[k] = S('g', { class: `tmx-${k}` }, svg);
+    let u = 1;
+    /** 화면 1px = 지도 몇 단위. 방송: VM.upp (지도 상자 = 385×255) / 편집기: viewBox ÷ 화면 크기 (meet) */
+    function measureU(m) {
+      if (opt.fit && m.upp) return m.upp;
+      const vb = svg.viewBox && svg.viewBox.baseVal;
+      const cw = svg.clientWidth || root.clientWidth, ch = svg.clientHeight || root.clientHeight;
+      if (!vb || !vb.width || !cw || !ch) return u;
+      return Math.max(vb.width / cw, vb.height / ch);
+    }
     const badge = document.createElement('div');
     badge.className = 'tmx-badge';
     root.append(badge);
     const st = { key: '', cars: new Map(), flags: new Map(), incidents: new Map(), corners: new Map(), revealed: false, lastStyle: '' };
 
     function setStyle(sty) {
-      const k = JSON.stringify(sty);
+      const k = JSON.stringify(sty) + '|' + u;
       if (k === st.lastStyle) return;
       st.lastStyle = k;
       const r = root.style;
+      r.setProperty('--u', u);
       r.setProperty('--tm-line', sty.lineColor); r.setProperty('--tm-line-w', sty.lineWidth); r.setProperty('--tm-line-o', sty.lineOpacity);
-      r.setProperty('--tm-pit', sty.pitColor); r.setProperty('--tm-marker', sty.markerSize); r.setProperty('--tm-label', `${sty.labelSize}px`);
-      r.setProperty('--tm-corner', `${sty.cornerSize}px`); r.setProperty('--tm-interp', `${sty.interpolationMs}ms`);
+      r.setProperty('--tm-pit', sty.pitColor); r.setProperty('--tm-marker', sty.markerSize); r.setProperty('--tm-label', sty.labelSize);
+      r.setProperty('--tm-corner', sty.cornerSize); r.setProperty('--tm-interp', `${sty.interpolationMs}ms`);
+      root.classList.toggle('single', sty.lineStyle === 'single');
       r.setProperty('--tm-yellow', sty.yellowColor); r.setProperty('--tm-yellow-w', sty.yellowWidth); r.setProperty('--tm-yellow-o', sty.yellowOpacity);
       r.setProperty('--tm-yellow-glow', sty.yellowGlow); r.setProperty('--tm-flag-in', `${sty.flagEnterMs}ms`); r.setProperty('--tm-flag-out', `${sty.flagExitMs}ms`);
       root.dataset.highlight = sty.highlight;
@@ -48,27 +61,36 @@
       st.corners.clear();
       S('polygon', { points: m.path, class: 'tmx-shadow-line' }, L.shadow);
       for (const p of m.pit || []) S('polyline', { points: p, class: 'tmx-pit-line' }, L.pit);
+      // 두 줄 도로 (2026 아부다비 실측): 흰 테두리 4px + 어두운 가운데 2~3px + 흰 4px. 가운데 선은 같은 경로를 좁게 한 번 더
       const line = S('polygon', { points: m.path, class: 'tmx-line', pathLength: 1000 }, L.track);
+      const inner = S('polygon', { points: m.path, class: 'tmx-line-in', pathLength: 1000 }, L.track);
       for (const d of m.drs || []) S('polyline', { points: d, class: 'tmx-drs-line' }, L.drs);
       for (const s of m.sectors || []) {
-        S('circle', { cx: s.x, cy: s.y, r: 9, class: 'tmx-sector-dot' }, L.sectors);
-        const t = S('text', { x: s.x + 16, y: s.y - 14, class: 'tmx-sector-txt' }, L.sectors); t.textContent = `S${s.n}`;
+        S('circle', { cx: s.x, cy: s.y, r: 4 * u, class: 'tmx-sector-dot' }, L.sectors);
+        const t = S('text', { x: s.x + 7 * u, y: s.y - 6 * u, class: 'tmx-sector-txt' }, L.sectors); t.textContent = `S${s.n}`;
       }
+      // 출발선: 트랙을 가로지르는 체커 띠 (중계 지도의 결승선 체커 ≈ 8px)
       const sl = m.startLine;
-      S('line', { x1: sl.x1, y1: sl.y1, x2: sl.x2, y2: sl.y2, class: 'tmx-start-bg' }, L.start);
-      S('line', { x1: sl.x1, y1: sl.y1, x2: sl.x2, y2: sl.y2, class: 'tmx-start' }, L.start);
+      const ax = sl.x2 - sl.x1, ay = sl.y2 - sl.y1, alen = Math.hypot(ax, ay) || 1;
+      const sq = 2.6 * u, cols = Math.max(3, Math.round(alen / sq)), cs = alen / cols;
+      const cg = S('g', { class: 'tmx-chequer', transform: `translate(${(sl.x1 + sl.x2) / 2} ${(sl.y1 + sl.y2) / 2}) rotate(${(Math.atan2(ay, ax) * 180) / Math.PI})` }, L.start);
+      S('rect', { x: -alen / 2 - 0.6 * u, y: -cs - 0.6 * u, width: alen + 1.2 * u, height: cs * 2 + 1.2 * u, class: 'tmx-chequer-bg' }, cg);
+      for (let i = 0; i < cols; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) S('rect', { x: -alen / 2 + i * cs, y: -cs + j * cs, width: cs, height: cs, class: 'tmx-chequer-sq' }, cg);
       if (m.direction) {
-        const g = S('g', { transform: `translate(${m.direction.x} ${m.direction.y}) rotate(${m.direction.angle})`, class: 'tmx-arrow' }, L.dir);
+        const g = S('g', { transform: `translate(${m.direction.x} ${m.direction.y}) rotate(${m.direction.angle}) scale(${u * 0.5})`, class: 'tmx-arrow' }, L.dir);
         S('path', { d: 'M-14 -12 L10 0 L-14 12 Z' }, g);
       }
+      // 코너 번호 (아부다비 실측): 흰 Display Regular 대문자 9~10px. 1번만 'TURN 1' (TURN 작게 + 숫자 크게)
       for (const c of m.corners || []) {
         const g = S('g', { class: `tmx-corner${c.auto ? ' auto' : ''}`, 'data-id': c.id }, L.corners);
-        if (Math.hypot(c.lx - c.x, c.ly - c.y) > 70) S('line', { x1: c.x, y1: c.y, x2: c.lx, y2: c.ly, class: 'tmx-corner-lead' }, g);
-        const t = S('text', { x: c.lx, y: c.ly, class: 'tmx-corner-txt' }, g); t.textContent = c.label;
+        if (Math.hypot(c.lx - c.x, c.ly - c.y) > 40 * u) S('line', { x1: c.x, y1: c.y, x2: c.lx, y2: c.ly, class: 'tmx-corner-lead' }, g);
+        const t = S('text', { x: c.lx, y: c.ly, dy: '.36em', class: `tmx-corner-txt${c.prefix ? ' big' : ''}` }, g);
+        if (c.prefix) { const p = S('tspan', { class: 'pre' }, t); p.textContent = `${c.prefix} `; const n = S('tspan', {}, t); n.textContent = c.label; }
+        else t.textContent = c.label;
         st.corners.set(c.id, g);
       }
       // 등장: 트랙 선을 출발선부터 그린다 (pathLength 1000)
-      if (!st.revealed && m.style && m.style.reveal === 'draw' && !opt.noReveal) { line.classList.add('draw'); }
+      if (!st.revealed && m.style && m.style.reveal === 'draw' && !opt.noReveal) { line.classList.add('draw'); inner.classList.add('draw'); }
       if (!st.revealed && m.style && m.style.reveal === 'fade' && !opt.noReveal) root.classList.add('fade-in');
       st.revealed = true;
     }
@@ -82,27 +104,30 @@
           const g = S('g', { class: `tmx-flag ${f.flag.toLowerCase()} entering` }, L.flags);
           const glow = S('polyline', { class: 'tmx-flag-glow', pathLength: 1000 }, g);
           const ln = S('polyline', { class: 'tmx-flag-line', pathLength: 1000 }, g);
+          // 2025 호주 실측: 구간만 두 줄 노랑 (노랑 테두리 + 어두운 갈색 가운데), 끝은 반듯하게
+          const lin = S('polyline', { class: 'tmx-flag-in', pathLength: 1000 }, g);
           const name = S('g', { class: `tmx-flag-name ${f.flag.toLowerCase()}` }, L.flagNames);
           const bg = S('rect', { rx: 4 }, name);
           const tx = S('text', {}, name);
-          d = { g, glow, ln, name, bg, tx, path: '', label: null, flag: f.flag };
+          d = { g, glow, ln, lin, name, bg, tx, path: '', label: null, flag: f.flag };
           st.flags.set(f.id, d);
           setTimeout(() => d.g.classList.remove('entering'), 50);
         }
         d.g.classList.remove('leaving');
-        if (d.path !== f.path) { d.path = f.path; d.ln.setAttribute('points', f.path); d.glow.setAttribute('points', f.path); }
+        if (d.path !== f.path) { d.path = f.path; d.ln.setAttribute('points', f.path); d.lin.setAttribute('points', f.path); d.glow.setAttribute('points', f.path); }
         const label = f.name ? `${f.name}` : '';
         if (d.label !== label) {
           d.label = label; d.tx.textContent = label;
           d.name.style.display = label ? '' : 'none';
-          requestAnimationFrame(() => { try { const b = d.tx.getBBox(); d.bg.setAttribute('x', b.x - 10); d.bg.setAttribute('y', b.y - 5); d.bg.setAttribute('width', b.width + 20); d.bg.setAttribute('height', b.height + 10); } catch (e) { /* 숨김 상태 */ } });
+          requestAnimationFrame(() => { try { const b = d.tx.getBBox(); d.bg.setAttribute('x', b.x - 5 * u); d.bg.setAttribute('y', b.y - 2 * u); d.bg.setAttribute('width', b.width + 10 * u); d.bg.setAttribute('height', b.height + 4 * u); } catch (e) { /* 숨김 상태 */ } });
         }
-        // 이름표는 구간 가운데에서 지도 바깥쪽으로 (가운데 = 500,500 기준). 지도 상자(0~1000) 밖으로 나가면 안쪽으로 당긴다
-        const vx = f.x - 500, vy = f.y - 500, vl = Math.hypot(vx, vy) || 1;
-        let nx = f.x + (vx / vl) * 60, ny = f.y + (vy / vl) * 60;
-        let hw = 0, hh = 22;
-        try { const b = d.tx.getBBox(); hw = b.width / 2 + 10; hh = b.height / 2 + 5; } catch (e) { /* */ }
-        nx = Math.min(1000 - hw, Math.max(hw, nx)); ny = Math.min(1000 - hh, Math.max(hh, ny));
+        // 이름표는 구간 가운데에서 지도 바깥쪽으로 (지도 가운데 기준). 지도 상자 밖으로 나가면 안쪽으로 당긴다
+        const box = opt.fit && m.fit ? m.fit : { x: 0, y: 0, w: 1000, h: 1000 };
+        const vx = f.x - (box.x + box.w / 2), vy = f.y - (box.y + box.h / 2), vl = Math.hypot(vx, vy) || 1;
+        let nx = f.x + (vx / vl) * 20 * u, ny = f.y + (vy / vl) * 20 * u;
+        let hw = 0, hh = 8 * u;
+        try { const b = d.tx.getBBox(); hw = b.width / 2 + 5 * u; hh = b.height / 2 + 2 * u; } catch (e) { /* */ }
+        nx = Math.min(box.x + box.w - hw, Math.max(box.x + hw, nx)); ny = Math.min(box.y + box.h - hh, Math.max(box.y + hh, ny));
         d.name.setAttribute('transform', `translate(${Math.round(nx)} ${Math.round(ny)})`);
       }
       for (const [id, d] of st.flags) {
@@ -115,9 +140,12 @@
         setTimeout(() => { if (st.flags.get(id) === d && d.g.classList.contains('leaving')) { d.g.remove(); d.name.remove(); st.flags.delete(id); } }, ms + 50);
       }
       root.classList.toggle('stale', !!m.stale);
-      const nt = m.neutral ? NEUTRAL_TEXT[m.neutral] : '';
-      if (badge.textContent !== nt) { badge.textContent = nt; badge.className = `tmx-badge ${m.neutral ? m.neutral.toLowerCase() + ' on' : ''}`; }
+      // SC·VSC: 중계 지도는 글자 배지 없이 트랙 전체가 두 줄 노랑 (2026 아부다비 VSC 실측). 배지는 적기만 (지도 전체 색으로는 부족)
+      const badgeOn = m.neutral === 'RED' || (m.neutral === 'FORMATION' && !opt.fit);
+      const nt = badgeOn ? NEUTRAL_TEXT[m.neutral] : '';
+      if (badge.textContent !== nt) { badge.textContent = nt; badge.className = `tmx-badge ${badgeOn ? m.neutral.toLowerCase() + ' on' : ''}`; }
       root.classList.toggle('neutral-red', m.neutral === 'RED');
+      root.classList.toggle('neutral-yellow', m.neutral === 'SC' || m.neutral === 'VSC');
     }
 
     function drawIncidents(m) {
@@ -127,12 +155,12 @@
         let d = st.incidents.get(i.id);
         if (!d) {
           const g = S('g', { class: `tmx-inc${i.estimated ? ' est' : ''}` }, L.incidents);
-          S('path', { d: 'M0 -30 L27 18 L-27 18 Z' }, g);
-          const t = S('text', { y: 12 }, g); t.textContent = i.estimated ? '?' : '!';
+          S('path', { d: 'M0 -10 L9 6 L-9 6 Z' }, g);
+          const t = S('text', { y: 4.5 }, g); t.textContent = i.estimated ? '?' : '!';
           d = { g };
           st.incidents.set(i.id, d);
         }
-        d.g.setAttribute('transform', `translate(${i.x} ${i.y - 40})`);
+        d.g.setAttribute('transform', `translate(${i.x} ${i.y - 14 * u}) scale(${u})`);
         d.g.classList.toggle('ended', i.ended);
       }
       for (const [id, d] of st.incidents) if (!seen.has(id)) { d.g.remove(); st.incidents.delete(id); }
@@ -148,23 +176,27 @@
           const g = S('g', { class: 'tmx-car' });
           const ring = S('circle', { class: 'tmx-car-ring' }, g);
           const dot = S('circle', { class: 'tmx-car-dot' }, g);
+          // 이름표 (아부다비 실측): 검은 상자 + 아래 팀 색 줄 3px, 흰 Display Bold
           const lbl = S('g', { class: 'tmx-lbl' });
-          const lbg = S('rect', { rx: 3 }, lbl);
+          const lbg = S('rect', { class: 'tmx-lbl-bg' }, lbl);
+          const lul = S('rect', { class: 'tmx-lbl-ul' }, lbl);
           const ltx = S('text', {}, lbl);
           const lead = S('line', { class: 'tmx-lead' });
-          d = { g, ring, dot, lbl, lbg, ltx, lead, key: '', text: '' };
+          d = { g, ring, dot, lbl, lbg, lul, ltx, lead, key: '', text: '' };
           st.cars.set(c.carIndex, d);
           L.leaders.append(lead); L.labels.append(lbl);
         }
         L.cars.append(d.g); // 순서대로 다시 붙여 앞 순위·비추는 차가 위에
         d.g.style.transform = `translate(${c.x}px, ${c.y}px)`;
-        const r = sty.markerSize || 15;
+        // 차 점 (아부다비 실측): 지름 14~16px, 팀 색 + 팀 색·흰색 반반 섞은 테두리 1~2px
+        const r = ((sty.markerSize || 15) / 2) * u;
         const key = `${c.color}|${c.focus}|${c.inPit}|${c.battle}|${c.flying}|${r}`;
         if (key !== d.key) {
           d.key = key;
           d.dot.setAttribute('fill', c.color);
+          d.dot.style.stroke = `color-mix(in srgb, ${c.color} 50%, #fff)`;
           d.dot.setAttribute('r', c.inPit ? r * 0.7 : r);
-          d.ring.setAttribute('r', r + 9);
+          d.ring.setAttribute('r', r + 3 * u);
           d.g.classList.toggle('focus', c.focus); d.g.classList.toggle('pit', c.inPit); d.g.classList.toggle('battle', !!c.battle);
           d.lbl.classList.toggle('focus', c.focus);
         }
@@ -173,9 +205,15 @@
         d.lbl.style.display = lb ? '' : 'none';
         d.lead.style.display = lb && lb.leader ? '' : 'none';
         if (lb) {
-          if (d.text !== c.code) {
-            d.text = c.code; d.ltx.textContent = c.code;
-            requestAnimationFrame(() => { try { const b = d.ltx.getBBox(); d.lbg.setAttribute('x', b.x - 6); d.lbg.setAttribute('y', b.y - 2); d.lbg.setAttribute('width', b.width + 12); d.lbg.setAttribute('height', b.height + 4); } catch (e) { /* */ } });
+          const tk = `${c.code}|${u}|${sty.labelSize}|${c.color}`;
+          if (d.text !== tk) {
+            d.text = tk; d.ltx.textContent = c.code;
+            const fs = (sty.labelSize || 24) * u, ul = 3 * u, H = fs;
+            // 상자 + 줄의 가운데가 VM 자리 (서버 placeLabels와 같은 크기: 높이 글자 크기 + 3)
+            d.ltx.setAttribute('y', -ul / 2);
+            d.lul.setAttribute('fill', c.color);
+            const size = () => { try { const b = d.ltx.getBBox(); const W = b.width + fs * 1.25; d.lbg.setAttribute('x', -W / 2); d.lbg.setAttribute('y', -(H + ul) / 2); d.lbg.setAttribute('width', W); d.lbg.setAttribute('height', H); d.lul.setAttribute('x', -W / 2); d.lul.setAttribute('y', (H + ul) / 2 - ul); d.lul.setAttribute('width', W); d.lul.setAttribute('height', ul); } catch (e) { /* */ } };
+            size(); requestAnimationFrame(size);
           }
           d.lbl.style.transform = `translate(${lb.x}px, ${lb.y}px)`;
           if (lb.leader) { d.lead.setAttribute('x1', c.x); d.lead.setAttribute('y1', c.y); d.lead.setAttribute('x2', lb.x); d.lead.setAttribute('y2', lb.y); }
@@ -188,9 +226,11 @@
       root, svg, layers: L,
       update(m) {
         if (!m) return;
+        if (opt.fit && m.fit) { const vb = `${m.fit.x} ${m.fit.y} ${m.fit.w} ${m.fit.h}`; if (svg.getAttribute('viewBox') !== vb) svg.setAttribute('viewBox', vb); }
+        u = Math.round(measureU(m) * 1000) / 1000 || 1;
         if (m.style) setStyle(m.style);
         root.dataset.mode = m.mode || '';
-        const key = `${m.key || ''}|${m.path.length}|${JSON.stringify(m.corners || [])}|${JSON.stringify(m.pit || [])}|${JSON.stringify(m.drs || [])}`;
+        const key = `${m.key || ''}|${u}|${JSON.stringify(m.startLine)}|${m.path.length}|${JSON.stringify(m.corners || [])}|${JSON.stringify(m.pit || [])}|${JSON.stringify(m.drs || [])}`;
         if (key !== st.key) { st.key = key; drawStatic(m); }
         drawFlags(m);
         drawIncidents(m);
