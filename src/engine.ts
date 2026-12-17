@@ -22,6 +22,7 @@ import type { CircuitRegistry } from './logic/circuits.ts';
 import { MiniSectorTracker } from './logic/miniSectors.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import { SpectatorContext } from './logic/battlePolicy.ts';
+import { RundownDirector, type RundownGraphic } from './logic/rundown.ts';
 import type { OverlayVM, TowerModeSetting } from './viewmodel/types.ts';
 
 /** 황색기 해제 뒤 GREEN FLAG / TRACK CLEAR 띠 유지 (초, 추정 — 2025 호주 장면은 키프레임이라 길이를 못 잼) */
@@ -72,6 +73,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private readonly miniSectors = new MiniSectorTracker();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
+  /** 런다운 (방송 진행표): 정해진 때에 그래픽을 켜고 끈다. 운영자 조작이 이긴다 */
+  private readonly rundown = new RundownDirector();
   /** 관전 컨텍스트 (BUG-001): 기준 차가 바뀔 때마다 version이 오른다 */
   private spectator = new SpectatorContext();
   /** 서버 실행마다 다른 값: 렌더러가 다른 실행의 VM과 version을 섞어 비교하지 않게 */
@@ -133,7 +136,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; lapTimer: unknown; trackSituation: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; lapTimer: unknown; trackSituation: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
@@ -141,6 +144,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       lastPacketAgoMs: this.lastPacketAt ? Date.now() - this.lastPacketAt : null,
       session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
       battle: this.race.diag,
+      rundown: this.rundown.diag,
       lapTimer: this.lapTimers.diag(),
       trackSituation: this.lastSituation ? {
         stale: this.lastSituation.stale, neutral: this.lastSituation.neutral,
@@ -169,6 +173,14 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   control(msg: ControlMessage): void {
+    // 운영자 조작 기록: 런다운은 최근에 손댄 그래픽을 건드리지 않는다
+    const manual: Partial<Record<ControlMessage['type'], RundownGraphic>> = { setTowerMode: 'towerMode', pitWindow: 'pitWindow', fastestSectors: 'fastestSectors', speedTrap: 'speedTrap', sessionInfo: 'sessionInfo', trackMap: 'trackMap' };
+    const g = manual[msg.type];
+    if (g) this.rundown.noteManual(g, this.state.sessionTime);
+    this.apply(msg);
+  }
+
+  private apply(msg: ControlMessage): void {
     if (msg.type === 'setTowerMode') this.controls.mode = msg.mode;
     if (msg.type === 'highlight') this.controls.highlightCarIndex = msg.carIndex;
     if (msg.type === 'onboard') { this.controls.onboard = msg.on; if (msg.style) this.onboardStyle = msg.style; }
@@ -191,7 +203,17 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     return n === null ? null : { number: n };
   }
 
+  /** 런다운 한 틱: 할 일을 운영자 조작과 같은 길로 (기록은 남기지 않는다) */
+  private runRundown(): void {
+    const acts = this.rundown.update(this.state, sessionKind(this.state.session?.sessionType), OVERLAY_OPTIONS.rundown ?? [], this.controls.mode ?? 'auto');
+    for (const a of acts) {
+      if (a.graphic === 'towerMode') this.apply({ type: 'setTowerMode', mode: a.mode });
+      else this.apply({ type: a.graphic, on: a.on });
+    }
+  }
+
   viewModel(): OverlayVM {
+    this.runRundown();
     const hl = this.controls.highlightCarIndex;
     const focus = focusCarIndex(this.state, hl);
     // 비추는 차 위주 (사용자 2026-12-12: 관전·1인칭 모두 관련 없는 정보가 아래에 뜨면 정신없다)
@@ -239,6 +261,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       ...this.quali.build(this.state, hl ?? focus, only !== null),
       ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (ci) => this.trackMap.haloTurn(this.state, ci), (i) => this.miniSectors.colors(i)),
       ...race,
+      timeNotice: null,
       teamRadio: this.radio.build(this.state),
       pitWindow: this.pitWindow.build(this.state),
       pitStopTimer: null,
@@ -250,6 +273,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     };
     vm.pitStopTimer = this.pitStopTimer.build(this.state, only);
     vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer?.length);
+    // 런다운 남은 시간 알림: LAPS TO GO·상단 배너가 없을 때만 같은 자리에
+    if (!vm.lapsToGo && !vm.topBanner) vm.timeNotice = this.rundown.timeNotice();
     // 세션별 표시 설정 (설정 앱 '세션별 그래픽'): 꺼진 세션에서는 그 그래픽을 비운다
     const kind = sessionKind(this.state.session?.sessionType);
     if (kind) {

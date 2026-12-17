@@ -181,6 +181,7 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
           ...header(t), totalLaps: 0, trackLength: L, sessionType: opts.sessionType ?? 5, trackId: 31, safetyCarStatus: 0,
           marshalZones: [0, 0.12, 0.25, 0.38, 0.5, 0.63, 0.76, 0.88].map((zoneStart) => ({ zoneStart, zoneFlag: 0 })), sector2LapDistanceStart: s2Start, sector3LapDistanceStart: s3Start,
           sessionTimeLeft: Math.max(0, Math.round(18 * 60 - ts)),
+          sessionDuration: 18 * 60,
         }),
       };
     }

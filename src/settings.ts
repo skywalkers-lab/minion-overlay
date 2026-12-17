@@ -2,6 +2,7 @@
  * 사용자 설정 (설정 창에서 바꾼다). 에셋 폴더의 settings.json 에 저장되고, 바뀌면 바로 엔진·렌더러에 반영된다.
  * 에셋 폴더는 .gitignore 되어 있어 저장소에는 올라가지 않는다.
  */
+import { DEFAULT_RUNDOWN, sanitizeRundown, type RundownEntry } from './logic/rundown.ts';
 import { LAP_TIMER_FIELDS, LAP_TIMER_MODES, LAP_TIMER_POLICY, LAP_TIMER_PRESETS, type LapTimerExposure, type LapTimerMode } from './logic/lapTimerPolicy.ts';
 import { TRACK_STYLE, TRACK_STYLE_DEFAULT, sanitizeStyle, type TrackStyle } from './logic/trackStyle.ts';
 import fs from 'node:fs';
@@ -57,6 +58,7 @@ export const SESSION_GRAPHICS: { id: string; label: string; fields: string[]; de
   { id: 'pitStopTimer', label: '피트박스 타이머·SC 피트 손실', fields: ['pitStopTimer', 'scPitLoss'], def: { practice: false, quali: false, race: true } },
   { id: 'pitWindow', label: 'PIT WINDOW', fields: ['pitWindow'], def: { practice: false, quali: false, race: true } },
   { id: 'lapsToGo', label: 'LAPS TO GO', fields: ['lapsToGo'], def: { practice: false, quali: false, race: true } },
+  { id: 'timeNotice', label: '런다운 남은 시간 알림 (N MINUTES TO GO)', fields: ['timeNotice'], def: { practice: true, quali: true, race: true } },
   { id: 'driverId', label: '드라이버 소개 자막', fields: ['driverId'], def: { practice: true, quali: true, race: true } },
   { id: 'telemetry', label: '텔레메트리 HUD (헤일로·속도 상자)', fields: ['halo', 'liveSpeed'], def: { practice: true, quali: true, race: true } },
   { id: 'topBanner', label: '상단 알림 배너', fields: ['topBanner'], def: { practice: true, quali: true, race: true } },
@@ -101,6 +103,8 @@ export interface OverlayOptions {
   lapTimerQuali: LapTimerExposure;
   /** 트랙맵·헤일로 코너·마샬 구간 전역 표시 설정 (서킷별 덮어쓰기는 circuits/<id>.json) */
   trackMapStyle: TrackStyle;
+  /** 런다운 (방송 진행표): 정해진 때에 띄울 그래픽 (src/logic/rundown.ts) */
+  rundown: RundownEntry[];
 }
 
 export type BattleCustom = Pick<BattlePolicy, 'detectGapMs' | 'detectHoldMs' | 'exitGapMs' | 'exitHoldMs' | 'displayMs' | 'globalCooldownMs' | 'sameCooldownMs' | 'duelMaxMs' | 'duelPairCooldownMs'>;
@@ -137,14 +141,14 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 ];
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
-export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT } };
+export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })) };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   text: { fiaLine1: 'FIA Formula 1', fiaLine2: 'World Championship', trademark: true, wordmark: 'MINION', wordmarkSub: 'RACE OVERLAY' },
   graphics: { stewards: true, verdictSec: 20, collisionWindowSec: 10, scPitLoss: true },
   teamColors: {},
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
-  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT } },
+  options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })) },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
 };
 
@@ -214,6 +218,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       lapTimerQuali: exposureOf(o.lapTimerQuali, LAP_TIMER_PRESETS.quali),
       // 2026-12-17 실측으로 기본값이 바뀌어 키 이름을 새로 (예전 trackStyle 값은 읽지 않음)
       trackMapStyle: sanitizeStyle(o.trackMapStyle, false),
+      rundown: sanitizeRundown(o.rundown),
     },
     sessions: Object.fromEntries(SESSION_GRAPHICS.map((gr) => {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};

@@ -21,6 +21,7 @@ const PAGES = [
   ['general', '일반'],
   ['layout', '배치'],
   ['sessions', '세션별 그래픽'],
+  ['rundown', '런다운 (진행표)'],
   '그래픽',
   ['tower', '순위표'],
   ['lapTimer', '랩 타이머'],
@@ -200,7 +201,42 @@ function previewFrame(onFit) {
 }
 
 // ───── 페이지 ─────
+const RD_GRAPHICS = [['timeNotice', '남은 시간·랩 알림'], ['sessionInfo', '세션 정보 띠'], ['speedTrap', '스피드 트랩'], ['trackMap', '트랙맵'], ['pitWindow', 'PIT WINDOW'], ['fastestSectors', 'FASTEST SECTORS'], ['towerMode', '순위표 모드 바꾸기']];
+const RD_WHEN = [['start', '세션 시작 뒤 (초)'], ['lap', '선두 랩 (n랩째 시작)'], ['lapsLeft', '남은 랩'], ['elapsed', '지난 시간 (분)'], ['remaining', '남은 시간 (분)']];
+const RD_MODES = [['currentTyre', 'CURRENT TYRE'], ['startingTyres', 'STARTING TYRES'], ['gainedLost', 'GAINED / LOST'], ['pitStops', 'PIT STOPS'], ['leader', 'LEADER'], ['interval', 'INTERVAL'], ['names', 'NAMES'], ['auto', 'AUTO']];
+const RD_DEFAULT = () => [10, 5, 3].map((m) => ({ id: `tn${m}`, on: true, graphic: 'timeNotice', when: 'remaining', value: m, durationSec: 8, practice: true, quali: true, race: false }));
+
 const pages = {
+  rundown() {
+    const box = el('section', 'box');
+    box.append(el('h3', null, '런다운 (방송 진행표)'), el('p', 'note', '정해진 때에 그래픽을 자동으로 띄웁니다. 각 항목은 세션마다 한 번, 그 순간을 지날 때만 나옵니다 (중간에 켜면 이미 지난 항목은 건너뜁니다). 운영자가 최근 1분 안에 손으로 켜거나 끈 그래픽은 런다운이 건드리지 않습니다. 남은 시간 알림(N MINUTES TO GO)은 실제 중계 실측이 없어 LAPS TO GO 모양을 빌린 것입니다.'));
+    const list = settings.options.rundown ??= RD_DEFAULT();
+    const t = el('table', 'sess rundown');
+    const hd = el('tr'); for (const h of ['켬', '그래픽', '언제', '값', '유지 (초)', '연습', '예선', '레이스', '']) hd.append(el('th', null, h)); t.append(hd);
+    list.forEach((it, i) => {
+      const tr = el('tr');
+      const td = (...n) => { const c = el('td'); c.append(...n); tr.append(c); return c; };
+      td(checkInput(it, 'on'));
+      const g = selectInput(it, 'graphic', RD_GRAPHICS);
+      const gt = td(g);
+      if (it.graphic === 'towerMode') { it.mode ??= 'currentTyre'; gt.append(selectInput(it, 'mode', RD_MODES)); }
+      g.addEventListener('change', () => render());
+      td(selectInput(it, 'when', RD_WHEN));
+      td(numInput(it, 'value', 0, 600, 0.5));
+      td(numInput(it, 'durationSec', 1, 600, 1));
+      for (const k of ['practice', 'quali', 'race']) td(checkInput(it, k));
+      const del = el('button', 'btn', '삭제'); del.onclick = () => { list.splice(i, 1); saveSettings(); render(); };
+      td(del);
+      t.append(tr);
+    });
+    box.append(t);
+    const add = el('button', 'btn', '항목 추가');
+    add.onclick = () => { if (list.length >= 40) return toast('최대 40개입니다', true); list.push({ id: `r${Date.now().toString(36).slice(-6)}`, on: true, graphic: 'trackMap', when: 'lap', value: 2, durationSec: 15, practice: false, quali: false, race: true }); saveSettings(); render(); };
+    const reset = el('button', 'btn', '기본값'); reset.onclick = () => { list.splice(0, list.length, ...RD_DEFAULT()); saveSettings(); render(); };
+    const row = el('div', 'row'); row.append(add, reset);
+    box.append(row, el('p', 'note', '진행 상황(방금 나온 항목, 다음 항목)은 도구 > 진단 정보의 rundown 에서 볼 수 있습니다.'));
+    return [box];
+  },
   sessions() {
     const box = el('section', 'box');
     box.append(el('h3', null, '어느 세션에서 띄울지'), el('p', 'note', '체크한 세션에서만 그 그래픽이 나옵니다. 기본값은 실제 중계 기준입니다: 랩 타이머·결과 카드·섹터 그래픽은 연습·예선, 배틀 카드·피트 타이머·LAPS TO GO는 레이스. 바꾸면 바로 적용됩니다.'));

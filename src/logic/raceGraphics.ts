@@ -96,6 +96,45 @@ export const RACE_GRAPHICS = {
   towerInvestigationDelayMs: 2900,
 } as const;
 
+/**
+ * 상단 가운데 알림 사다리 (높을수록 먼저). VymaxCore TopNoticeQueue(Critical > RaceState > Penalty > Leader > Lap > Warning > Sector > Info)의
+ * 순서 생각만 빌렸다. 값·TTL은 우리 추정값.
+ */
+export const TOP_NOTICE = {
+  raceState: 6,
+  stewards: 5,
+  leader: 4,
+  lapsToGo: 3,
+  warning: 2,
+  sector: 1,
+  info: 0,
+  /** 이 단계 이하가 떠 있을 때 */
+  preemptableMax: 2,
+  /** 이 단계 이상이 기다리면 끊는다 */
+  preemptsFrom: 5,
+  preemptMinMs: 2000,
+  lapsToGoTtlMs: 30000,
+  ttlMs: { leader: 20000, fastestLap: 15000, raceControlInfo: 30000 },
+};
+
+export function topNoticePriority(q: Queued): number {
+  if (q.kind === 'raceControl') return q.label === 'FIA STEWARDS' || q.inv !== undefined ? TOP_NOTICE.stewards : RACE_STATE_TITLES.test(q.title) ? TOP_NOTICE.raceState : TOP_NOTICE.info;
+  if (q.kind === 'penalty') return TOP_NOTICE.stewards;
+  if (q.kind === 'leader') return TOP_NOTICE.leader;
+  if (q.kind === 'alert') return TOP_NOTICE.warning;
+  return TOP_NOTICE.sector;
+}
+/** 레이스 상태 문구 (세이프티카·적기 등). DRS·OVERTAKE ENABLED, 패널티 이행 같은 건 정보 단계 */
+const RACE_STATE_TITLES = /SAFETY CAR|RED FLAG|VIRTUAL|SUSPENDED/;
+
+function topNoticeTtlMs(q: Queued): number {
+  if (q.kind === 'alert') return RACE_GRAPHICS.alertStaleMs;
+  if (q.kind === 'leader') return TOP_NOTICE.ttlMs.leader;
+  if (q.kind === 'fastestLap') return TOP_NOTICE.ttlMs.fastestLap;
+  if (q.kind === 'raceControl' && topNoticePriority(q) === TOP_NOTICE.info) return TOP_NOTICE.ttlMs.raceControlInfo;
+  return Infinity;
+}
+
 /** 스튜어드 연출 설정 (설정 창에서 바꾼다, src/settings.ts) */
 export const STEWARDS = {
   /** 연출을 쓸지 (false면 처벌을 바로 페널티 배너로, 접촉은 'COLLISION - NOTED') */
@@ -162,7 +201,7 @@ function isRace(state: RaceState): boolean {
   return t === 15 || t === 16 || t === 17;
 }
 
-type Queued =
+export type Queued =
   | { kind: 'leader'; carIndex: number; due: number }
   | { kind: 'penalty'; carIndex: number; due: number; penalty: string; infringement: string; inv?: number }
   | { kind: 'fastestLap'; carIndex: number; due: number; lapTime: number }
@@ -179,7 +218,7 @@ export class RaceGraphicsDirector {
   private seq = 0;
   private leaderLap = 0;
   private lapsToGo: { vm: LapsToGoVM; since: number } | null = null;
-  private ltgPending: LapsToGoVM | null = null;
+  private ltgPending: { vm: LapsToGoVM; at: number } | null = null;
   /** 상단 가운데 자리가 비는 시각 (앞 그래픽 퇴장 페이드가 끝난 뒤) */
   private slotFreeAt = 0;
   /** 타워에 떠 있는 배틀 (차 index 쌍으로 구분). origin: 관전 차 배틀인지 선두 배틀인지 */
@@ -196,7 +235,7 @@ export class RaceGraphicsDirector {
   private ctxVersion = -1;
   private ownCtx = new SpectatorContext();
   /** 진단용 (설정 앱 진단 정보 / /api/diag) */
-  readonly diag: BattleDiag = { tower: null, towerArm: null, towerSuppressed: null, towerCooldownLeftMs: 0, lastTowerEnd: null, duel: null, lastDuelEnd: null, context: null, contextInvalidations: 0, staleRejected: 0, towerShows: 0, duelShows: 0 };
+  readonly diag: BattleDiag = { tower: null, towerArm: null, towerSuppressed: null, towerCooldownLeftMs: 0, lastTowerEnd: null, duel: null, lastDuelEnd: null, context: null, contextInvalidations: 0, staleRejected: 0, towerShows: 0, duelShows: 0, topQueue: [], topCurrent: null, topPreempted: 0 };
   private duel: { key: string; cars: [number, number]; since: number; seq: number; shown: boolean; shownAt: number; offSince: number | null; origin: 'focus' | 'lead' } | null = null;
   /** 내려간 쌍 → 다시 띄울 수 있는 시각 */
   private duelCool = new Map<string, number>();
@@ -342,14 +381,13 @@ export class RaceGraphicsDirector {
       if (lap > this.leaderLap) {
         if (this.leaderLap > 0) {
           const remaining = total - lap + 1;
-          if (remaining === 1) this.ltgPending = { id: `ltg:${lap}`, text: 'FINAL LAP', laps: null };
-          else if (RACE_GRAPHICS.lapsToGoAt.includes(remaining)) this.ltgPending = { id: `ltg:${lap}`, text: `${remaining} LAPS TO GO`, laps: remaining };
+          if (remaining === 1) this.ltgPending = { vm: { id: `ltg:${lap}`, text: 'FINAL LAP', laps: null }, at: now };
+          else if (RACE_GRAPHICS.lapsToGoAt.includes(remaining)) this.ltgPending = { vm: { id: `ltg:${lap}`, text: `${remaining} LAPS TO GO`, laps: remaining }, at: now };
         }
         this.leaderLap = lap;
       }
     }
-    // 상단 가운데 자리를 배너와 나눠 쓴다: 배너가 떠 있으면 끝난 뒤에
-    if (this.ltgPending && !this.current && now >= this.slotFreeAt) { this.lapsToGo = { vm: this.ltgPending, since: now }; this.ltgPending = null; }
+    // 상단 가운데 자리를 배너와 나눠 쓴다 (아래 '배너 차례'에서 우선순위로 고른다)
     if (this.lapsToGo && (now - this.lapsToGo.since) * 1000 >= RACE_GRAPHICS.lapsToGoHoldMs) { this.lapsToGo = null; this.slotFreeAt = now + 0.4; }
 
     // --- 스튜어드 결과 ---
@@ -375,10 +413,24 @@ export class RaceGraphicsDirector {
         : RACE_GRAPHICS.penaltyShortMs + RACE_GRAPHICS.penaltyLongMs;
       if ((now - this.current.since) * 1000 >= hold) { this.current = null; this.slotFreeAt = now + 0.4; }
     }
-    // 오래 밀린 경고 태그는 버린다
-    this.queue = this.queue.filter((q) => q.kind !== 'alert' || (now - q.due) * 1000 < RACE_GRAPHICS.alertStaleMs);
-    if (!this.current && !this.lapsToGo && !this.ltgPending && now >= this.slotFreeAt) {
-      const i = this.queue.findIndex((q) => q.due <= now);
+    // 오래 밀린 알림은 버린다 (종류별 TTL: 이미 지난 일)
+    this.queue = this.queue.filter((q) => (now - q.due) * 1000 < topNoticeTtlMs(q));
+    // 같은 차·같은 경고 태그가 여러 개 밀려 있으면 하나만 (경고 묶기)
+    const alertSeen = new Set<string>();
+    this.queue = this.queue.filter((q) => { if (q.kind !== 'alert') return true; const k = `${q.carIndex}:${q.alert}`; if (alertSeen.has(k)) return false; alertSeen.add(k); return true; });
+    // 우선순위 사다리 (VymaxCore TopNoticeQueue 생각을 빌림): 레이스 상태 > 페널티·스튜어드 > 새 선두 > LAPS TO GO > 경고 > 패스티스트 랩.
+    // 낮은 단계(경고·패스티스트 랩)가 떠 있고 높은 단계(페널티 이상)가 기다리면, 최소 topPreemptMinMs 보여 준 뒤 끊는다
+    const best = this.pickTop(now);
+    if (this.current && best && topNoticePriority(this.current) <= TOP_NOTICE.preemptableMax && topNoticePriority(best) >= TOP_NOTICE.preemptsFrom
+      && (now - this.current.since) * 1000 >= TOP_NOTICE.preemptMinMs) {
+      this.current = null; this.slotFreeAt = now + 0.4; this.diag.topPreempted++;
+    }
+    // LAPS TO GO는 기다리는 배너보다 단계가 높을 때만 먼저 (그 랩 안에 못 띄우면 버린다)
+    if (this.ltgPending && (now - this.ltgPending.at) * 1000 >= TOP_NOTICE.lapsToGoTtlMs) this.ltgPending = null;
+    const ltgFirst = !!this.ltgPending && (!best || topNoticePriority(best) <= TOP_NOTICE.lapsToGo);
+    if (this.ltgPending && ltgFirst && !this.current && !this.lapsToGo && now >= this.slotFreeAt) { this.lapsToGo = { vm: this.ltgPending.vm, since: now }; this.ltgPending = null; }
+    if (!this.current && !this.lapsToGo && now >= this.slotFreeAt) {
+      const i = best ? this.queue.indexOf(best) : -1;
       if (i >= 0) {
         const q = this.queue.splice(i, 1)[0]!;
         this.current = { ...q, since: now, seq: ++this.seq };
@@ -569,6 +621,18 @@ export class RaceGraphicsDirector {
       if (inv.shownAt !== null && (now - inv.shownAt) * 1000 >= RACE_GRAPHICS.towerInvestigationDelayMs) for (const c of inv.cars) investigating.add(c);
     }
     return { investigating, hidden };
+  }
+
+  /** 지금 띄울 수 있는(due) 알림 중 단계가 가장 높은 것, 같은 단계면 먼저 온 것 */
+  private pickTop(now: number): Queued | null {
+    let best: Queued | null = null;
+    for (const q of this.queue) {
+      if (q.due > now) continue;
+      if (!best || topNoticePriority(q) > topNoticePriority(best) || (topNoticePriority(q) === topNoticePriority(best) && q.due < best.due)) best = q;
+    }
+    this.diag.topQueue = this.queue.map((q) => ({ kind: q.kind, priority: topNoticePriority(q), waitMs: Math.round((now - q.due) * 1000) }));
+    this.diag.topCurrent = this.current ? this.current.kind : this.lapsToGo ? 'lapsToGo' : null;
+    return best;
   }
 
   private bannerVM(state: RaceState, now: number): TopBannerVM | null {
@@ -888,4 +952,8 @@ export interface BattleDiag {
   staleRejected: number;
   towerShows: number;
   duelShows: number;
+  /** 상단 가운데 알림 큐 (우선순위 사다리) */
+  topQueue: { kind: string; priority: number; waitMs: number }[];
+  topCurrent: string | null;
+  topPreempted: number;
 }

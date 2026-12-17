@@ -579,6 +579,8 @@ export interface OverlayVM {
   driverId: DriverIdVM | null;
   topBanner: TopBannerVM | null;
   lapsToGo: LapsToGoVM | null;
+  /** 런다운 남은 시간 알림 'N MINUTES TO GO' (LAPS TO GO 자리, 그게 비어 있을 때만) */
+  timeNotice?: LapsToGoVM | null;
   battleCard: BattleCardVM | null;
   batteryDuel: BatteryDuelVM | null;
   battleForecast: BattleForecastVM | null;
