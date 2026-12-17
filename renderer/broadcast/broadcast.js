@@ -114,12 +114,23 @@ fiaSrc.onload = () => {
 };
 fiaSrc.src = '/assets/brand/fia.png';
 const teamLogoOk = new Map(); // teamKey → true/false (한 번만 확인)
+const logoWait = new Map(); // teamKey → 확인 중에 만든 그래픽이 로고를 붙일 콜백 (확인 중인 키만 들어 있음)
 function probeTeamLogo(key) {
-  if (teamLogoOk.has(key)) return;
+  if (!key || teamLogoOk.has(key)) return;
   teamLogoOk.set(key, false);
+  logoWait.set(key, []);
   const img = new Image();
-  img.onload = () => { teamLogoOk.set(key, true); for (const r of rowEls.values()) if (r.teamKey === key) r.setLogo(true); if (haloLast) renderHalo(haloLast); };
+  img.onload = () => { teamLogoOk.set(key, true); for (const r of rowEls.values()) if (r.teamKey === key) r.setLogo(true); if (haloLast) renderHalo(haloLast); const w = logoWait.get(key); logoWait.delete(key); if (w) for (const fn of w) fn(); };
+  img.onerror = () => logoWait.delete(key);
   img.src = `/assets/teams/${key}.png`;
+}
+// 로고가 있으면 바로, 아직 확인 중이면 확인이 끝나는 대로 붙인다 (첫 VM에서 만든 배너가 로고를 영영 놓치던 문제)
+function whenLogo(key, fn) {
+  if (!key) return;
+  probeTeamLogo(key);
+  if (teamLogoOk.get(key)) { fn(); return; }
+  const w = logoWait.get(key);
+  if (w && w.length < 32) w.push(fn);
 }
 
 let ctxSeen = null;
@@ -553,7 +564,7 @@ function render(vm) {
   if (elimAt) elim.style.transform = `translate3d(0, ${(elimAt - 1) * rowH}px, 0)`;
   // 선두 배틀: 맨 위 count대는 흰 풀네임 행, 그 사이에 큰 간격 칸 (열린 뒤에만 높이를 차지)
   const bt = bp.bt;
-  const BATTLE_ROW = 29, GAP_H = 67; // 실측: 흰 이름 줄 28px + 간격 칸 68px (주기 96px)
+  const BATTLE_ROW = BT_ROW_H, GAP_H = BT_GAP_H;
   const gapH = bp.open ? GAP_H : 0;
   // 중간 배틀 (중국 GP 'BATTLE FOR 9TH'): 앞 행들은 그대로, 배틀 첫 행 위에 제목 줄을 끼운다
   const bFrom = bt ? bt.from ?? 0 : 0;
@@ -599,7 +610,9 @@ function render(vm) {
 }
 
 const ELIM_LABEL_H = 39; // 카타르 Q1 실측: 라벨 줄 39px, 나머지 22행이 37.2px로 줄어든다
-const BATTLE_END_GAP = 3; // 실측: 마지막 흰 이름 줄과 다음 행 사이 3px
+// 감사 2026-12-17 (08 enter 743s, 3–5.8s 프레임 동일): 흰 이름 줄 32px, 간격 칸 67px (주기 99), 마지막 줄 뒤 2px
+const BT_ROW_H = 32, BT_GAP_H = 67;
+const BATTLE_END_GAP = 2;
 const TOWER_LIST_H = 857; // 22행 × 38.95px (실측): 띠나 카드가 끼어도 타워 아래 끝은 그대로
 function towerRowH(t) {
   const st = $('status');
@@ -612,7 +625,7 @@ function towerRowH(t) {
   if (t.eliminationFrom && !bt) extra += ELIM_LABEL_H;
   if (bt) { // 배틀 행·간격 칸은 실측 고정, 나머지 행만 줄인다
     n -= bt.count;
-    extra += bt.count * 29 + (bt.count - 1) * 67 + BATTLE_END_GAP + ((bt.from ?? 0) > 0 ? BATTLE_TITLE_H : 0);
+    extra += bt.count * BT_ROW_H + (bt.count - 1) * BT_GAP_H + BATTLE_END_GAP + ((bt.from ?? 0) > 0 ? BATTLE_TITLE_H : 0);
   }
   if (n <= 0) return 39;
   return Math.min(39, (TOWER_LIST_H - extra) / Math.max(n, 22 - (bt ? bt.count : 0)));
@@ -735,7 +748,7 @@ function ltCreate(s, enterDelay) {
   const team = el_('div', 'lt-team');
   const chip = el_('span', 'chip'); chip.style.background = s.teamColor;
   team.append(chip);
-  if (teamLogoOk.get(s.teamKey)) { chip.remove(); const img = el_('img'); img.src = `/assets/teams/${s.teamKey}.png`; team.append(img); }
+  whenLogo(s.teamKey, () => { chip.remove(); const img = el_('img'); img.src = `/assets/teams/${s.teamKey}.png`; team.append(img); });
   const name = el_('div', 'lt-name', s.name);
   const tyre = el_('div', 'lt-tyre');
   head.append(pos, team, name, tyre);
@@ -904,7 +917,7 @@ function renderResultCard(c) {
     const team = el('div', 'tm');
     const teamName = el('span', null, c.teamName);
     team.append(teamName);
-    if (teamLogoOk.get(c.teamKey)) { const img = el('img'); img.src = `/assets/teams/${c.teamKey}.png`; team.append(img); }
+    whenLogo(c.teamKey, () => { const img = el('img'); img.src = `/assets/teams/${c.teamKey}.png`; team.append(img); });
     who.append(first, last, team);
     const mid = el('div', 'rc-mid');
     const gap = el('div', 'g');
@@ -939,8 +952,6 @@ let lsCur = null;
 const speedSponsor = new Image();
 speedSponsor.onload = () => document.body.classList.add('has-speed-sponsor');
 speedSponsor.src = '/assets/brand/speed-sponsor.png';
-const measureCtx = document.createElement('canvas').getContext('2d');
-function textWidth(t, font) { measureCtx.font = font; return measureCtx.measureText(t).width; }
 function renderLiveSpeed(v) {
   const layer = $('liveSpeed');
   if (lsCur && (!v || v.id !== lsCur.id)) {
@@ -995,7 +1006,6 @@ let haloKit; // undefined = 만드는 중, null = 그림 없음
 let haloLast = null;
 if (window.HaloKit && params.get('halokit') !== '0') window.HaloKit.get().then((k) => { haloKit = k; if (haloLast) renderHalo(haloLast); });
 else haloKit = null;
-const HK_ORANGE = '#f5801f', HK_BAR_REST = '#262626', HK_DARK = 'rgb(30,81,122)';
 function hkImg(s, cls) { const i = el('img', cls); i.src = s.url; i.style.cssText = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`; return i; }
 function hkMasked(s, cls) {
   const d = el('div', cls);
@@ -1341,7 +1351,7 @@ function renderTopBanner(b) {
       const who = el('div', 'fl-who');
       const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
       who.append(el('span', null, b.firstName), ln);
-      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      whenLogo(b.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); });
       root.append(el('div', 'fl-tag', 'FASTEST LAP'), who, el('div', 'fl-time', b.time), el('i', 'fl-sweep'), el('i', 'tb-led'));
     } else if (b.kind === 'leader') {
       const box = el('div', 'tb-box');
@@ -1372,7 +1382,7 @@ function renderTopBanner(b) {
       const who = el('div', 'al-who');
       const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
       who.append(el('span', null, b.firstName), ln);
-      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      whenLogo(b.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); });
       root.append(haz, who);
     } else {
       const fia = el('div', 'tb-fia');
@@ -1385,7 +1395,7 @@ function renderTopBanner(b) {
       const who = el('div', 'tb-who');
       const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
       who.append(el('span', null, b.firstName), ln);
-      if (teamLogoOk.get(b.teamKey)) { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); }
+      whenLogo(b.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); });
       const long = el('div', 'tb-long');
       long.append(el('div', 'l1', b.line1), el('div', 'l2', b.line2));
       const bang = el('div', 'tb-bang', '!');
@@ -1425,7 +1435,7 @@ function bcCard(d, side) {
   const who = el('div', 'bc-who');
   const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
   const tm = el('div', 'tm'); tm.append(el('span', null, d.teamName));
-  if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; tm.append(im); }
+  whenLogo(d.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; tm.append(im); });
   who.append(el('div', 'f', d.firstName), last, tm);
   const num = el('div', 'bc-num', String(d.raceNumber)); num.dataset.n = String(d.raceNumber);
   body.append(pos, who, num, el('i', 'bc-led'));
@@ -1502,8 +1512,8 @@ function duelSide(d, side) {
   const pos = el('b', 'pos', String(d.position));
   const name = el('span', 'nm', d.lastName);
   const logo = el('span', 'lg');
-  if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; logo.append(im); }
-  else logo.style.background = d.teamColor;
+  logo.style.background = d.teamColor;
+  whenLogo(d.teamKey, () => { logo.style.background = ''; const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; logo.append(im); });
   if (side === 'a') head.append(pos, logo, name); else head.append(name, logo, pos);
   const pills = el('div', `du-pills ${side}`);
   const boost = el('i', 'pill', 'BOOST'); const ot = el('i', 'pill', 'OVERTAKE');
@@ -1659,8 +1669,8 @@ function renderSpeedTrap(t) {
   stCur.body.replaceChildren(...t.rows.map((r) => {
     const row = el('div', 'st-row');
     const logo = el('span', 'lg');
-    if (teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); }
-    else { logo.classList.add('chip'); logo.style.background = r.teamColor; }
+    logo.classList.add('chip'); logo.style.background = r.teamColor;
+    whenLogo(r.teamKey, () => { logo.classList.remove('chip'); logo.style.background = ''; const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); });
     row.append(el('span', 'rk', String(r.rank)), logo, el('span', 'nm', r.lastName), el('span', 'v', r.kph), el('span', 'v', r.mph));
     return row;
   }));
@@ -1786,7 +1796,7 @@ function renderTeamRadio(r) {
     root.style.setProperty('--accent', r.teamColor);
     const body = el('div', 'tr-body');
     const head = el('div', 'tr-head');
-    const name = el('div', 'tr-name', r.lastName); name.style.color = r.teamColor; name.style.whiteSpace = 'nowrap'; squeeze(name, 238, '100% 50%');
+    const name = el('div', 'tr-name', r.lastName); name.style.color = r.teamColor; name.style.whiteSpace = 'nowrap'; squeeze(name, 188, '100% 50%'); // 감사 2026-12-17: HAMILTON 188px (같은 높이로 좁힘)
     const wave = el('div', 'tr-wave');
     for (let i = 0; i < 26; i++) {
       const b = el('i');
@@ -1796,7 +1806,7 @@ function renderTeamRadio(r) {
       wave.append(b);
     }
     const logo = el('div', 'tr-logo');
-    if (teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); }
+    whenLogo(r.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); });
     head.append(name, el('div', 'tr-radio', 'RADIO'), el('div', 'tr-num', String(r.raceNumber)), wave, logo);
     const quote = el('div', 'tr-quote'); const p = el('p'); quote.append(p);
     body.append(head, quote, el('i', 'tr-led'));
@@ -1877,7 +1887,7 @@ function pstMake(p) {
   root.style.setProperty('--team', p.teamColor);
   const head = el('div', 'pst-head');
   const logo = el('span', 'pst-logo');
-  if (teamLogoOk.get(p.teamKey)) { const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); } else logo.append(el('i', 'chip'));
+  { const chip = el('i', 'chip'); logo.append(chip); whenLogo(p.teamKey, () => { chip.remove(); const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); }); }
   const nm = el('span', 'pst-name', p.lastName); head.append(el('b', 'pst-pos', String(p.position)), logo, nm); squeeze(nm, 170);
   const body = el('div', 'pst-body');
   body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));

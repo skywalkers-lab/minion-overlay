@@ -36,6 +36,7 @@ const MIME: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
 };
 
+const VM_BACKLOG_BYTES = 256 * 1024; // 클라이언트가 이만큼 못 받아 갔으면 VM 프레임을 건너뛴다 (약 30프레임)
 const MAX_UPLOAD = 20 * 1024 * 1024;
 /** 에셋 묶음 파일 크기 한도 */
 const MAX_PACK = 1024 * 1024 * 1024;
@@ -415,6 +416,8 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
     const data = JSON.stringify({ type: 'vm', vm });
     let tdata: string | null = null;
     for (const ws of wss.clients) {
+      // VM은 매번 전체 상태라 밀린 프레임은 버려도 된다: 느린 연결(OBS 탭이 멈춘 경우 등)에 쌓이지 않게 한다
+      if (ws.bufferedAmount > VM_BACKLOG_BYTES) continue;
       if (trackerClients.has(ws)) send(ws, (tdata ??= JSON.stringify({ type: 'vm', vm: { ...vm, tracker: engine.trackerVM() } })));
       else send(ws, data);
     }
