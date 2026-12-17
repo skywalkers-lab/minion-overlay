@@ -20,6 +20,7 @@ import { TrackSituationEngine, type Situation } from './logic/trackSituation.ts'
 import { TRACK_STYLE, effectiveStyle } from './logic/trackStyle.ts';
 import type { CircuitRegistry } from './logic/circuits.ts';
 import { MiniSectorTracker } from './logic/miniSectors.ts';
+import { GapRefresh } from './logic/gapRefresh.ts';
 import { RaceGraphicsDirector } from './logic/raceGraphics.ts';
 import { SpectatorContext } from './logic/battlePolicy.ts';
 import { RundownDirector, type RundownGraphic } from './logic/rundown.ts';
@@ -74,6 +75,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   /** 순위표 황색기 띠를 마지막으로 본 sessionTime (해제 뒤 GREEN FLAG 띠용) */
   private yellowBandAt: number | null = null;
   private readonly miniSectors = new MiniSectorTracker();
+  readonly gapRefresh = new GapRefresh();
   private readonly sectors = new FastestSectorsDirector();
   private readonly race = new RaceGraphicsDirector();
   /** 런다운 (방송 진행표): 정해진 때에 그래픽을 켜고 끈다. 운영자 조작이 이긴다 */
@@ -142,7 +144,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; udpForward: unknown; lapTimer: unknown; trackSituation: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; udpForward: unknown; gapRefresh: unknown; lapTimer: unknown; trackSituation: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
@@ -152,6 +154,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       battle: this.race.diag,
       rundown: this.rundown.diag,
       udpForward: this.forwarder?.stats ?? null,
+      gapRefresh: this.gapRefresh.stats,
       lapTimer: this.lapTimers.diag(),
       trackSituation: this.lastSituation ? {
         stale: this.lastSituation.stale, neutral: this.lastSituation.neutral,
@@ -229,6 +232,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null, ctx);
     this.miniSectors.update(this.state);
     const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state), this.featureEvents.update(this.state));
+    // 간격은 차마다 계측 구간을 지날 때만 새로 쓴다 (아부다비 실측: 줄마다 약 3–4초)
+    this.gapRefresh.apply(this.state, tower);
     const sit = this.updateSituation();
     // 황색기 띠의 위치 문구는 트랙 상황 엔진 것 (사용자 확정 코너가 있으면 'SECTOR 2 — TURN 7', 없으면 섹터). 판정(띠를 띄울지)은 그대로
     if (tower.status?.kind === 'yellowFlag' && sit?.message && !sit.stale) tower.status = { ...tower.status, label: sit.message.label, sublabel: sit.message.sublabel };
