@@ -157,6 +157,10 @@ test('헤일로 아래쪽 호: 섹터별 시간 3칸, 새 랩 첫 5초는 앞 �
   assert.deepEqual(haloLowerOf(state, regs25, gauge, null).drs, { allowed: true, open: true });
   const regs26 = { ...(drsCar as object), telemetry2: { regulations2026: true } } as never;
   assert.equal(haloLowerOf(state, regs26, gauge, null).drs, null);
+  // 2026 SM(직선 모드): AERO 칸에 불 (DRS 시대에는 쓰지 않는다)
+  assert.equal(haloLowerOf(state, regs26, { ers: 0.5, aero: 'straight' } as CarGaugeVM, null).straightMode, true);
+  assert.equal(haloLowerOf(state, regs26, { ers: 0.5, aero: 'corner' } as CarGaugeVM, null).straightMode, false);
+  assert.equal(haloLowerOf(state, regs25, { ers: 0.5, aero: 'straight' } as CarGaugeVM, null).straightMode, false);
 });
 
 test('연습 랩 타이머: 최대 세 칸, 한 번 자리 잡은 칸은 옆으로 밀리지 않는다', () => {

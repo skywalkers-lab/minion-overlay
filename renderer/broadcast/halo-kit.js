@@ -286,8 +286,10 @@
     // 점선 칸 (그림 2 실측): 섹터마다 6칸, 칸 폭 28px. [첫 칸 왼쪽 끝, 마지막 칸 오른쪽 끝]
     miniX: [[687, 877], [886, 1074], [1082, 1272]], miniW: 28,
     sectors: [[1345, 676, 1492, 746], [1328, 726, 1478, 798], [1314, 774, 1464, 848]],
+    // 아래(AERO) 칸: 채우기 시작점과 범위 (그림 2 실측, 칸 바깥 테두리 x 297–628, y 752–928)
+    drsSeed: [550, 800], drsRect: [240, 680, 660, 950],
   };
-  const BAR = [38, 38, 38], RED = [255, 72, 0], BAR_LINE = [98, 115, 150];
+  const BAR = [38, 38, 38], RED = [255, 72, 0], BAR_LINE = [98, 115, 150], AERO_GREY = [128, 128, 128];
   function buildLower(img2, upper) {
     const id = imageData(img2); const W = id.width, H = id.height; const R = id.data; const E = R.slice();
     const reddish = (P) => P[0] - P[2] > 60 && P[1] < 150;
@@ -368,12 +370,27 @@
       }
       drsPatch = finish(pp);
     }
-    const drs = alphaMask(W, K2.aeroBar, (x, y) => {
-      const rr = Math.hypot(x - K2.arcC[0], y - K2.arcC[1]); if (rr < 1190 || rr > 1245) return 0;
-      const P = px(E2, W, x, y); const c = Math.max(...P) - Math.min(...P);
-      return c < 12 && Math.max(...P) > 28 && Math.max(...P) < 60 ? 1 : 0;
+    // 초록 칸 = 아래 막대 안쪽 전체: 칸 안의 한 점에서 어두운 회색(BAR)을 따라 채운다 (사용자 2026-12-17: 반지름 띠로 자르면 칸과 어긋났다).
+    // 테두리 선(BAR_LINE)과 섞인 가장자리 한 줄은 섞인 정도만큼 반투명
+    const fill = new Uint8Array(W * H); const [fx0, fy0, fx1, fy1] = K2.drsRect;
+    const inCell = (x, y) => { const P = px(E2, W, x, y); return Math.max(...P) - Math.min(...P) < 25 && Math.max(...P) < 70; };
+    const q = [K2.drsSeed[1] * W + K2.drsSeed[0]]; fill[q[0]] = 1;
+    while (q.length) {
+      const i = q.pop(); const x = i % W, y = (i - x) / W;
+      for (const j of [i - 1, i + 1, i - W, i + W]) {
+        const X = j % W, Y = (j - X) / W;
+        if (fill[j] || X < fx0 || X >= fx1 || Y < fy0 || Y >= fy1 || Math.abs(X - x) > 1 || !inCell(X, Y)) continue;
+        fill[j] = 1; q.push(j);
+      }
+    }
+    const drs = alphaMask(W, K2.drsRect, (x, y) => {
+      const i = y * W + x; if (fill[i]) return 1;
+      if (!(fill[i - 1] || fill[i + 1] || fill[i - W] || fill[i + W])) return 0;
+      const [t, r] = proj(px(E2, W, x, y), BAR_LINE, BAR); return r < 14 ? clamp01(t) : 0;
     });
-    return { K: K2, plate, lab, aero, drs, drsPatch };
+    // AERO 글자 모양 (2026 SM 모드: 초록 칸 위에 흰 글자로)
+    const word = alphaMask(W, K2.aeroBar, (x, y) => { if (!mWord[y * W + x]) return 0; const [t, r] = proj(px(E, W, x, y), BAR, AERO_GREY); return r < 14 ? clamp01(t) : 0; });
+    return { K: K2, plate, lab, aero, drs, drsPatch, word };
   }
 
   // 디자인 그림을 넣지 않았으면 앱에 내장된 기본 키트 (사용자 2026-12-17: 같은 디자인에서 뽑은 배경판·조각, 팀 로고·움직이는 숫자는 지운 것)

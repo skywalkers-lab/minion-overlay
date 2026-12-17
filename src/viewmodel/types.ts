@@ -316,6 +316,8 @@ export interface HaloLowerVM {
   sectorTimes?: (string | null)[];
   /** 2025 규정 차(DRS)면 AERO 대신 DRS 칸: allowed = 쓸 수 있는 구간, open = 날개 열림. 2026 규정이면 null */
   drs?: { allowed: boolean; open: boolean } | null;
+  /** 2026 규정에서 액티브 에어로 직선 모드(SM)일 때 true: AERO 칸이 DRS처럼 초록 + 흰 글자 (사용자 2026-12-17) */
+  straightMode?: boolean;
   /** 트랙 윤곽 (1000×1000 상자 좌표 'x,y x,y …'), 아직 못 배웠으면 null */
   trackPath: string | null;
   /** 미니섹터 색 (섹터마다 6칸, 모두 18칸): 'p' 퍼플 / 'g' 그린 / 'y' 옐로 / null 아직 안 지남·색 없음 (estimated) */

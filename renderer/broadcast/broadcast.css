@@ -1421,6 +1421,7 @@ body.has-timing-sponsor .bb-tag { display: block; animation: fade-in 300ms linea
 .hk-drs.open { background: #22e01e; }
 .hk-drst { display: none; left: 468px; top: 829px; transform: translate(-50%, -50%) rotate(-25deg) skewX(-12deg); font: 700 37px 'Display', sans-serif; color: #7c7c7c; line-height: 1; white-space: nowrap; }
 .hk-drst.open { color: #fff; }
+.hk-word { display: none; background: #fff; } .hk-word.on { display: block; }
 .hk-time { letter-spacing: 1.5px; }
 .hk-mini { left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
 .hk-mini path { fill: none; stroke: transparent; stroke-width: 8px; transition: stroke 120ms linear; }

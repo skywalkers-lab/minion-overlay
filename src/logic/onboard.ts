@@ -120,6 +120,7 @@ export function haloLowerOf(state: RaceState, car: CarState, gauge: CarGaugeVM, 
     sectorTime,
     sectorTimes,
     drs: isDrsEra(state, car) ? { allowed: (car.status?.drsAllowed ?? 0) === 1, open: (car.telemetry?.drs ?? 0) === 1 } : null,
+    straightMode: !isDrsEra(state, car) && gauge.aero === 'straight',
     trackPath,
   };
 }

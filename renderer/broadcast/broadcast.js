@@ -119,39 +119,60 @@ fiaSrc.src = '/assets/brand/fia.png';
 // 그림의 투명 여백은 잘라 내고, 오른쪽 끝(1811)과 세로 가운데(77)에 맞춘다.
 // F1 TV 비율(약 6:1)은 208×33 그대로, 다른 비율 로고는 같은 면적으로 (높이 70까지) — 다른 방송사 자리는 실측 전 추정.
 const CHANNEL_BOX = { right: 1811, cy: 77, w: 208, h: 33, maxH: 70 };
+// F1 TV는 두 조각을 따로 맞춘다 (사용자 2026-12-17): 받은 PNG는 마크와 TV 사이가 중계보다 좁다.
+// 아부다비 프레임 실측(가장자리 50%): F1 마크(® 포함) x 1603–1729, TV x 1743–1810, 둘 다 y 61–92.
+// 받은 PNG는 150px라 키우면 가장자리가 흐려져 1px쯤 얇게 보이므로 상자를 그만큼 넓혔다 (같은 50% 기준으로 맞춤)
+const F1TV_PARTS = [[1601, 59.5, 1731, 94], [1742.5, 59.5, 1811.5, 94]];
 (function channelLogo() {
   const key = OPTS.channelLogo ?? 'f1tv';
   if (key === 'off' || params.has('tracker')) return;
   const cv = $('channelLogo');
-  const draw = (img) => {
+  // 알파가 있는 열 구간들 (투명 열로 나뉜 덩어리)
+  const runsOf = (d, w, h) => {
+    const col = new Uint8Array(w);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) col[x] = 1;
+    const runs = []; let s0 = -1;
+    for (let x = 0; x <= w; x++) { if (x < w && col[x]) { if (s0 < 0) s0 = x; } else if (s0 >= 0) { runs.push([s0, x - 1]); s0 = -1; } }
+    return runs;
+  };
+  const rowsOf = (d, w, x0, x1, h) => { let y0 = h, y1 = -1; for (let y = 0; y < h; y++) for (let x = x0; x <= x1; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (y < y0) y0 = y; if (y > y1) y1 = y; break; } return [y0, y1]; };
+  const draw = (img, split) => {
     const w = img.naturalWidth, h = img.naturalHeight;
     if (!w || !h) return false;
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, w, h).data;
-    let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 < 0) return false;
-    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ar = bw / bh;
-    const B = CHANNEL_BOX;
-    let dh = Math.sqrt((B.w * B.h) / ar), dw = dh * ar;
-    if (dw > B.w) { dw = B.w; dh = dw / ar; }
-    if (dh > B.maxH) { dh = B.maxH; dw = dh * ar; }
-    // F1 TV처럼 가로로 긴 로고(비율 ±15%)는 실측 상자를 그대로 채운다: 받은 F1 TV PNG(5.8:1)는 중계 로고(6.3:1)보다 조금 좁다
-    const boxAr = B.w / B.h;
-    if (Math.abs(ar / boxAr - 1) <= 0.15) { dw = B.w; dh = B.h; }
+    const runs = runsOf(d, w, h);
+    if (!runs.length) return false;
+    // 그릴 조각: [원본 x0, x1, y0, y1] → 화면 상자 [l, t, r, b]
+    let pieces;
+    if (split && runs.length >= 2) {
+      let gi = 0; for (let i = 1; i < runs.length - 1; i++) if (runs[i + 1][0] - runs[i][1] > runs[gi + 1][0] - runs[gi][1]) gi = i; // 가장 넓은 빈 열 = 마크 | TV
+      const L = [runs[0][0], runs[gi][1]], R = [runs[gi + 1][0], runs[runs.length - 1][1]];
+      pieces = [[L, F1TV_PARTS[0]], [R, F1TV_PARTS[1]]].map(([[x0, x1], box]) => [x0, x1, ...rowsOf(d, w, x0, x1, h), box]);
+    } else {
+      const x0 = runs[0][0], x1 = runs[runs.length - 1][1]; const [y0, y1] = rowsOf(d, w, x0, x1, h);
+      const ar = (x1 - x0 + 1) / (y1 - y0 + 1), B = CHANNEL_BOX;
+      let dh = Math.sqrt((B.w * B.h) / ar), dw = dh * ar;
+      if (dw > B.w) { dw = B.w; dh = dw / ar; }
+      if (dh > B.maxH) { dh = B.maxH; dw = dh * ar; }
+      if (Math.abs(ar / (B.w / B.h) - 1) <= 0.15) { dw = B.w; dh = B.h; } // 가로로 긴 로고는 실측 상자를 그대로 채운다
+      pieces = [[x0, x1, y0, y1, [B.right - dw, B.cy - dh / 2, B.right, B.cy + dh / 2]]];
+    }
+    const L0 = Math.min(...pieces.map((p) => p[4][0])), T0 = Math.min(...pieces.map((p) => p[4][1]));
+    const R0 = Math.max(...pieces.map((p) => p[4][2])), B0 = Math.max(...pieces.map((p) => p[4][3]));
     const sc = 2; // 선명하게 두 배로 그린다
-    cv.width = Math.round(dw * sc); cv.height = Math.round(dh * sc);
+    cv.width = Math.round((R0 - L0) * sc); cv.height = Math.round((B0 - T0) * sc);
     const o = cv.getContext('2d'); o.imageSmoothingQuality = 'high';
-    o.drawImage(c, x0, y0, bw, bh, 0, 0, cv.width, cv.height);
-    Object.assign(cv.style, { left: `${B.right - dw}px`, top: `${B.cy - dh / 2}px`, width: `${dw}px`, height: `${dh}px` });
+    for (const [x0, x1, y0, y1, b] of pieces) o.drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, (b[0] - L0) * sc, (b[1] - T0) * sc, (b[2] - b[0]) * sc, (b[3] - b[1]) * sc);
+    Object.assign(cv.style, { left: `${L0}px`, top: `${T0}px`, width: `${R0 - L0}px`, height: `${B0 - T0}px` });
     cv.hidden = false;
     return true;
   };
   const builtIn = new Image();
-  builtIn.onload = () => draw(builtIn);
+  builtIn.onload = () => draw(builtIn, key === 'f1tv');
   const custom = new Image();
-  custom.onload = () => { if (!draw(custom)) builtIn.src = `/broadcast/channel/${key}.png`; };
+  custom.onload = () => { if (!draw(custom, false)) builtIn.src = `/broadcast/channel/${key}.png`; };
   custom.onerror = () => { builtIn.src = `/broadcast/channel/${key}.png`; };
   custom.src = '/assets/brand/channel-logo.png';
 })();
@@ -1111,6 +1132,8 @@ function buildHaloLower(L, hk, upperPlate) {
   const drs = L.drs ? hkMasked(L.drs, 'hk-drs') : el('div', 'hk-drs');
   const drsP = L.drsPatch ? hkImg(L.drsPatch, 'hk-drsp') : el('i', 'hk-drsp');
   const drsT = el('div', 'hk-drst', 'DRS');
+  // 2026 SM(직선 모드): 같은 초록 칸 위에 그림의 AERO 글자 모양을 흰색으로
+  const word = L.word ? hkMasked(L.word, 'hk-word') : el('i', 'hk-word');
   // 점선 눈금 x → 각도 (점선 호 중심 K2.dashC, 반지름 K2.dashR)
   const angOf = (x) => Math.asin((x - K2.dashC[0]) / K2.dashR);
   // 미니섹터: 점선 호 위에 섹터마다 N칸 색 호 (퍼플·그린·옐로). 색이 없는 칸은 그림의 흰 점선이 보인다
@@ -1135,9 +1158,9 @@ function buildHaloLower(L, hk, upperPlate) {
   // 그림 2에 같이 찍힌 위쪽 헤일로 끝(기어 숫자·이름)은 띠 호 중심 반지름 밖이라 잘라 낸다
   lp.style.clipPath = `circle(1438px at ${K2.arcC[0] - L.plate.x}px ${K2.arcC[1] - L.plate.y}px)`;
   lp.style.maskImage = lp.style.webkitMaskImage = 'linear-gradient(to bottom, transparent 0, #000 110px)'; // 잘린 위 끝이 직선으로 안 보이게
-  low.append(lp, drsP, drs, drsT, aero, pct, map, gap, ...labs, ...times, ms, mark);
+  low.append(lp, drsP, drs, drsT, word, aero, pct, map, gap, ...labs, ...times, ms, mark);
   upperPlate.after(low); // 위쪽 배경판 바로 위, 위쪽 움직이는 부분(RPM 막대 등) 아래
-  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, times, timeText: [], drs, drsT, drsP, drsKey: '', mark, segs, cellA, miniKey: '', ang, K2, path: null, sector: -1 };
+  return { el: low, aero, pct, map, poly: map.querySelectorAll('polygon'), gap, labs, times, timeText: [], drs, drsT, drsP, word, drsKey: '', mark, segs, cellA, miniKey: '', ang, K2, path: null, sector: -1 };
 }
 const HK_MAP_W = 175, HK_MAP_H = 120, HK_MAP_EDGE = 7; // .hk-map 칸 크기, 바깥 선(11px) 절반 + 여유
 /** 'x,y x,y …' 점들을 w×h 칸에 비율 유지로 꽉 채우는 viewBox (가장자리 edge px은 선 두께 몫) */
@@ -1169,8 +1192,14 @@ function updateHaloLower(c, v) {
     if (txt == null) return;
     const [a, b] = txt.split('.'); t.append(a ?? ''); if (b !== undefined) t.append(el('s', null, '.'), b);
   });
-  const dk = v.drs ? `${v.drs.allowed ? 1 : 0}${v.drs.open ? 1 : 0}` : '';
-  if (c.drsKey !== dk) { c.drsKey = dk; for (const e of [c.drs, c.drsT, c.drsP]) { e.classList.toggle('on', !!v.drs); e.classList.toggle('open', !!v.drs?.open); e.classList.toggle('allowed', !!v.drs?.allowed); } }
+  const sm = !v.drs && !!v.straightMode;
+  const dk = v.drs ? `${v.drs.allowed ? 1 : 0}${v.drs.open ? 1 : 0}` : sm ? 'sm' : '';
+  if (c.drsKey !== dk) {
+    c.drsKey = dk;
+    for (const e of [c.drs, c.drsT, c.drsP]) { e.classList.toggle('on', !!v.drs); e.classList.toggle('open', !!v.drs?.open); e.classList.toggle('allowed', !!v.drs?.allowed); }
+    if (sm) { for (const e of [c.drs, c.drsP]) e.classList.add('on', 'open'); }
+    c.word.classList.toggle('on', sm);
+  }
   const mk = (v.mini ?? []).map((x) => x ?? '-').join('');
   if (c.miniKey !== mk) { c.miniKey = mk; c.segs.forEach((p, i) => p.setAttribute('class', v.mini?.[i] ?? '')); }
   // 구간 이름 색: 랩 타이머와 같은 규칙 (끝낸 구간 보라·초록·노랑, 아직이면 흰색)
