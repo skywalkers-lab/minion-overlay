@@ -454,6 +454,8 @@ export interface SessionInfoVM {
 /** 트랙 지도 (VymaxCore Map). 좌표는 0–1000 정사각형 */
 export interface TrackMapCarVM {
   carIndex: number; x: number; y: number; color: string; code: string; position: number; focus: boolean; inPit: boolean;
+  /** 랩 진행률 0~1 (트랙 위 차만). 있으면 렌더러가 x,y 대신 이 값으로 트랙 중심선 위에 그리고, 진행률로 보간한다 */
+  p?: number;
   /** 플라잉 랩 중 (UDP driverStatus 1) */
   flying?: boolean;
   /** 지금 배틀 그래픽에 나온 차 */

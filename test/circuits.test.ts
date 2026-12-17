@@ -158,11 +158,19 @@ test('지도 차 점: 오래된 좌표·차고 차는 그리지 않고, 이름�
   assert.equal(vm.cars.length, 8);
   const focus = vm.cars.find((c) => c.carIndex === 5)!;
   assert.ok(focus.focus && focus.label, '비추는 차 이름표');
-  const lbls = vm.cars.filter((c) => c.label).map((c) => ({ x: c.label!.x, y: c.label!.y, w: c.code.length * 34 * 0.62 + 10, h: 38 }));
+  const u = vm.upp!;
+  const lbls = vm.cars.filter((c) => c.label).map((c) => ({ x: c.label!.x, y: c.label!.y, w: (c.code.length * 24 * 0.68 + 30) * u, h: 27 * u }));
   for (let i = 0; i < lbls.length; i++) for (let j = i + 1; j < lbls.length; j++) {
     const a = lbls[i]!, b = lbls[j]!;
     assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 1 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 1, '이름표 겹침');
   }
+  // 트랙 위 차는 랩 진행률(p)로 중심선 위에 (렌더러가 진행률로 보간). 피트레인 차는 진행률 없이 월드 좌표
+  const c0 = vm.cars.find((c) => c.carIndex === 0)!;
+  assert.ok(Math.abs(c0.p! - 200 / t.L) < 1e-4);
+  placeCar(st, t, 10, 300, { pitStatus: 1 });
+  const vmPit = dir.build(st, 5)!;
+  assert.equal(vmPit.cars.find((c) => c.carIndex === 10)!.p, undefined);
+  st.cars[10]!.lap = null as never; st.cars[10]!.motion = null as never;
   // 같은 상황을 다시 그리면 자리가 그대로 (떨림 없음)
   const again = dir.build(st, 5)!;
   assert.deepEqual(again.cars.map((c) => c.label), vm.cars.map((c) => c.label));

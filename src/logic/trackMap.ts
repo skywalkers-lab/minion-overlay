@@ -359,8 +359,11 @@ export class TrackMapDirector {
         && (c.motionAt === undefined || c.motionAt === null || state.sessionTime - c.motionAt <= TRACK_MAP.staleCarSec) && c.lap.driverStatus !== 0)
       .sort((a, b) => b.lap!.carPosition - a.lap!.carPosition) // 앞 순위가 위에 그려지게
       .map((c) => {
-        const q = g.map(c.motion!.worldPositionX, c.motion!.worldPositionZ);
-        return { carIndex: c.index, x: q.x, y: q.y, color: teamInfo(c.participant!.teamId).color, code: driverCode(c.participant!.name), position: c.lap!.carPosition, focus: c.index === focus, inPit: c.lap!.pitStatus !== 0, flying: c.lap!.driverStatus === 1, battle: battle.has(c.index), label: null };
+        // 트랙 위 차는 랩 거리로 중심선에 붙인다 (월드 좌표는 선에서 조금 벗어나고 보간하면 코너 안쪽으로 질러감). 피트레인·차고만 월드 좌표
+        const onTrack = c.lap!.pitStatus === 0 && Number.isFinite(c.lap!.lapDistance);
+        const p = onTrack ? Math.round((wrapD(c.lap!.lapDistance, g.L) / g.L) * 1e5) / 1e5 : undefined;
+        const q = onTrack ? g.at(c.lap!.lapDistance) : g.map(c.motion!.worldPositionX, c.motion!.worldPositionZ);
+        return { carIndex: c.index, x: q.x, y: q.y, ...(p !== undefined ? { p } : {}), color: teamInfo(c.participant!.teamId).color, code: driverCode(c.participant!.name), position: c.lap!.carPosition, focus: c.index === focus, inPit: c.lap!.pitStatus !== 0, flying: c.lap!.driverStatus === 1, battle: battle.has(c.index), label: null };
       }) : [];
     // 지도 번호는 사용자가 확정한 코너만 (중계 지도는 공식 번호). 자동 후보는 설정·서킷 가이드·편집기 미리보기에서만
     const cornerVM = corners.filter((c) => c.dir !== 'STRAIGHT' && (c.source !== 'auto' || style.showAutoCorners || mode === 'circuitGuide' || opt.force)).map((c) => {

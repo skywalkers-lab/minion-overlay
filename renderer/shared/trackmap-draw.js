@@ -37,7 +37,60 @@
     const badge = document.createElement('div');
     badge.className = 'tmx-badge';
     root.append(badge);
-    const st = { key: '', cars: new Map(), flags: new Map(), incidents: new Map(), corners: new Map(), revealed: false, lastStyle: '' };
+    const st = { key: '', cars: new Map(), flags: new Map(), incidents: new Map(), corners: new Map(), revealed: false, lastStyle: '', pts: null, raf: 0 };
+
+    // ── 차 움직임: 트랙 위 차는 랩 진행률(p)로 중심선 위를 따라 보간 (VymaxCore 분석 2026-12-17에서 얻은 방식, 우리 구현).
+    //    직선 보간과 달리 코너 안쪽으로 질러가지 않는다. 출발선을 넘을 땐 짧은 쪽으로, 4% 넘게 튀면(되감기·순간 이동) 바로 옮긴다.
+    //    피트레인은 월드 좌표, 트랙으로 돌아오면 300ms 동안 선으로 합류.
+    const JUMP = 0.04, JOIN_MS = 300;
+    /** 진행률 → 지도 좌표 (서버 TrackMapDirector.geometryOf().at과 같은 식: 칸 가운데 = 칸 평균 위치) */
+    function atP(p) {
+      const P = st.pts, N = P.length;
+      const f = (((p % 1) + 1) % 1) * N - 0.5;
+      const i = Math.floor(f), t = f - i;
+      const a = P[((i % N) + N) % N], b = P[(((i + 1) % N) + N) % N];
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    function progressOf(mv, now) { return mv.from + mv.delta * (mv.dur > 0 ? clamp01((now - mv.start) / mv.dur) : 1); }
+    function posOf(mv, now) {
+      let q;
+      if (mv.mode === 'track' && st.pts) q = atP(progressOf(mv, now));
+      else { const t = mv.dur > 0 ? clamp01((now - mv.start) / mv.dur) : 1; q = { x: mv.fx + (mv.tx - mv.fx) * t, y: mv.fy + (mv.ty - mv.fy) * t }; }
+      if (mv.join) { const jt = clamp01((now - mv.join.start) / JOIN_MS); if (jt >= 1) mv.join = null; else q = { x: mv.join.x + (q.x - mv.join.x) * jt, y: mv.join.y + (q.y - mv.join.y) * jt }; }
+      return q;
+    }
+    function nextMove(d, c, now, dur) {
+      const prev = d.mv;
+      const cur = prev ? posOf(prev, now) : null;
+      if (c.p !== undefined && c.p !== null && st.pts) {
+        if (prev && prev.mode === 'track') {
+          const fromP = progressOf(prev, now);
+          const delta = ((c.p - (((fromP % 1) + 1) % 1) + 2.5) % 1) - 0.5;
+          const snap = Math.abs(delta) > JUMP || dur <= 0;
+          return { mode: 'track', from: snap ? c.p : fromP, delta: snap ? 0 : delta, start: now, dur, join: prev.join };
+        }
+        return { mode: 'track', from: c.p, delta: 0, start: now, dur, join: cur ? { x: cur.x, y: cur.y, start: now } : null };
+      }
+      const far = cur && Math.hypot(cur.x - c.x, cur.y - c.y) > 60 * u;
+      const f = cur && !far && dur > 0 ? cur : { x: c.x, y: c.y };
+      return { mode: 'world', fx: f.x, fy: f.y, tx: c.x, ty: c.y, start: now, dur, join: null };
+    }
+    function paint(now) {
+      st.raf = 0;
+      if (!root.isConnected) return;
+      for (const d of st.cars.values()) {
+        if (!d.mv) continue;
+        const q = posOf(d.mv, now);
+        d.g.setAttribute('transform', `translate(${q.x.toFixed(2)} ${q.y.toFixed(2)})`);
+        if (d.lo) {
+          const lx = q.x + d.lo.x, ly = q.y + d.lo.y;
+          d.lbl.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)})`);
+          if (d.lo.leader) { d.lead.setAttribute('x1', q.x); d.lead.setAttribute('y1', q.y); d.lead.setAttribute('x2', lx); d.lead.setAttribute('y2', ly); }
+        }
+      }
+      st.raf = requestAnimationFrame(paint);
+    }
 
     function setStyle(sty) {
       const k = JSON.stringify(sty) + '|' + u;
@@ -59,6 +112,7 @@
     function drawStatic(m) {
       for (const k of ['shadow', 'pit', 'track', 'drs', 'sectors', 'start', 'dir', 'corners']) L[k].textContent = '';
       st.corners.clear();
+      st.pts = m.path.split(' ').map((q) => { const [x, y] = q.split(',').map(Number); return { x, y }; });
       S('polygon', { points: m.path, class: 'tmx-shadow-line' }, L.shadow);
       for (const p of m.pit || []) S('polyline', { points: p, class: 'tmx-pit-line' }, L.pit);
       // 두 줄 도로 (2026 아부다비 실측): 흰 테두리 4px + 어두운 가운데 2~3px + 흰 4px. 가운데 선은 같은 경로를 좁게 한 번 더
@@ -169,6 +223,8 @@
     function drawCars(m) {
       const seen = new Set();
       const sty = m.style || {};
+      const now = performance.now();
+      const dur = typeof sty.interpolationMs === 'number' ? sty.interpolationMs : 120;
       for (const c of m.cars) {
         seen.add(c.carIndex);
         let d = st.cars.get(c.carIndex);
@@ -187,7 +243,7 @@
           L.leaders.append(lead); L.labels.append(lbl);
         }
         L.cars.append(d.g); // 순서대로 다시 붙여 앞 순위·비추는 차가 위에
-        d.g.style.transform = `translate(${c.x}px, ${c.y}px)`;
+        d.mv = nextMove(d, c, now, dur);
         // 차 점 (아부다비 실측): 지름 14~16px, 팀 색 + 팀 색·흰색 반반 섞은 테두리 1~2px
         const r = ((sty.markerSize || 15) / 2) * u;
         const key = `${c.color}|${c.focus}|${c.inPit}|${c.battle}|${c.flying}|${r}`;
@@ -204,6 +260,7 @@
         const lb = c.label;
         d.lbl.style.display = lb ? '' : 'none';
         d.lead.style.display = lb && lb.leader ? '' : 'none';
+        d.lo = lb ? { x: lb.x - c.x, y: lb.y - c.y, leader: !!lb.leader } : null;
         if (lb) {
           const tk = `${c.code}|${u}|${sty.labelSize}|${c.color}`;
           if (d.text !== tk) {
@@ -215,10 +272,9 @@
             const size = () => { try { const b = d.ltx.getBBox(); const W = b.width + fs * 1.25; d.lbg.setAttribute('x', -W / 2); d.lbg.setAttribute('y', -(H + ul) / 2); d.lbg.setAttribute('width', W); d.lbg.setAttribute('height', H); d.lul.setAttribute('x', -W / 2); d.lul.setAttribute('y', (H + ul) / 2 - ul); d.lul.setAttribute('width', W); d.lul.setAttribute('height', ul); } catch (e) { /* */ } };
             size(); requestAnimationFrame(size);
           }
-          d.lbl.style.transform = `translate(${lb.x}px, ${lb.y}px)`;
-          if (lb.leader) { d.lead.setAttribute('x1', c.x); d.lead.setAttribute('y1', c.y); d.lead.setAttribute('x2', lb.x); d.lead.setAttribute('y2', lb.y); }
         }
       }
+      if (!st.raf) st.raf = requestAnimationFrame(paint);
       for (const [i, d] of st.cars) if (!seen.has(i)) { d.g.remove(); d.lbl.remove(); d.lead.remove(); st.cars.delete(i); }
     }
 
@@ -236,7 +292,7 @@
         drawIncidents(m);
         drawCars(m);
       },
-      destroy() { root.remove(); },
+      destroy() { if (st.raf) cancelAnimationFrame(st.raf); st.raf = 0; root.remove(); },
     };
   }
 
