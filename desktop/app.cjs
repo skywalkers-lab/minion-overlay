@@ -72,6 +72,11 @@ function createSettings() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true },
   });
   settingsWin.loadURL(`${base}/settings/`);
+  // 설정 창의 새 창 링크: 우리 서버의 /tracker/ 만 앱 창으로 (16:9), 나머지는 열지 않는다
+  settingsWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(`${base}/tracker/`)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1600, height: 900, autoHideMenuBar: true, backgroundColor: '#0b0d18', title: 'MINION Tracker', icon: path.join(__dirname, 'icon.png') } };
+    return { action: 'deny' };
+  });
   // 설정 창을 닫아도 오버레이가 켜져 있으면 앱은 트레이에 남는다
   settingsWin.on('close', (e) => { if (overlayWin && !app.isQuitting) { e.preventDefault(); settingsWin.hide(); } });
   settingsWin.on('closed', () => { settingsWin = null; });
