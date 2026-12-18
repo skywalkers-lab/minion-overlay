@@ -155,7 +155,7 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
   { id: 'championship', label: '리그 순위 카드', sel: ['championship'], box: [525, 860, 871, 175] },
   { id: 'driverId', label: '드라이버 소개 자막', sel: ['driverId'], box: [587, 901, 403, 133] },
   { id: 'trackMap', label: '트랙맵', sel: ['trackMap'], box: [1460, 190, 385, 255] },
-  { id: 'corner', label: '코너 표시기 (TURN 번호)', sel: ['cornerLabel'], box: [1400, 984, 160, 46] },
+  { id: 'corner', label: '코너 표시기 (TURN 번호)', sel: ['cornerLabel'], box: [1652, 980, 116, 40] },
   { id: 'teamRadio', label: '팀 라디오', sel: ['teamRadio'], box: [1584, 464, 255, 336] },
   { id: 'info', label: '정보 카드 (피트 창·섹터 최고·스피드 트랩·세션 정보)', sel: ['pitWindow', 'fastestSectors', 'speedTrap', 'sessionInfo'], box: [560, 260, 800, 500] },
 ];
