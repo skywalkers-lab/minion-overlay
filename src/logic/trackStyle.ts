@@ -82,7 +82,7 @@ export const TRACK_STYLE_DEFAULT: TrackStyle = {
   lineWidth: 11, lineStyle: 'double', lineColor: '#f8f8f8', lineOpacity: 1, showPit: false, pitColor: '#8b8f9c',
   markerSize: 15, labels: 'priority', labelSize: 24, highlight: 'ring',
   showCorners: true, showCornerNames: false, cornerNameLang: 'en', showAutoCorners: false, cornerSize: 13, showSectors: false, showDrs: false, showDirection: false,
-  labelCollision: 'avoid', interpolationMs: 120, reveal: 'draw',
+  labelCollision: 'avoid', interpolationMs: 120, reveal: 'none', // 실제 중계는 선을 그리지 않고 투명도만 바뀐다 (방송 화면 .tm 실측)
   haloCorner: true, haloPreviewM: 200, haloIcon: 'arrow', haloTransition: true, haloShowNext: true, haloShowDistance: false, haloCornerName: true,
   showMarshalZones: true, showLocalYellowFlags: true, showBlueFlags: false, showGreenFlagTransition: true,
   showIncidentMarkers: true, showEstimatedIncidents: false, showFlagLocationLabels: false, towerYellowText: 'location',
