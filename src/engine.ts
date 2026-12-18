@@ -140,7 +140,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     const circuit = this.trackMap.registry.get(s.trackId);
     const corners = this.trackMap.circuitCorners(this.state).filter((c) => c.dir !== 'STRAIGHT');
     const sit = this.situation.update(this.state, {
-      corners, cornersVerified: !!circuit?.user.corners, zoneNames: circuit?.user.zones ?? {},
+      corners, cornersVerified: this.trackMap.registry.cornersVerified(s.trackId), zoneNames: circuit?.user.zones ?? {},
       disconnected: this.disconnected, sessionPacketAt: this.state.sessionPacketAt ?? this.state.sessionTime,
     });
     this.situation.prune(this.state.sessionTime, effectiveStyle(circuit?.user.style, TRACK_STYLE).incidentMarkerDurationMs);

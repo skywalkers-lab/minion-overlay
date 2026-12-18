@@ -306,7 +306,7 @@
     tb('↑', '위로', () => change(() => { const cs = editCorners(); const k = cs.findIndex((x) => x.id === c.id); if (k > 0) [cs[k - 1], cs[k]] = [cs[k], cs[k - 1]]; }));
     tb('↓', '아래로', () => change(() => { const cs = editCorners(); const k = cs.findIndex((x) => x.id === c.id); if (k < cs.length - 1) [cs[k + 1], cs[k]] = [cs[k], cs[k + 1]]; }));
     tb('⧉', '복제', () => change(() => { const cs = editCorners(); const k = cs.findIndex((x) => x.id === c.id); const n = { ...clone(cs[k]), id: `c${Date.now().toString(36)}`, number: `${cs[k].number}A`, source: 'user' }; cs.splice(k + 1, 0, n); sel = n.id; }));
-    tb('↺', '이 코너만 자동 값으로', () => change(() => {
+    tb('↺', '이 코너만 기본 값으로 (공식 지도, 없으면 자동)', () => change(() => {
       const cs = editCorners(); const k = cs.findIndex((x) => x.id === c.id);
       const a = detail.autoCorners.find((x) => x.id === c.id) ?? [...detail.autoCorners].sort((p, q) => Math.abs(p.apex - c.apex) - Math.abs(q.apex - c.apex))[0];
       if (a) cs[k] = { ...clone(a), id: c.id, number: c.number, name: c.name };
@@ -322,7 +322,7 @@
       const ho = el('input', 'ce-num'); ho.placeholder = '번호'; ho.value = c.haloDisplayOverride ?? ''; ho.title = '헤일로에 번호 대신 보일 글자 (예: 1-2)'; ho.onchange = () => upd((cc) => (cc.haloDisplayOverride = ho.value.trim().slice(0, 6) || null));
       more.append(el('span', 'status', '헤일로 표시'), he, el('span', 'status', '미리 보기 거리 m'), hp, el('span', 'status', '헤일로 글자'), ho,
         el('span', 'status', `번호 위치 ${c.labelPosition === 'manual' ? `직접 (${c.labelOffset.dx}, ${c.labelOffset.dy})` : '자동'}`),
-        el('span', 'status', `곡률 방향 ${DIR_LABEL[c.autoDir] ?? c.autoDir} · ${c.source === 'auto' ? `자동 후보 (신뢰도 ${Math.round(c.confidence * 100)}%)` : '사용자 확정'}`));
+        el('span', 'status', `곡률 방향 ${DIR_LABEL[c.autoDir] ?? c.autoDir} · ${c.source === 'auto' ? `자동 후보 (신뢰도 ${Math.round(c.confidence * 100)}%)` : c.source === 'preset' ? `공식 지도 기본값${detail.presetMap ? ` (${detail.presetMap})` : ''}` : '사용자 확정'}`));
       r.append(more);
     }
     void i; void list;

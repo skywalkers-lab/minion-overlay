@@ -8,6 +8,7 @@ import { CircuitRegistry, sanitizeUser, validateCorners, wrapD, type CircuitFile
 import { TrackMapDirector, TRACK_MAP } from './trackMap.ts';
 import { TrackSituationEngine, type Situation, type ZoneFlagState } from './trackSituation.ts';
 import { TRACK_STYLE, effectiveStyle } from './trackStyle.ts';
+import { presetOf } from './circuitPresets.ts';
 
 export interface CircuitSummary {
   trackId: number; id: string; name: string; layout: string; trackLength: number;
@@ -79,13 +80,16 @@ export function circuitDetail(reg: CircuitRegistry, trackId: number, live: RaceS
   const zones = starts.map((z, i) => ({ index: z.index, start: Math.round(z.start), end: Math.round(starts[(i + 1) % starts.length]!.start) }));
   const pit: { x: number; y: number; d: number }[] = [];
   if (g && c.learned) for (let i = 0; i < c.learned.bins; i++) if (c.learned.pn[i]! >= 3) pit.push({ ...g.map(c.learned.px[i]! / c.learned.pn[i]!, c.learned.pz[i]! / c.learned.pn[i]!), d: Math.round(((i + 0.5) * c.trackLength) / c.learned.bins) });
-  const effective = c.user.corners ?? auto;
+  // 편집기 기본 목록: 공식 지도 기본값이 있으면 그것, 없으면 곡률 자동 후보
+  const preset = reg.preset(trackId);
+  const base = preset ?? auto;
+  const effective = c.user.corners ?? base;
   return {
     trackId: c.trackId, id: c.id, name: c.name, layout: c.layout, game: c.game, trackLength: c.trackLength, dataVersion: c.dataVersion, source: c.source,
     learned: Math.round(filled(c) * 100) / 100, ready: !!g, live: live?.session?.trackId === trackId,
     center: g ? g.pts.map((p, i) => ({ x: p.x, y: p.y, d: Math.round(((i + 0.5) * c.trackLength) / TRACK_MAP.bins) })) : null,
     pit, sectors: [c.learned?.sector2 ?? null, c.learned?.sector3 ?? null], zones,
-    autoCorners: auto, user: c.user, globalStyle: TRACK_STYLE, style: effectiveStyle(c.user.style),
+    autoCorners: base, presetMap: preset ? presetOf(trackId)?.map ?? null : null, presetShiftM: preset ? Math.round((reg.presetShift(trackId) ?? 0) * c.trackLength) : null, user: c.user, globalStyle: TRACK_STYLE, style: effectiveStyle(c.user.style),
     issues: validateCorners(effective, c.trackLength),
   };
 }
@@ -127,7 +131,7 @@ export function previewCircuit(reg: CircuitRegistry, trackId: number, req: Previ
   const simFlags: Record<number, ZoneFlagState> | undefined = req.simFlags ? Object.fromEntries(Object.entries(req.simFlags).filter(([k, v]) => /^\d{1,2}$/.test(k) && FLAGS.includes(v)).map(([k, v]) => [Number(k), v])) : undefined;
   const corners = dir.circuitCorners(st).filter((x: CornerDef) => x.dir !== 'STRAIGHT');
   const sit = new TrackSituationEngine().update(st, {
-    corners, cornersVerified: !!user.corners, zoneNames: user.zones, disconnected: false, sessionPacketAt: st.sessionTime,
+    corners, cornersVerified: !!user.corners || !!tmp.preset(trackId), zoneNames: user.zones, disconnected: false, sessionPacketAt: st.sessionTime,
     simFlags: simFlags ?? (req.useLive ? undefined : {}), simNeutral: req.simNeutral,
   });
   const vm = dir.build(st, d !== null ? TEST : null, sit, { force: true });

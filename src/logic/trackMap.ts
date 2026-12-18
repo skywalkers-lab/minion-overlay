@@ -177,8 +177,9 @@ export class TrackMapDirector {
     const raw = this.points(o, 1);
     if (!raw) return null;
     const rad = (style.rotation * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
-    // 위가 북쪽(화면 y = -z) → 회전(시계 방향) → 뒤집기
-    const tf = (x: number, z: number) => { const X = x, Y = -z; let rx = X * cos - Y * sin; const ry = X * sin + Y * cos; if (style.mirror) rx = -rx; return { x: rx, y: ry }; };
+    // 화면 y = 월드 z. F1 25 월드 (x, z)를 위에서 보면 화면 좌표와 같은 손 방향이다: 스즈카·상하이 배운 중심선이 공식 지도와 뒤집기 없이 겹친다
+    // (예전 y = -z는 지도가 위아래로 뒤집혀 보였다). → 회전(시계 방향) → 뒤집기
+    const tf = (x: number, z: number) => { const X = x, Y = z; let rx = X * cos - Y * sin; const ry = X * sin + Y * cos; if (style.mirror) rx = -rx; return { x: rx, y: ry }; };
     const P = raw.map((p) => tf(p.x, p.z));
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
@@ -222,7 +223,7 @@ export class TrackMapDirector {
     const P = (i: number) => pts[((i % N) + N) % N]!;
     const head = pts.map((_, i) => Math.atan2(P(i + 1).z - P(i).z, P(i + 1).x - P(i).x));
     const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
-    // 진행 방향 변화 (+ = 반시계 = 왼쪽). 월드 x·z에서 계산하므로 지도 회전·뒤집기와 무관
+    // 진행 방향 변화 (+ = 오른쪽: 월드 x·z는 화면 좌표와 같은 손 방향, 스즈카 T1·상하이 T1 오른쪽으로 확인). 지도 회전·뒤집기와 무관
     const turn = head.map((h, i) => wrap(head[(i + 1) % N]! - h));
     const thr = binM / opt.maxRadius;
     type Run = { s: number; e: number; sum: number; sign: number; peak: number; peakI: number };
@@ -246,7 +247,7 @@ export class TrackMapDirector {
     const toD = (k: number) => wrapD(((i0 + k) % N) * binM, L);
     const out = runs.map((r) => {
       const deg = Math.abs(r.sum) * 180 / Math.PI;
-      const dir: CornerDir = r.sign > 0 ? 'LEFT' : 'RIGHT';
+      const dir: CornerDir = r.sign > 0 ? 'RIGHT' : 'LEFT';
       const entry = toD(r.s), exit = wrapD(toD(r.e) + binM, L), apex = wrapD(toD(r.peakI) + binM / 2, L);
       return {
         id: `auto-${Math.round(apex / binM)}`, number: '', name: '', dir, autoDir: dir, entry, apex, exit,
@@ -455,7 +456,7 @@ export class TrackMapDirector {
       direction: { x: g.at(g.L * 0.04).x, y: g.at(g.L * 0.04).y, angle: Math.round(Math.atan2(g.at(g.L * 0.045).y - g.at(g.L * 0.035).y, g.at(g.L * 0.045).x - g.at(g.L * 0.035).x) * 180 / Math.PI) },
       sectors,
       corners: cornerVM,
-      drs: (circuit?.user.drs ?? []).map((z) => span(z.start, z.end)),
+      drs: this.registry.drs(s.trackId).map((z) => span(z.start, z.end)),
       zones,
       flags: segs,
       neutral: sit && ((sit.neutral === 'SC' && style.showSafetyCarStatus) || (sit.neutral === 'VSC' && style.showVirtualSafetyCarStatus) || sit.neutral === 'RED') ? sit.neutral : null,

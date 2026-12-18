@@ -7,6 +7,7 @@
  * 데이터는 세 층으로 나눈다:
  * - learned: 게임 텔레메트리로 배운 값 (중심선 월드 좌표를 랩 거리 칸마다, 피트레인, 섹터 경계, 마샬 구간 시작). 자동으로 갱신된다
  * - auto: learned 중심선의 곡률로 찾은 코너 후보 (추정, 공식 번호가 아님). 다시 계산될 수 있다
+ * - preset: 공식 서킷 지도에서 읽은 기본 코너·직선 모드 구간 (circuitPresets.ts). 사용자 값이 없을 때 자동 후보보다 먼저
  * - user: 사용자가 편집기에서 확정한 값 (코너 목록, 지도 표시, 헤일로, 마샬 구간 이름, DRS 구간). 자동 갱신·업데이트가 건드리지 않는다
  * 저장: <assets>/circuits/<trackId>.json (설정 묶음 파일 백업에도 들어간다).
  */
@@ -14,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { trackInfo } from '../shared/tracks.ts';
 import { sanitizeStyle, type TrackStyle } from './trackStyle.ts';
+import { alignPresetShift, presetCorners, presetOf, presetZones } from './circuitPresets.ts';
 
 export type CornerDir = 'LEFT' | 'RIGHT' | 'LEFT_RIGHT' | 'RIGHT_LEFT' | 'STRAIGHT' | 'CUSTOM' | 'UNKNOWN';
 export const CORNER_DIRS: CornerDir[] = ['LEFT', 'RIGHT', 'LEFT_RIGHT', 'RIGHT_LEFT', 'STRAIGHT', 'CUSTOM', 'UNKNOWN'];
@@ -39,7 +41,8 @@ export interface CornerDef {
   haloPreviewM: number | null;
   /** 헤일로에 번호 대신 보일 글자 (null = 번호) */
   haloDisplayOverride: string | null;
-  source: 'auto' | 'user';
+  /** auto = 곡률 자동 후보, preset = 공식 지도 기본값, user = 사용자 확정 */
+  source: 'auto' | 'preset' | 'user';
   /** 0~1. 자동 감지는 꺾인 각·길이로 매긴다, 사용자 확정 = 1 */
   confidence: number;
 }
@@ -67,6 +70,8 @@ export interface CircuitUser {
   drs: DrsZone[];
   /** /tracker/ 전체 화면: 지도(1000 상자)를 배경 그림 위에 맞춘 값. x,y = 지도 가운데가 놓일 화면 px(1920×1080), scale = 화면 px/지도 단위, rot = 도, mirror = 좌우 뒤집기. null = 기본 배치 */
   tracker?: TrackerCalib | null;
+  /** 지도 좌표 판. 2 = 화면 y = 월드 z (2026-12-18). 없으면 예전(y = -z)에 맞춘 회전·뒤집기라 읽을 때 바꾼다 */
+  frame?: 2;
   updatedAt: string | null;
 }
 export interface TrackerCalib { x: number; y: number; scale: number; rot: number; mirror: boolean }
@@ -108,7 +113,22 @@ export function layoutOf(trackId: number): string {
   return trackId === 39 || trackId === 40 || trackId === 41 ? 'Reverse' : 'Grand Prix';
 }
 
-export function emptyUser(): CircuitUser { return { corners: null, style: {}, zones: {}, drs: [], updatedAt: null }; }
+export function emptyUser(): CircuitUser { return { corners: null, style: {}, zones: {}, drs: [], frame: 2, updatedAt: null }; }
+
+/**
+ * 예전 지도(화면 y = -z, 위아래 뒤집힘)에 맞춰 둔 회전·뒤집기를 새 좌표(y = z)에서 같은 화면이 되게 바꾼다.
+ * 트래커: 뒤집기 → 회전 순서라 rot + 180, 뒤집기 반대. 트랙맵 모양: 회전 → 뒤집기 순서라 180 - rot, 뒤집기 반대.
+ */
+export function migrateFrame(u: CircuitUser): CircuitUser {
+  if (u.frame === 2) return u;
+  const out: CircuitUser = { ...u, frame: 2 };
+  if (u.tracker) out.tracker = { ...u.tracker, rot: (u.tracker.rot + 180) % 360, mirror: !u.tracker.mirror };
+  if (u.style.rotation !== undefined || u.style.mirror !== undefined) {
+    const rot = u.style.rotation ?? 0;
+    out.style = { ...u.style, rotation: ((180 - rot + 540) % 360) - 180, mirror: !(u.style.mirror ?? false) };
+  }
+  return out;
+}
 
 export function newCircuit(trackId: number, trackLength: number): CircuitFile {
   const t = trackInfo(trackId);
@@ -182,7 +202,7 @@ function sanitizeCorner(r: Record<string, unknown>, L: number, i: number): Corne
     haloEnabled: r.haloEnabled !== false,
     haloPreviewM: Number.isFinite(num(r.haloPreviewM)) ? Math.max(0, Math.min(2000, num(r.haloPreviewM))) : null,
     haloDisplayOverride: typeof r.haloDisplayOverride === 'string' && r.haloDisplayOverride ? r.haloDisplayOverride.slice(0, 6) : null,
-    source: r.source === 'auto' ? 'auto' : 'user',
+    source: r.source === 'auto' ? 'auto' : r.source === 'preset' ? 'preset' : 'user',
     confidence: Math.max(0, Math.min(1, Number.isFinite(num(r.confidence)) ? num(r.confidence) : 1)),
   };
 }
@@ -218,7 +238,7 @@ export function sanitizeUser(raw: unknown, L: number): { user: CircuitUser; issu
     return [{ id: typeof z.id === 'string' ? z.id.slice(0, 20) : `drs${i + 1}`, start: z.start, end: z.end, detection: ok(z.detection) ? z.detection : null }];
   }) : [];
   if (corners) issues.push(...validateCorners(corners, L));
-  return { user: { corners, style: sanitizeStyle(r.style, true), zones, drs, tracker: sanitizeTracker(r.tracker), updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt.slice(0, 40) : null }, issues };
+  return { user: { corners, style: sanitizeStyle(r.style, true), zones, drs, tracker: sanitizeTracker(r.tracker), ...(r.frame === 2 ? { frame: 2 as const } : {}), updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt.slice(0, 40) : null }, issues };
 }
 
 function sanitizeLearned(raw: unknown): LearnedTrack | null {
@@ -243,7 +263,9 @@ export function parseCircuit(raw: unknown): { circuit: CircuitFile | null; issue
   if (typeof trackId !== 'number' || !Number.isInteger(trackId) || trackId < 0 || trackId > 127) return { circuit: null, issues: [{ level: 'error', message: 'trackId가 없음' }] };
   if (typeof L !== 'number' || !(L > 500 && L < 20000)) return { circuit: null, issues: [{ level: 'error', message: '트랙 길이가 잘못됨' }] };
   const base = newCircuit(trackId, L);
-  const { user, issues } = sanitizeUser(r.user, L);
+  const san = sanitizeUser(r.user, L);
+  const issues = san.issues;
+  const user = migrateFrame(san.user);
   return {
     circuit: { ...base, dataVersion: typeof r.dataVersion === 'number' ? r.dataVersion : 0, source: r.source === 'import' ? 'import' : 'telemetry', learned: sanitizeLearned(r.learned), user },
     issues,
@@ -294,16 +316,49 @@ export class CircuitRegistry {
   setAuto(trackId: number, corners: CornerDef[]): void { this.autoCorners.set(trackId, corners); }
   auto(trackId: number): CornerDef[] { return this.autoCorners.get(trackId) ?? []; }
 
-  /** 트랙맵·헤일로가 쓰는 코너: 사용자 목록이 있으면 그것, 없으면 자동 후보 */
+  /** 트랙맵·헤일로가 쓰는 코너: 사용자 목록 > 공식 지도 기본값 > 자동 후보 */
   corners(trackId: number): CornerDef[] {
     const u = this.circuits.get(trackId)?.user.corners;
-    return u ?? this.auto(trackId);
+    return u ?? this.preset(trackId) ?? this.auto(trackId);
+  }
+
+  private presetCache = new Map<number, { key: string; shift: number; corners: CornerDef[]; zones: DrsZone[] }>();
+
+  /** 공식 지도 기본값 (트랙 길이 기준 m). 지도가 없는 트랙(역방향 레이아웃 등)은 null */
+  private presetData(trackId: number): { shift: number; corners: CornerDef[]; zones: DrsZone[] } | null {
+    const p = presetOf(trackId);
+    const c = this.circuits.get(trackId);
+    if (!p || !c || !(c.trackLength > 0)) return null;
+    // 배운 중심선이 바뀔 때만 출발선 차이를 다시 맞춘다 (dataVersion은 칸이 찰 때마다 오른다: 계산은 360칸 × 41번이라 가볍다)
+    const key = `${c.trackLength}|${c.learned ? c.dataVersion : 'none'}`;
+    const hit = this.presetCache.get(trackId);
+    if (hit && hit.key === key) return hit;
+    const shift = (c.learned ? alignPresetShift(p, c.learned) : null) ?? 0;
+    const v = { key, shift, corners: presetCorners(p, c.trackLength, shift), zones: presetZones(p, c.trackLength, shift) };
+    this.presetCache.set(trackId, v);
+    return v;
+  }
+
+  preset(trackId: number): CornerDef[] | null { return this.presetData(trackId)?.corners ?? null; }
+  /** 지도 출발선과 게임 랩 거리 0의 차이 (랩 비율, 확인용) */
+  presetShift(trackId: number): number | null { return this.presetData(trackId)?.shift ?? null; }
+
+  /** 트랙맵 직선 모드·DRS 구간: 사용자 값 > 공식 지도 기본값 */
+  drs(trackId: number): DrsZone[] {
+    const u = this.circuits.get(trackId)?.user.drs;
+    if (u && u.length) return u;
+    return this.presetData(trackId)?.zones ?? [];
+  }
+
+  /** 코너 이름을 믿을 수 있는지 (황색기 위치 이름): 사용자 확정 또는 공식 지도 */
+  cornersVerified(trackId: number): boolean {
+    return !!this.circuits.get(trackId)?.user.corners || !!this.preset(trackId);
   }
 
   setUser(trackId: number, user: CircuitUser): void {
     const c = this.circuits.get(trackId);
     if (!c) return;
-    c.user = { ...user, updatedAt: new Date().toISOString() };
+    c.user = { ...user, frame: 2, updatedAt: new Date().toISOString() };
     this.version++;
     this.dirty.add(trackId);
     this.flush();
