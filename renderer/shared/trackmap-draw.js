@@ -141,6 +141,8 @@
         const t = S('text', { x: c.lx, y: c.ly, dy: '.36em', class: `tmx-corner-txt${c.prefix ? ' big' : ''}` }, g);
         if (c.prefix) { const p = S('tspan', { class: 'pre' }, t); p.textContent = `${c.prefix} `; const n = S('tspan', {}, t); n.textContent = c.label; }
         else t.textContent = c.label;
+        // 코너 이름 (설정에서 켰을 때, 이름이 여러 코너를 덮으면 처음 코너에만): 번호 아래 작게
+        if (c.name) { const nm = S('text', { x: c.lx, y: c.ly, dy: c.prefix ? '1.9em' : '1.5em', class: 'tmx-corner-name' }, g); nm.textContent = String(c.name).toUpperCase(); }
         st.corners.set(c.id, g);
       }
       // 등장: 트랙 선을 출발선부터 그린다 (pathLength 1000)

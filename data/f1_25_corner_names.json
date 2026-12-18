@@ -1,0 +1,2686 @@
+{
+  "schemaVersion": "1.0.0",
+  "asOf": "2026-12-18",
+  "companionFile": "f1_25_corner_directions.json",
+  "notes": [
+    "Join tracks by trackKey; trackId is a secondary identifier and may be null. The source is real-world circuit naming, not EA-issued game labels.",
+    "Use cornerNames[].turns to match numbered corners. A group may span multiple turns, and groups may overlap. For single-corner graphics prefer a narrower proper-name group; otherwise use the broad section. Render an unlabelled corner as Turn N.",
+    "Names are not exhaustive. A descriptor, landmark or historical label is not an official present-day corner name. Do not show these automatically. Korean transliterations are editorial suggestions, not official translations.",
+    "The reverse numbers are inferred from N + 1 − forward turn; verify with game telemetry. The names stay attached to the physical section."
+  ],
+  "kindDefinitions": {
+    "name": "Proper named corner or named complex",
+    "traditional": "Established or legacy name; not necessarily current official name",
+    "section": "Named geographical/track section",
+    "nickname": "Common nickname",
+    "descriptor": "Descriptive label, not a proper name",
+    "historical": "Historic name of a former layout",
+    "landmark": "Adjacent landmark rather than a corner name"
+  },
+  "tracks": [
+    {
+      "trackKey": "melbourne",
+      "trackId": 0,
+      "name": "Melbourne (Albert Park)",
+      "nameKo": "멜버른",
+      "layout": "forward",
+      "cornerCount": 14,
+      "verification": "historical_labels_unverified",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2
+          ],
+          "name": "Jones Chicane",
+          "nameKo": "존스 시케인",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Whiteford",
+          "nameKo": "화이트퍼드",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Waite",
+          "nameKo": "웨이트",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Ascari",
+          "nameKo": "아스카리",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "Stewart",
+          "nameKo": "스튜어트",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13
+          ],
+          "name": "Senna",
+          "nameKo": "세나",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Prost",
+          "nameKo": "프로스트",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.speedsport-magazine.com/circuits/australia/melbourne-albert-park",
+        "https://gpdestinations.com/wp-content/uploads/2025/03/GP25_009_Visitor_Map_A3_Final.pdf"
+      ],
+      "note": "Historical/trackside labels, not verified official 2025 corner naming. Excludes straight and grandstand-only labels; verify exact positions in game."
+    },
+    {
+      "trackKey": "shanghai",
+      "trackId": 2,
+      "name": "Shanghai",
+      "nameKo": "상하이",
+      "layout": "forward",
+      "cornerCount": 16,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2,
+            3
+          ],
+          "name": "Snail",
+          "nameKo": "스네일",
+          "kind": "nickname",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11,
+            12,
+            13
+          ],
+          "name": "Snail",
+          "nameKo": "스네일",
+          "kind": "nickname",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Hairpin",
+          "nameKo": "헤어핀",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/media_kit_-_chinese_gp.pdf"
+      ]
+    },
+    {
+      "trackKey": "sakhir",
+      "trackId": 3,
+      "name": "Sakhir (Bahrain)",
+      "nameKo": "바레인",
+      "layout": "forward",
+      "cornerCount": 15,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Michael Schumacher Corner",
+          "nameKo": "미하엘 슈마허 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9,
+            10
+          ],
+          "name": "Turn 9–10 Double Left",
+          "nameKo": "9–10번 연속 좌코너",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://www.bahraingp.com/blog/news/bics-turn-1-grandstand-completely-sold-out-for-f1-gulf-air-bahrain-grand-prix-2023/"
+      ]
+    },
+    {
+      "trackKey": "catalunya",
+      "trackId": 4,
+      "name": "Catalunya",
+      "nameKo": "바르셀로나",
+      "layout": "forward",
+      "cornerCount": 14,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Elf",
+          "nameKo": "엘프",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Renault",
+          "nameKo": "르노",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Repsol",
+          "nameKo": "렙솔",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Seat",
+          "nameKo": "세아트",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7,
+            8
+          ],
+          "name": "Würth",
+          "nameKo": "뷔르트",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Campsa",
+          "nameKo": "캄프사",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "La Caixa",
+          "nameKo": "라 카이샤",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "New Holland",
+          "nameKo": "뉴 홀랜드",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.total-motorsport.com/barcelona-gp-corner-names-circuit-de-barcelona-catalunya/"
+      ],
+      "note": "Legacy sponsor names; exact mapping of Banc Sabadell and Europcar on the revised final sector is not sufficiently consistent across sources, so omitted."
+    },
+    {
+      "trackKey": "monte-carlo",
+      "trackId": 5,
+      "name": "Monaco",
+      "nameKo": "모나코",
+      "layout": "forward",
+      "cornerCount": 19,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Sainte Dévote",
+          "nameKo": "생트 데보트",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            2
+          ],
+          "name": "Beau Rivage",
+          "nameKo": "보 리바주",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Massenet",
+          "nameKo": "마스네",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Casino Square",
+          "nameKo": "카지노 광장",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Mirabeau Supérieur",
+          "nameKo": "상부 미라보",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6
+          ],
+          "name": "Fairmont Hairpin",
+          "nameKo": "페어몬트 헤어핀",
+          "kind": "name",
+          "aliases": [
+            "Loews Hairpin",
+            "Grand Hotel Hairpin"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Mirabeau Inférieur",
+          "nameKo": "하부 미라보",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Portier",
+          "nameKo": "포르티에",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Tunnel",
+          "nameKo": "터널",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10,
+            11
+          ],
+          "name": "Nouvelle Chicane",
+          "nameKo": "누벨 시케인",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "Tabac",
+          "nameKo": "타바크",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13,
+            14,
+            15,
+            16
+          ],
+          "name": "Swimming Pool",
+          "nameKo": "수영장 구간",
+          "kind": "section",
+          "aliases": [
+            "Piscine"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13,
+            14
+          ],
+          "name": "Virage Louis Chiron",
+          "nameKo": "루이 시롱 시케인",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            18
+          ],
+          "name": "La Rascasse",
+          "nameKo": "라 라스카스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            19
+          ],
+          "name": "Antony Noghès",
+          "nameKo": "앙토니 노게스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/explained-how-every-monaco-corner-got-its-name.5ClYqWmfpeUpsRJA6mDNaX.5ClYqWmfpeUpsRJA6mDNaX",
+        "https://www.gpfans.com/en/f1-news/1085153/monaco-grand-prix-full-f1-track-layout-street-circuit-corner-names-explained/"
+      ]
+    },
+    {
+      "trackKey": "montreal",
+      "trackId": 6,
+      "name": "Montreal",
+      "nameKo": "몬트리올",
+      "layout": "forward",
+      "cornerCount": 14,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2
+          ],
+          "name": "Senna S",
+          "nameKo": "세나 S",
+          "kind": "name",
+          "aliases": [
+            "Virage Senna"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "L’Épingle",
+          "nameKo": "헤어핀",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13,
+            14
+          ],
+          "name": "Final Chicane",
+          "nameKo": "마지막 시케인",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Wall of Champions",
+          "nameKo": "챔피언의 벽",
+          "kind": "landmark",
+          "aliases": [],
+          "displayByDefault": false,
+          "note": "Wall at exit; not the name of turn 14."
+        }
+      ],
+      "sources": [
+        "https://www.motorsport.co.uk/race-circuit/montreal/index.shtml"
+      ]
+    },
+    {
+      "trackKey": "silverstone",
+      "trackId": 7,
+      "name": "Silverstone",
+      "nameKo": "실버스톤",
+      "layout": "forward",
+      "cornerCount": 18,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Abbey",
+          "nameKo": "애비",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            2
+          ],
+          "name": "Farm",
+          "nameKo": "팜",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Village",
+          "nameKo": "빌리지",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Loop",
+          "nameKo": "루프",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Aintree",
+          "nameKo": "에인트리",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6
+          ],
+          "name": "Brooklands",
+          "nameKo": "브룩랜즈",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Luffield",
+          "nameKo": "러필드",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Woodcote",
+          "nameKo": "우드코트",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Copse",
+          "nameKo": "콥스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10,
+            11
+          ],
+          "name": "Maggotts",
+          "nameKo": "매곳츠",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12,
+            13
+          ],
+          "name": "Becketts",
+          "nameKo": "베켓츠",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Chapel",
+          "nameKo": "채플",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            15
+          ],
+          "name": "Stowe",
+          "nameKo": "스토우",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            16
+          ],
+          "name": "Vale",
+          "nameKo": "베일",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            17,
+            18
+          ],
+          "name": "Club",
+          "nameKo": "클럽",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/explained-how-every-silverstone-corner-got-its-name.idMlxFC2gfN2ApcPmifxN"
+      ]
+    },
+    {
+      "trackKey": "hungaroring",
+      "trackId": 9,
+      "name": "Hungaroring",
+      "nameKo": "헝가로링",
+      "layout": "forward",
+      "cornerCount": 14,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Piquet",
+          "nameKo": "피케",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            2
+          ],
+          "name": "Hamilton",
+          "nameKo": "해밀턴",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Spring",
+          "nameKo": "스프링",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Mansell",
+          "nameKo": "맨셀",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Mogyoród",
+          "nameKo": "모조로드",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6,
+            7
+          ],
+          "name": "Driving Center",
+          "nameKo": "드라이빙 센터",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Buda",
+          "nameKo": "부다",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Pest",
+          "nameKo": "페스트",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "Danube",
+          "nameKo": "다뉴브",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Alesi",
+          "nameKo": "알레시",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "Schumacher",
+          "nameKo": "슈마허",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13
+          ],
+          "name": "Senna",
+          "nameKo": "세나",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Szisz",
+          "nameKo": "시스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://hungaroring.hu/site/en/media/news/the-hungarorings-corners-have-officially-been-named"
+      ],
+      "note": "Names announced officially on 2026-07-24, not original 2025 names."
+    },
+    {
+      "trackKey": "spa-francorchamps",
+      "trackId": 10,
+      "name": "Spa-Francorchamps",
+      "nameKo": "스파",
+      "layout": "forward",
+      "cornerCount": 19,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "La Source",
+          "nameKo": "라 소스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            2
+          ],
+          "name": "Eau Rouge",
+          "nameKo": "오 루즈",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3,
+            4
+          ],
+          "name": "Raidillon",
+          "nameKo": "라디옹",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5,
+            6
+          ],
+          "name": "Les Combes",
+          "nameKo": "레 콩브",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Malmedy",
+          "nameKo": "말메디",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Bruxelles",
+          "nameKo": "브뤼셀",
+          "kind": "name",
+          "aliases": [
+            "Rivage"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Jacky Ickx Curve",
+          "nameKo": "재키 익스 코너",
+          "kind": "name",
+          "aliases": [
+            "No Name",
+            "Speakers Corner"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10,
+            11
+          ],
+          "name": "Pouhon",
+          "nameKo": "푸옹",
+          "kind": "name",
+          "aliases": [
+            "Double Gauche"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12,
+            13
+          ],
+          "name": "Fagnes",
+          "nameKo": "파뉴",
+          "kind": "name",
+          "aliases": [
+            "Pif-Paf"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Campus",
+          "nameKo": "캠퍼스",
+          "kind": "name",
+          "aliases": [
+            "Stavelot"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            15
+          ],
+          "name": "Courbe Paul Frère",
+          "nameKo": "폴 프레르 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            16,
+            17
+          ],
+          "name": "Blanchimont",
+          "nameKo": "블랑시몽",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            18,
+            19
+          ],
+          "name": "Bus Stop",
+          "nameKo": "버스 스톱",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/explained-how-every-corner-at-the-circuit-de-spa-francorchamps-got-its-name.1o6cyXf5F6q9VFFcgMqTqs.1o6cyXf5F6q9VFFcgMqTqs",
+        "https://www.spa-francorchamps.be/en/news/96_the-corners-of-the-spa-francorchamps-circuit"
+      ],
+      "note": "Current names and historical aliases are differentiated. Eau Rouge is T2 only, Raidillon follows."
+    },
+    {
+      "trackKey": "monza",
+      "trackId": 11,
+      "name": "Monza",
+      "nameKo": "몬차",
+      "layout": "forward",
+      "cornerCount": 11,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2
+          ],
+          "name": "Variante del Rettifilo",
+          "nameKo": "레티필로 시케인",
+          "kind": "name",
+          "aliases": [
+            "First Chicane"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Curva Grande",
+          "nameKo": "쿠르바 그란데",
+          "kind": "name",
+          "aliases": [
+            "Curva Biassono"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4,
+            5
+          ],
+          "name": "Variante della Roggia",
+          "nameKo": "로지아 시케인",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6
+          ],
+          "name": "Lesmo 1",
+          "nameKo": "레스모 1",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Lesmo 2",
+          "nameKo": "레스모 2",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8,
+            9,
+            10
+          ],
+          "name": "Variante Ascari",
+          "nameKo": "아스카리 시케인",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Curva Alboreto",
+          "nameKo": "알보레토",
+          "kind": "name",
+          "aliases": [
+            "Parabolica"
+          ],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.mercedesamgf1.com/news/explained-how-the-monza-corners-got-their-names"
+      ]
+    },
+    {
+      "trackKey": "singapore",
+      "trackId": 12,
+      "name": "Singapore (Marina Bay)",
+      "nameKo": "싱가포르",
+      "layout": "forward",
+      "cornerCount": 19,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            7
+          ],
+          "name": "Memorial Corner",
+          "nameKo": "메모리얼 코너",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Stamford",
+          "nameKo": "스탬퍼드",
+          "kind": "landmark",
+          "aliases": [],
+          "displayByDefault": false
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "Singapore Sling",
+          "nameKo": "싱가포르 슬링",
+          "kind": "historical",
+          "aliases": [],
+          "displayByDefault": false,
+          "note": "Original chicane removed in 2013; modern turn is not that chicane."
+        },
+        {
+          "turns": [
+            13
+          ],
+          "name": "Anderson Bridge Hairpin",
+          "nameKo": "앤더슨 브리지 헤어핀",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://www.total-motorsport.com/singapore-grand-prix-track-guide-marina-bay/"
+      ],
+      "note": "Original Singapore Sling chicane removed in 2013; not a current official corner name."
+    },
+    {
+      "trackKey": "suzuka",
+      "trackId": 13,
+      "name": "Suzuka",
+      "nameKo": "스즈카",
+      "layout": "forward",
+      "cornerCount": 18,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2
+          ],
+          "name": "First & Second Curve",
+          "nameKo": "제1·제2 코너",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        },
+        {
+          "turns": [
+            3,
+            4,
+            5
+          ],
+          "name": "S Curves",
+          "nameKo": "S자 코너",
+          "kind": "name",
+          "aliases": [
+            "Esses"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6
+          ],
+          "name": "Gyaku Bank",
+          "nameKo": "역뱅크",
+          "kind": "name",
+          "aliases": [
+            "Anti-Bank Curve"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Dunlop Curve",
+          "nameKo": "던롭 커브",
+          "kind": "traditional",
+          "aliases": [
+            "NIPPO Corner"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Degner 1",
+          "nameKo": "데그너 1",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Degner 2",
+          "nameKo": "데그너 2",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Hairpin",
+          "nameKo": "헤어핀",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "200R",
+          "nameKo": "200R",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13,
+            14
+          ],
+          "name": "Spoon Curve",
+          "nameKo": "스푼 커브",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            15
+          ],
+          "name": "130R",
+          "nameKo": "130R",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            16,
+            17
+          ],
+          "name": "Casio Triangle",
+          "nameKo": "카시오 트라이앵글",
+          "kind": "traditional",
+          "aliases": [
+            "Astemo Chicane"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            18
+          ],
+          "name": "Last Curve",
+          "nameKo": "마지막 코너",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://wwwf1.suzukacircuit.jp/course_s/pdf/suzuka_courseguide.pdf"
+      ],
+      "note": "Traditional 2025-era names preferred over recent sponsor naming."
+    },
+    {
+      "trackKey": "yas-marina-circuit",
+      "trackId": 14,
+      "name": "Yas Marina",
+      "nameKo": "아부다비",
+      "layout": "forward",
+      "cornerCount": 16,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            5
+          ],
+          "name": "North Hairpin",
+          "nameKo": "북쪽 헤어핀",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6,
+            7
+          ],
+          "name": "Chicane",
+          "nameKo": "시케인",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Marsa Corner",
+          "nameKo": "마르사 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "name": "Hotel Section",
+          "nameKo": "호텔 구간",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.yasmarinacircuit.com/en/w/track-reveal-1",
+        "https://www.the-race.com/formula-1/inside-abu-dhabis-tougher-track-with-new-signature-corner/"
+      ]
+    },
+    {
+      "trackKey": "austin",
+      "trackId": 15,
+      "name": "Circuit of the Americas",
+      "nameKo": "오스틴",
+      "layout": "forward",
+      "cornerCount": 20,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Big Red",
+          "nameKo": "빅 레드",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3,
+            4,
+            5
+          ],
+          "name": "Esses",
+          "nameKo": "S자 코너",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Bobby Pin",
+          "nameKo": "바비 핀",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            16,
+            17,
+            18
+          ],
+          "name": "Triple Apex",
+          "nameKo": "트리플 에이펙스",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        },
+        {
+          "turns": [
+            20
+          ],
+          "name": "The Andretti",
+          "nameKo": "안드레티",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://circuitoftheamericas.com/blog/2024/2/16/what-your-favorite-cota-turn-says-about-you/"
+      ]
+    },
+    {
+      "trackKey": "interlagos",
+      "trackId": 16,
+      "name": "Interlagos",
+      "nameKo": "인터라고스",
+      "layout": "forward",
+      "cornerCount": 15,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2
+          ],
+          "name": "S do Senna",
+          "nameKo": "세나 S",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Curva do Sol",
+          "nameKo": "쿠르바 두 솔",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4,
+            5
+          ],
+          "name": "Descida do Lago",
+          "nameKo": "데시다 두 라고",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6,
+            7
+          ],
+          "name": "Ferradura",
+          "nameKo": "페하두라",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Laranjinha",
+          "nameKo": "라란지냐",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Pinheirinho",
+          "nameKo": "피녜이리뉴",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "Bico de Pato",
+          "nameKo": "비쿠 지 파투",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Mergulho",
+          "nameKo": "메르굴류",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "Junção",
+          "nameKo": "준상",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13
+          ],
+          "name": "Café",
+          "nameKo": "카페",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Subida dos Boxes",
+          "nameKo": "수비다 두스 복시스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            15
+          ],
+          "name": "Arquibancadas",
+          "nameKo": "아르키방카다스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.mercedesamgf1.com/news/how-the-interlagos-corners-got-their-names",
+        "https://en.wikipedia.org/wiki/Interlagos_Circuit"
+      ]
+    },
+    {
+      "trackKey": "spielberg",
+      "trackId": 17,
+      "name": "Red Bull Ring",
+      "nameKo": "레드불 링",
+      "layout": "forward",
+      "cornerCount": 10,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Niki Lauda Turn",
+          "nameKo": "니키 라우다 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            2
+          ],
+          "name": "Münzer Turn",
+          "nameKo": "뮌처 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Interwetten Turn",
+          "nameKo": "인터베텐 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Rauch Turn",
+          "nameKo": "라우흐 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Graz Turn",
+          "nameKo": "그라츠 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Jochen Rindt Turn",
+          "nameKo": "요헨 린트 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://tickets.redbullring.com/en/spielberg/redbull-ring-classics-2027/pdfpricelist.html"
+      ]
+    },
+    {
+      "trackKey": "mexico-city",
+      "trackId": 19,
+      "name": "Mexico City",
+      "nameKo": "멕시코시티",
+      "layout": "forward",
+      "cornerCount": 17,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2,
+            3
+          ],
+          "name": "Complejo Moisés Solana",
+          "nameKo": "모이세스 솔라나 구간",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4,
+            5
+          ],
+          "name": "Ese del Lago",
+          "nameKo": "에세 델 라고",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Curva Presidencial",
+          "nameKo": "프레시덴시알",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6
+          ],
+          "name": "Recorte Rebaque",
+          "nameKo": "레코르테 레바케",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "name": "Esses",
+          "nameKo": "S자 구간",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "Adrián Fernández",
+          "nameKo": "아드리안 페르난데스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13,
+            14,
+            15,
+            16
+          ],
+          "name": "Estadio GNP",
+          "nameKo": "스타디움 구간",
+          "kind": "section",
+          "aliases": [
+            "Foro Sol"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            17
+          ],
+          "name": "Nigel Mansell",
+          "nameKo": "나이젤 맨셀",
+          "kind": "name",
+          "aliases": [
+            "Peraltada"
+          ],
+          "displayByDefault": true,
+          "note": "Remaining modern portion of the historical Peraltada."
+        }
+      ],
+      "sources": [
+        "https://www.mexicogp.mx/noticia/mexico-gp-como-se-llaman-las-curvas-del-autodromo-hermanos-rodriguez/"
+      ]
+    },
+    {
+      "trackKey": "baku",
+      "trackId": 20,
+      "name": "Baku",
+      "nameKo": "바쿠",
+      "layout": "forward",
+      "cornerCount": 20,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "name": "Castle Section",
+          "nameKo": "성벽 구간",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/8-unique-locations-to-watch-f1-races.203f7BwoFH3TZmuRoqUllD.203f7BwoFH3TZmuRoqUllD"
+      ]
+    },
+    {
+      "trackKey": "zandvoort",
+      "trackId": 26,
+      "name": "Zandvoort",
+      "nameKo": "잔드보르트",
+      "layout": "forward",
+      "cornerCount": 14,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Tarzanbocht",
+          "nameKo": "타잔",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            2
+          ],
+          "name": "Gerlachbocht",
+          "nameKo": "헤를라흐",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Hugenholtzbocht",
+          "nameKo": "휘헌홀츠",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Hunserug",
+          "nameKo": "훈세뤼흐",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Slotemakerbocht",
+          "nameKo": "슬로테마커",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6,
+            7
+          ],
+          "name": "Scheivlak",
+          "nameKo": "스헤이블라크",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Mastersbocht",
+          "nameKo": "마스터스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "Circuit Zandvoort bocht",
+          "nameKo": "서킷 잔드보르트 코너",
+          "kind": "name",
+          "aliases": [
+            "Zonder Naam Bocht",
+            "Vodafonebocht"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11,
+            12
+          ],
+          "name": "Hans Ernst Chicane",
+          "nameKo": "한스 에른스트 시케인",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Arie Luyendykbocht",
+          "nameKo": "아리 라위언데이크",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.circuitzandvoort.nl/en/presentation/",
+        "https://www.mercedesamgf1.com/news/explained-how-the-zandvoort-corners-got-their-names"
+      ]
+    },
+    {
+      "trackKey": "imola",
+      "trackId": 27,
+      "name": "Imola",
+      "nameKo": "이몰라",
+      "layout": "forward",
+      "cornerCount": 19,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            2,
+            3,
+            4
+          ],
+          "name": "Tamburello",
+          "nameKo": "탐부렐로",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5,
+            6
+          ],
+          "name": "Villeneuve",
+          "nameKo": "빌뇌브",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Tosa",
+          "nameKo": "토사",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Piratella",
+          "nameKo": "피라텔라",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11,
+            12,
+            13
+          ],
+          "name": "Acque Minerali",
+          "nameKo": "아퀘 미네랄리",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14,
+            15
+          ],
+          "name": "Variante Alta",
+          "nameKo": "바리안테 알타",
+          "kind": "traditional",
+          "aliases": [
+            "Gresini Variante Alta"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            17,
+            18
+          ],
+          "name": "Rivazza",
+          "nameKo": "리바차",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.autodromoimola.it/downloads/f1/F1_IMOLA_2025_pricelist_v1.pdf",
+        "https://www.gt4europeanseries.com/documents/notice/907/Imola%2BBriefing%2B-%2BGT4.pdf"
+      ]
+    },
+    {
+      "trackKey": "jeddah",
+      "trackId": 29,
+      "name": "Jeddah",
+      "nameKo": "제다",
+      "layout": "forward",
+      "cornerCount": 27,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            13
+          ],
+          "name": "Banked Hairpin",
+          "nameKo": "뱅크 헤어핀",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        },
+        {
+          "turns": [
+            27
+          ],
+          "name": "Final Hairpin",
+          "nameKo": "마지막 헤어핀",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://global.honda/en/F1/circuit/jeddah-corniche-circuit/"
+      ]
+    },
+    {
+      "trackKey": "miami",
+      "trackId": 30,
+      "name": "Miami",
+      "nameKo": "마이애미",
+      "layout": "forward",
+      "cornerCount": 19,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            7,
+            8
+          ],
+          "name": "Marina Section",
+          "nameKo": "마리나 구간",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14,
+            15
+          ],
+          "name": "Turn 14–15 Chicane",
+          "nameKo": "14–15번 시케인",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/final_2026_media_kit.pdf",
+        "https://www.formula1.com/en/latest/article/what-makes-the-miami-grand-prix-special-and-why-you-should-see-it.3AmQakDbq8k5qfPPlZlQkx"
+      ]
+    },
+    {
+      "trackKey": "las-vegas",
+      "trackId": 31,
+      "name": "Las Vegas",
+      "nameKo": "라스베이거스",
+      "layout": "forward",
+      "cornerCount": 17,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            7,
+            8,
+            9
+          ],
+          "name": "Sphere Section",
+          "nameKo": "스피어 구간",
+          "kind": "section",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14,
+            15,
+            16
+          ],
+          "name": "Strip-end Chicane",
+          "nameKo": "스트립 끝 시케인",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://tickets.formula1.com/en/f1-59007-las-vegas/23388-sphere-grandstand"
+      ]
+    },
+    {
+      "trackKey": "lusail",
+      "trackId": 32,
+      "name": "Lusail",
+      "nameKo": "루사일",
+      "layout": "forward",
+      "cornerCount": 16,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            12,
+            13,
+            14
+          ],
+          "name": "Triple Right-Hander",
+          "nameKo": "3연속 우코너",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/what-makes-the-qatar-grand-prix-special-and-why-you-should-see-it.2zZj0wc7e1CHMuZNMnvBX4"
+      ]
+    },
+    {
+      "trackKey": "silverstone-reverse",
+      "trackId": 39,
+      "name": "Silverstone (Reverse)",
+      "nameKo": "실버스톤 역방향",
+      "layout": "reverse",
+      "cornerCount": 18,
+      "verification": "derived_reverse_unverified",
+      "derivedFrom": "silverstone",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2
+          ],
+          "name": "Club",
+          "nameKo": "클럽",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3
+          ],
+          "name": "Vale",
+          "nameKo": "베일",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Stowe",
+          "nameKo": "스토우",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Chapel",
+          "nameKo": "채플",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6,
+            7
+          ],
+          "name": "Becketts",
+          "nameKo": "베켓츠",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8,
+            9
+          ],
+          "name": "Maggotts",
+          "nameKo": "매곳츠",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "Copse",
+          "nameKo": "콥스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Woodcote",
+          "nameKo": "우드코트",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "Luffield",
+          "nameKo": "러필드",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13
+          ],
+          "name": "Brooklands",
+          "nameKo": "브룩랜즈",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Aintree",
+          "nameKo": "에인트리",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            15
+          ],
+          "name": "Loop",
+          "nameKo": "루프",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            16
+          ],
+          "name": "Village",
+          "nameKo": "빌리지",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            17
+          ],
+          "name": "Farm",
+          "nameKo": "팜",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            18
+          ],
+          "name": "Abbey",
+          "nameKo": "애비",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/explained-how-every-silverstone-corner-got-its-name.idMlxFC2gfN2ApcPmifxN"
+      ],
+      "note": "Reverse numbering derived with N + 1 − T; verify in game."
+    },
+    {
+      "trackKey": "spielberg-reverse",
+      "trackId": 40,
+      "name": "Red Bull Ring (Reverse)",
+      "nameKo": "레드불 링 역방향",
+      "layout": "reverse",
+      "cornerCount": 10,
+      "verification": "derived_reverse_unverified",
+      "derivedFrom": "spielberg",
+      "cornerNames": [
+        {
+          "turns": [
+            2
+          ],
+          "name": "Jochen Rindt Turn",
+          "nameKo": "요헨 린트 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Graz Turn",
+          "nameKo": "그라츠 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Rauch Turn",
+          "nameKo": "라우흐 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "Interwetten Turn",
+          "nameKo": "인터베텐 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Münzer Turn",
+          "nameKo": "뮌처 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "Niki Lauda Turn",
+          "nameKo": "니키 라우다 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://tickets.redbullring.com/en/spielberg/redbull-ring-classics-2027/pdfpricelist.html"
+      ],
+      "note": "Reverse numbering derived with N + 1 − T; verify in game."
+    },
+    {
+      "trackKey": "zandvoort-reverse",
+      "trackId": 41,
+      "name": "Zandvoort (Reverse)",
+      "nameKo": "잔드보르트 역방향",
+      "layout": "reverse",
+      "cornerCount": 14,
+      "verification": "derived_reverse_unverified",
+      "derivedFrom": "zandvoort",
+      "cornerNames": [
+        {
+          "turns": [
+            1
+          ],
+          "name": "Arie Luyendykbocht",
+          "nameKo": "아리 라위언데이크",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            3,
+            4
+          ],
+          "name": "Hans Ernst Chicane",
+          "nameKo": "한스 에른스트 시케인",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5
+          ],
+          "name": "Circuit Zandvoort bocht",
+          "nameKo": "서킷 잔드보르트 코너",
+          "kind": "name",
+          "aliases": [
+            "Zonder Naam Bocht",
+            "Vodafonebocht"
+          ],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7
+          ],
+          "name": "Mastersbocht",
+          "nameKo": "마스터스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8,
+            9
+          ],
+          "name": "Scheivlak",
+          "nameKo": "스헤이블라크",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10
+          ],
+          "name": "Slotemakerbocht",
+          "nameKo": "슬로테마커",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Hunserug",
+          "nameKo": "훈세뤼흐",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "Hugenholtzbocht",
+          "nameKo": "휘헌홀츠",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            13
+          ],
+          "name": "Gerlachbocht",
+          "nameKo": "헤를라흐",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Tarzanbocht",
+          "nameKo": "타잔",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.circuitzandvoort.nl/en/presentation/",
+        "https://www.mercedesamgf1.com/news/explained-how-the-zandvoort-corners-got-their-names"
+      ],
+      "note": "Reverse numbering derived with N + 1 − T; verify in game."
+    },
+    {
+      "trackKey": "madring",
+      "trackId": 42,
+      "name": "Madring",
+      "nameKo": "마드링",
+      "layout": "forward",
+      "cornerCount": 22,
+      "verification": "real_world_reference",
+      "cornerNames": [
+        {
+          "turns": [
+            3
+          ],
+          "name": "Hortaleza",
+          "nameKo": "오르탈레사",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            6,
+            7
+          ],
+          "name": "Subida de las Cárcavas",
+          "nameKo": "수비다 데 라스 카르카바스",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            8
+          ],
+          "name": "El Búnker",
+          "nameKo": "엘 붕케르",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            10,
+            11
+          ],
+          "name": "La Chicane",
+          "nameKo": "라 시칸",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            12
+          ],
+          "name": "La Monumental",
+          "nameKo": "라 모누멘탈",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14,
+            15,
+            16
+          ],
+          "name": "Las Enlazadas de Valdebebas",
+          "nameKo": "발데베바스 연속 코너",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            18
+          ],
+          "name": "Norte",
+          "nameKo": "노르테",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            22
+          ],
+          "name": "El Parque",
+          "nameKo": "엘 파르케",
+          "kind": "name",
+          "aliases": [],
+          "displayByDefault": true
+        }
+      ],
+      "sources": [
+        "https://www.madring.com/circuito"
+      ],
+      "note": "Official venue descriptions, 22-turn F1 layout; verify game numbering."
+    },
+    {
+      "trackKey": "sepang",
+      "trackId": null,
+      "name": "Sepang",
+      "nameKo": "세팡",
+      "layout": "forward",
+      "cornerCount": 15,
+      "verification": "external_mod_unverified",
+      "cornerNames": [
+        {
+          "turns": [
+            1,
+            2
+          ],
+          "name": "Pangkor Laut Chicane",
+          "nameKo": "팡코르 라우트 시케인",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            4
+          ],
+          "name": "Langkawi Curve",
+          "nameKo": "랑카위 커브",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            5,
+            6
+          ],
+          "name": "Genting Curve",
+          "nameKo": "겐팅 커브",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            7,
+            8
+          ],
+          "name": "KLIA Curve",
+          "nameKo": "KLIA 커브",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            9
+          ],
+          "name": "Berjaya Tioman Corner",
+          "nameKo": "버자야 티오만 코너",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            11
+          ],
+          "name": "Kenyir Lake Corner",
+          "nameKo": "케니르 호수 코너",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            14
+          ],
+          "name": "Sunway Lagoon Corner",
+          "nameKo": "선웨이 라군 코너",
+          "kind": "traditional",
+          "aliases": [],
+          "displayByDefault": true
+        },
+        {
+          "turns": [
+            15
+          ],
+          "name": "Final Hairpin",
+          "nameKo": "마지막 헤어핀",
+          "kind": "descriptor",
+          "aliases": [],
+          "displayByDefault": false
+        }
+      ],
+      "sources": [
+        "https://supergt.net/wp-content/archive/classic/supergt.net/supergt/circuit/sepang/circ_sepang.htm",
+        "https://www.race-baron.com/circuits/sepang-international-circuit"
+      ],
+      "note": "Traditional names; verify numbering against the particular mod. UDP track ID unknown."
+    }
+  ]
+}

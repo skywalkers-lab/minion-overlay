@@ -286,7 +286,10 @@ export interface HaloTurnVM {
   /** 표시 글자 (코너 번호, 또는 코너별 haloDisplayOverride) */
   number: string;
   dir: HaloTurnDir;
+  /** 코너 이름 (설정 언어, 사용자 이름 > 이름 데이터). 이름이 없거나 끄면 없음 */
   name?: string;
+  /** 그래픽 문구: 이름, 없으면 'TURN N' */
+  title?: string;
   /** current = 지나는 중, approach = 다음 코너 (haloPreviewM 안) */
   state?: 'current' | 'approach';
   /** 진입까지 남은 거리 m (approach + haloShowDistance일 때만) */
@@ -493,7 +496,7 @@ export interface TrackMapCarVM {
   /** 이름표 자리 (겹치면 null = 숨김). leader = 멀리 떨어져 연결선이 필요 */
   label?: { x: number; y: number; leader: boolean } | null;
 }
-export interface TrackMapCornerVM { id: string; label: string; /** 'TURN' (1번 코너만, 중계 표기) */ prefix?: string | null; x: number; y: number; lx: number; ly: number; dir: string; auto: boolean }
+export interface TrackMapCornerVM { id: string; label: string; /** 코너 이름 (showCornerNames, 이름이 여러 코너를 덮으면 처음 코너에만) */ name?: string | null; /** 'TURN' (1번 코너만, 중계 표기) */ prefix?: string | null; x: number; y: number; lx: number; ly: number; dir: string; auto: boolean }
 export interface TrackMapZoneVM { id: string; index: number; flag: string; since: number; path: string; name: string; lx: number; ly: number }
 export interface TrackMapFlagVM { id: string; flag: 'YELLOW' | 'BLUE'; path: string; name: string | null; x: number; y: number }
 export interface TrackMapIncidentVM { id: string; x: number; y: number; code: string; kind: string; estimated: boolean; confidence: string; ended: boolean }

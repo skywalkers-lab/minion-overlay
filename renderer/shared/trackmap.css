@@ -34,6 +34,7 @@
 .tmx-corner-txt.big { font-size: calc(var(--u) * var(--tm-corner) * 1.5px); }
 .tmx-corner-txt .pre { font-size: calc(var(--u) * var(--tm-corner) * 1px); }
 .tmx-corner.auto .tmx-corner-txt { fill-opacity: .6; }
+.tmx-corner-name { fill: #fff; fill-opacity: .85; font: 700 calc(var(--u) * var(--tm-corner) * .72px) 'Display', 'Titillium Web', sans-serif; text-anchor: middle; text-transform: uppercase; letter-spacing: .02em; paint-order: stroke; stroke: rgba(0, 0, 0, .45); stroke-width: calc(var(--u) * 1.5px); }
 .tmx-corner-lead { stroke: rgba(255, 255, 255, .5); stroke-width: calc(var(--u) * 1px); }
 
 /* 구간 황색기 (2025 호주 실측): 그 마샬 구간만 두 줄 노랑 #FCD229 + 가운데 #563F0A, 끝은 반듯하게.
