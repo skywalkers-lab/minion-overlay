@@ -1221,7 +1221,7 @@ const TURN_ICONS = {
   chevron: '<path d="M26 4 L10 18 L26 32" /><path d="M36 4 L20 18 L36 32" />',
 };
 function updateHaloTurn(c, t) {
-  const tk = t ? `${t.number}|${t.dir}|${t.state}|${t.toEntry ?? ''}|${t.icon ?? 'arrow'}` : '';
+  const tk = t ? `${t.number}|${t.dir}|${t.state}|${t.toEntry ?? ''}|${t.icon ?? 'arrow'}|${t.name ?? ''}` : '';
   if (c.turnKey === tk) return;
   const prevNum = c.turnNum ?? null;
   c.turnKey = tk;
@@ -1239,6 +1239,10 @@ function updateHaloTurn(c, t) {
     setText(c.turnN, c.turnNum);
     if (t.transition !== false && prevNum !== null) { c.turnN.classList.remove('swap'); void c.turnN.offsetWidth; c.turnN.classList.add('swap'); }
   }
+  // 코너 이름 (이름 데이터·사용자 이름, 이름 없는 코너는 TURN N만). 이름이 있으면 남은 거리는 그 아래
+  if (!c.turnName) { c.turnName = el('b', 'nm'); tn.append(c.turnName); }
+  setText(c.turnName, t.name ?? '');
+  tn.classList.toggle('named', !!t.name);
   if (!c.turnDist) { c.turnDist = el('b', 'dist'); tn.append(c.turnDist); }
   setText(c.turnDist, t.toEntry != null ? `${t.toEntry} m` : '');
 }

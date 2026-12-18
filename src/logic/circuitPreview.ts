@@ -10,6 +10,7 @@ import { TrackSituationEngine, type Situation, type ZoneFlagState } from './trac
 import { TRACK_STYLE, effectiveStyle } from './trackStyle.ts';
 import { presetOf } from './circuitPresets.ts';
 import { defaultDirectionSet, directionSetList } from './cornerDirectionDb.ts';
+import { CORNER_NAME_KIND_LABEL } from './cornerNames.ts';
 
 export interface CircuitSummary {
   trackId: number; id: string; name: string; layout: string; trackLength: number;
@@ -106,6 +107,7 @@ export function circuitDetail(reg: CircuitRegistry, trackId: number, live: RaceS
       pick: c.user.directionSet === undefined ? 'default' : c.user.directionSet ?? 'none',
       defaultKey: defaultDirectionSet(trackId)?.key ?? null, mode: applied.mode, changed: applied.changed,
       sets: directionSetList(),
+      nameKinds: CORNER_NAME_KIND_LABEL,
     },
   };
 }

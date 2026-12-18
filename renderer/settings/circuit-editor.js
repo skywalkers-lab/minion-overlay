@@ -263,7 +263,7 @@
     if (!p) return;
     const h = p.halo;
     const row = (k, v) => { const r = el('div', 'ce-kv'); r.append(el('span', 'k', k), el('span', 'v', v)); o.append(r); };
-    row('헤일로 TURN', h ? `${h.number} · ${({ left: '왼쪽', right: '오른쪽', left_right: '왼→오', right_left: '오→왼', unknown: '방향 모름' })[h.dir]} · ${h.state === 'current' ? '지나는 중' : '다가가는 중'}${h.toEntry != null ? ` · ${h.toEntry} m` : ''}${h.auto ? ' (자동 후보)' : ''}` : '—');
+    row('헤일로 TURN', h ? `${h.number} · ${({ left: '왼쪽', right: '오른쪽', left_right: '왼→오', right_left: '오→왼', unknown: '방향 모름' })[h.dir]} · ${h.state === 'current' ? '지나는 중' : '다가가는 중'}${h.toEntry != null ? ` · ${h.toEntry} m` : ''}${h.auto ? ' (자동 후보)' : ''} · ${h.title ?? `TURN ${h.number}`}` : '—');
     row('코너 표시기', p.corner ? `TURN ${p.corner}` : '—');
     row('황색기 문구', p.message ? `${p.message.label} / ${p.message.sublabel ?? ''}` : '—');
     if (p.issues?.length) row('검증', p.issues.map((i) => `${i.level === 'error' ? '오류' : '주의'}: ${i.message}`).join(' · '));
@@ -300,6 +300,19 @@
     return pick ? d.sets.find((x) => x.key === pick) ?? null : null;
   }
   function dataDir(set, number) { const t = set && ([...set.turns, ...set.supplemental].find(([n]) => n === String(number).trim().toUpperCase())); return t ? (t[1] === 'L' ? 'LEFT' : 'RIGHT') : null; }
+  // 코너 이름 데이터 (같은 매핑): 번호를 덮는 이름, 좁은 것 먼저. 자동 표시 이름 = 숨김 종류가 아닌 첫 것
+  const KIND_RANK = { name: 0, traditional: 1, nickname: 2, section: 3, descriptor: 4, historical: 5, landmark: 6 };
+  function nameCands(set, number) {
+    if (!set) return [];
+    const n = String(number).trim().toUpperCase(), base = n.replace(/[A-Z]$/, '');
+    return set.names.filter((g) => g.turns.includes(n) || (base !== n && g.turns.includes(base))).sort((a, b) => a.turns.length - b.turns.length || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
+  }
+  function shownName(c) {
+    if (c.hideName) return { text: '숨김 → TURN ' + c.number, src: '사용자' };
+    if ((c.name || '').trim() || (c.nameKo || '').trim()) return { text: [c.name, c.nameKo].filter(Boolean).join(' / '), src: '사용자' };
+    const g = nameCands(dataSet(), c.number).find((x) => x.display);
+    return g ? { text: `${g.name} / ${g.nameKo}`, src: `데이터 · ${detail.directions.nameKinds[g.kind] ?? g.kind}${g.turns.length > 1 ? ` · T${g.turns[0]}–${g.turns[g.turns.length - 1]}` : ''}` } : { text: `TURN ${c.number}`, src: '이름 없음' };
+  }
   function dataDirText(c) { const set = dataSet(); const d = dataDir(set, c.number); return set ? `${set.nameKo} 데이터 ${d ? DIR_LABEL[d] ?? d : '번호 없음'} · ` : ''; }
 
   function panelDirections() {
@@ -314,7 +327,7 @@
     sel_.value = draft.directionSet === undefined ? 'default' : draft.directionSet === null ? 'none' : draft.directionSet;
     sel_.onchange = () => change(() => { if (sel_.value === 'default') delete draft.directionSet; else draft.directionSet = sel_.value === 'none' ? null : sel_.value; });
     sel_.title = '트랙 ID가 확인되지 않은 서킷(세팡 모드 등)이나 게임 번호가 다른 서킷은 여기서 데이터를 직접 고릅니다. 저장하면 기본 코너 목록이 바뀝니다.';
-    box.append(el('label', null, '코너 방향 데이터'), sel_);
+    box.append(el('label', null, '코너 데이터 (번호·방향·이름)'), sel_);
     const set = dataSet();
     const bits = [];
     if (set && set.verification && !/^real_/.test(set.verification)) bits.push(`확인 필요 (${set.verification})`);
@@ -335,7 +348,7 @@
     r.onclick = (e) => { if (e.target === r || e.target.classList.contains('ce-cn')) { sel = c.id; renderPanel(); drawMap(); } };
     const upd = (fn, refresh = false) => change(() => { const cc = editCorners().find((x) => x.id === c.id); fn(cc); cc.source = 'user'; }, { refresh });
     const num = el('input', 'ce-num'); num.value = c.number; num.title = '표시 번호 (4, 4A 등)'; num.onchange = () => upd((cc) => (cc.number = num.value.trim().slice(0, 6)));
-    const name = el('input', 'ce-name'); name.value = c.name; name.placeholder = '이름 (선택)'; name.onchange = () => upd((cc) => (cc.name = name.value.trim().slice(0, 40)));
+    const name = el('input', 'ce-name'); name.value = c.name; name.placeholder = '이름 (비우면 데이터)'; name.title = '비워 두면 코너 이름 데이터를 따릅니다'; name.onchange = () => upd((cc) => (cc.name = name.value.trim().slice(0, 40)));
     const dir = el('select'); for (const d of meta.cornerDirs) { const o = el('option', null, DIR_LABEL[d] ?? d); o.value = d; dir.append(o); } dir.value = c.dir; dir.onchange = () => upd((cc) => (cc.dir = dir.value), true);
     const dist = (key) => { const x = el('input', 'ce-d'); x.type = 'number'; x.min = 0; x.max = Math.floor(detail.trackLength - 1); x.value = Math.round(c[key]); x.title = { entry: '진입 (m)', apex: '정점 (m)', exit: '탈출 (m)' }[key]; x.onchange = () => upd((cc) => (cc[key] = wrapD(Number(x.value) || 0, detail.trackLength))); return x; };
     const tools = el('span', 'ce-ctools');
@@ -357,6 +370,20 @@
       const he = el('input'); he.type = 'checkbox'; he.checked = c.haloEnabled; he.onchange = () => upd((cc) => (cc.haloEnabled = he.checked));
       const hp = el('input', 'ce-d'); hp.type = 'number'; hp.min = 0; hp.max = 2000; hp.placeholder = '전역'; hp.value = c.haloPreviewM ?? ''; hp.onchange = () => upd((cc) => (cc.haloPreviewM = hp.value === '' ? null : Math.max(0, Math.min(2000, Number(hp.value)))));
       const ho = el('input', 'ce-num'); ho.placeholder = '번호'; ho.value = c.haloDisplayOverride ?? ''; ho.title = '헤일로에 번호 대신 보일 글자 (예: 1-2)'; ho.onchange = () => upd((cc) => (cc.haloDisplayOverride = ho.value.trim().slice(0, 6) || null));
+      // 코너 이름: 지금 보이는 이름, 한국어 이름, 숨김, 데이터 후보(종류·별칭 포함, 클릭하면 이 코너 이름으로)
+      const sn = shownName(c);
+      const nko = el('input', 'ce-name'); nko.placeholder = '한국어 이름 (선택)'; nko.value = c.nameKo ?? ''; nko.onchange = () => upd((cc) => { const v = nko.value.trim().slice(0, 40); if (v) cc.nameKo = v; else delete cc.nameKo; });
+      const hn = el('input'); hn.type = 'checkbox'; hn.checked = !!c.hideName; hn.title = '데이터 이름도 숨기고 TURN N만'; hn.onchange = () => upd((cc) => { if (hn.checked) cc.hideName = true; else delete cc.hideName; }, true);
+      const nrow = el('div', 'ce-cmore');
+      nrow.append(el('span', 'status', `표시 이름: ${sn.text} (${sn.src})`), el('span', 'status', '한국어'), nko, el('span', 'status', '이름 숨김'), hn);
+      const cands = nameCands(dataSet(), c.number);
+      for (const g of cands) {
+        const b = el('button', 'btn', `${g.name}${g.aliases.length ? ` (별칭 ${g.aliases.join(', ')})` : ''} · ${detail.directions.nameKinds[g.kind] ?? g.kind}${g.display ? '' : ' · 자동 표시 안 함'}${g.turns.length > 1 ? ` · T${g.turns.join('·')}` : ''}`);
+        b.title = `${g.nameKo}${g.note ? ` — ${g.note}` : ''}. 누르면 이 코너 이름으로 적습니다`;
+        b.onclick = (e) => { e.stopPropagation(); upd((cc) => { cc.name = g.name; cc.nameKo = g.nameKo; delete cc.hideName; }, true); };
+        nrow.append(b);
+      }
+      r.append(nrow);
       more.append(el('span', 'status', '헤일로 표시'), he, el('span', 'status', '미리 보기 거리 m'), hp, el('span', 'status', '헤일로 글자'), ho,
         el('span', 'status', `번호 위치 ${c.labelPosition === 'manual' ? `직접 (${c.labelOffset.dx}, ${c.labelOffset.dy})` : '자동'}`),
         el('span', 'status', `${dataDirText(c)}곡률 방향 ${DIR_LABEL[c.autoDir] ?? c.autoDir} · ${c.source === 'auto' ? `자동 후보 (신뢰도 ${Math.round(c.confidence * 100)}%)` : c.source === 'preset' ? `공식 지도 기본값${detail.presetMap ? ` (${detail.presetMap})` : ''}` : '사용자 확정'}`));

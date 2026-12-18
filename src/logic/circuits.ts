@@ -18,7 +18,8 @@ import { trackInfo } from '../shared/tracks.ts';
 import { sanitizeStyle, type TrackStyle } from './trackStyle.ts';
 import { alignPresetShift, presetCorners, presetOf, presetZones } from './circuitPresets.ts';
 import { applyDirectionSet, type AppliedDirections, type CornerDirectionSet } from './cornerDirections.ts';
-import { isDirectionKey, resolveDirectionSet } from './cornerDirectionDb.ts';
+import { isDirectionKey, nameSetByKey, resolveDirectionSet } from './cornerDirectionDb.ts';
+import type { CornerNameSet } from './cornerNames.ts';
 
 export type CornerDir = 'LEFT' | 'RIGHT' | 'LEFT_RIGHT' | 'RIGHT_LEFT' | 'STRAIGHT' | 'CUSTOM' | 'UNKNOWN';
 export const CORNER_DIRS: CornerDir[] = ['LEFT', 'RIGHT', 'LEFT_RIGHT', 'RIGHT_LEFT', 'STRAIGHT', 'CUSTOM', 'UNKNOWN'];
@@ -28,7 +29,12 @@ export interface CornerDef {
   id: string;
   /** 표시 번호 ('4', '4A' 등) */
   number: string;
+  /** 사용자가 적은 이름 (빈 값 = 코너 이름 데이터를 따른다, cornerNames.ts) */
   name: string;
+  /** 사용자가 적은 한국어 이름 (선택) */
+  nameKo?: string;
+  /** 이름을 보이지 않음 (데이터 이름도 숨기고 TURN N) */
+  hideName?: boolean;
   dir: CornerDir;
   /** 곡률로 계산한 방향 (참고용). dir과 다르면 dir(사용자)이 먼저 */
   autoDir: CornerDir;
@@ -203,6 +209,8 @@ function sanitizeCorner(r: Record<string, unknown>, L: number, i: number): Corne
     id: typeof r.id === 'string' && /^[\w-]{1,40}$/.test(r.id) ? r.id : `c${i + 1}`,
     number: typeof r.number === 'string' ? r.number.slice(0, 6) : typeof r.number === 'number' ? String(r.number) : String(i + 1),
     name: typeof r.name === 'string' ? r.name.slice(0, 40) : '',
+    ...(typeof r.nameKo === 'string' && r.nameKo.trim() ? { nameKo: r.nameKo.slice(0, 40) } : {}),
+    ...(r.hideName === true ? { hideName: true } : {}),
     dir, autoDir: CORNER_DIRS.includes(r.autoDir as CornerDir) ? (r.autoDir as CornerDir) : 'UNKNOWN',
     entry, apex, exit,
     labelOffset: { dx: Math.max(-300, Math.min(300, num(lo.dx) || 0)), dy: Math.max(-300, Math.min(300, num(lo.dy) || 0)) },
@@ -333,6 +341,11 @@ export class CircuitRegistry {
   /** 이 서킷에 쓰는 코너 방향 데이터 (사용자 지정 매핑 > 트랙 ID 기준) */
   directionSet(trackId: number): CornerDirectionSet | null {
     return resolveDirectionSet(trackId, this.circuits.get(trackId)?.user.directionSet);
+  }
+
+  /** 이 서킷의 코너 이름 데이터 (방향 데이터와 같은 매핑·키) */
+  nameSet(trackId: number): CornerNameSet | null {
+    return nameSetByKey(this.directionSet(trackId)?.key);
   }
 
   private defaultsCache = new Map<number, { base: CornerDef[]; set: CornerDirectionSet | null; v: AppliedDirections }>();

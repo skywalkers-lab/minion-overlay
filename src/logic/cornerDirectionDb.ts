@@ -4,6 +4,8 @@
  */
 import { CORNER_DIRECTION_SETS } from './cornerDirectionData.ts';
 import type { CornerDirectionSet } from './cornerDirections.ts';
+import { CORNER_NAME_SETS } from './cornerNameData.ts';
+import type { CornerNameSet } from './cornerNames.ts';
 
 const BY_KEY = new Map(CORNER_DIRECTION_SETS.map((s) => [s.key, s]));
 const BY_ID = new Map(CORNER_DIRECTION_SETS.filter((s) => s.trackId !== null).map((s) => [s.trackId!, s]));
@@ -26,6 +28,15 @@ export function resolveDirectionSet(trackId: number, pick: string | null | undef
 export function isDirectionKey(v: unknown): v is string { return typeof v === 'string' && BY_KEY.has(v); }
 
 /** 편집기 선택 목록 */
-export function directionSetList(): { key: string; trackId: number | null; name: string; nameKo: string; layout: string; verification: string; count: number; note: string | null; turns: [string, string][]; supplemental: [string, string][] }[] {
-  return CORNER_DIRECTION_SETS.map((s) => ({ key: s.key, trackId: s.trackId, name: s.name, nameKo: s.nameKo, layout: s.layout, verification: s.verification, count: s.turns.length, note: s.note, turns: s.turns, supplemental: s.supplemental }));
+export function directionSetList(): { key: string; trackId: number | null; name: string; nameKo: string; layout: string; verification: string; count: number; note: string | null; turns: [string, string][]; supplemental: [string, string][];
+  names: { turns: string[]; name: string; nameKo: string; kind: string; aliases: string[]; display: boolean; note: string | null }[]; namesNote: string | null; namesVerification: string | null }[] {
+  return CORNER_DIRECTION_SETS.map((s) => {
+    const n = NAMES_BY_KEY.get(s.key);
+    return { key: s.key, trackId: s.trackId, name: s.name, nameKo: s.nameKo, layout: s.layout, verification: s.verification, count: s.turns.length, note: s.note, turns: s.turns, supplemental: s.supplemental,
+      names: n?.groups ?? [], namesNote: n?.note ?? null, namesVerification: n?.verification ?? null };
+  });
 }
+
+const NAMES_BY_KEY = new Map(CORNER_NAME_SETS.map((s) => [s.key, s]));
+/** 방향 데이터 키(= trackKey)의 이름 데이터. 같은 매핑으로 고른다 (역방향·세팡 모드도 같은 키) */
+export function nameSetByKey(key: string | null | undefined): CornerNameSet | null { return key ? NAMES_BY_KEY.get(key) ?? null : null; }
