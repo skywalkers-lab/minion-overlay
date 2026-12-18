@@ -15,12 +15,17 @@ import { teamInfo } from '../shared/teams.ts';
 import { firstName } from '../shared/drivers.ts';
 import type { ResultCardVM, SectorFlagVM } from '../viewmodel/types.ts';
 import { displaySurname, formatDelta, formatLapTime, tyreLabel, tyreLetter } from './format.ts';
-import { isTimedSession, LAP_TIMER } from './lapTimer.ts';
+import { isTimedSession, LAP_TIMER, lapTimerHoldMs } from './lapTimer.ts';
 import { bestLapRanking, eliminationCutoff, ordinal, qualiStage } from './quali.ts';
 
 export const QUALI_GRAPHICS = {
-  sectorExpandAfterMs: 2000,
+  sectorExpandAfterMs: 1200, // 카타르 04b(enter 1293.1 → expand 1294.3)·AE 데모 모두 약 1.1~1.2초
   sectorHoldMs: 6000,
+  /** 플래그 사이 쉬는 시간: 떠 있는 동안 나온 새 최고는 기다렸다가 (FP1 게임 녹화: 바로 바뀌어 깜빡임) */
+  sectorGapMs: 1500,
+  /** 기다린 최고가 이보다 오래되면 버린다 */
+  sectorStaleMs: 8000,
+  /** 기본값. 실제로는 lapTimerHoldMs(세션)를 쓴다 */
   cardDelayMs: LAP_TIMER.finishHoldMs,
   cardHoldMs: 6000,
 } as const;
@@ -34,10 +39,14 @@ export class QualiGraphicsDirector {
   private seenUntil = -Infinity;
   private best: [number, number, number] = [Infinity, Infinity, Infinity];
   private flag: SectorEvent | null = null;
+  private flagPending: SectorEvent | null = null;
+  private flagFreeAt = -Infinity;
   private cards: CardEvent[] = [];
+  private focusOnly = false;
   private card: CardEvent | null = null;
 
-  build(state: RaceState, highlight: number | null): { sectorFlag: SectorFlagVM | null; resultCard: ResultCardVM | null } {
+  build(state: RaceState, highlight: number | null, focusOnly = false): { sectorFlag: SectorFlagVM | null; resultCard: ResultCardVM | null } {
+    this.focusOnly = focusOnly;
     if (state.sessionUID !== this.sessionUID) this.reset(state.sessionUID);
     if (!isTimedSession(state.session?.sessionType)) {
       this.reset(state.sessionUID);
@@ -54,6 +63,8 @@ export class QualiGraphicsDirector {
     this.seenUntil = -Infinity;
     this.best = [Infinity, Infinity, Infinity];
     this.flag = null;
+    this.flagPending = null;
+    this.flagFreeAt = -Infinity;
     this.cards = [];
     this.card = null;
   }
@@ -96,26 +107,35 @@ export class QualiGraphicsDirector {
     }
     this.seenUntil = Math.max(this.seenUntil, now);
 
-    // 카드 차례: 랩 타이머가 완료 기록을 보여 준 뒤
-    if (this.card && (now - this.card.at) * 1000 >= QUALI_GRAPHICS.cardDelayMs + QUALI_GRAPHICS.cardHoldMs) this.card = null;
+    // 카드 차례: 랩 타이머가 완료 기록을 보여 준 뒤 (유지 시간은 랩 타이머 설정을 따른다)
+    const delay = lapTimerHoldMs(state.session?.sessionType);
+    if (this.card && (now - this.card.at) * 1000 >= delay + QUALI_GRAPHICS.cardHoldMs) this.card = null;
     if (!this.card) {
       // 너무 늦은 카드는 버린다 (다른 카드 때문에 밀린 경우)
-      this.cards = this.cards.filter((c) => (now - c.at) * 1000 < QUALI_GRAPHICS.cardDelayMs + 3000);
-      const next = this.cards.find((c) => (now - c.at) * 1000 >= QUALI_GRAPHICS.cardDelayMs);
+      this.cards = this.cards.filter((c) => (now - c.at) * 1000 < delay + 3000);
+      const next = this.cards.find((c) => (now - c.at) * 1000 >= delay);
       if (next) {
         this.cards = this.cards.filter((c) => c !== next);
         // 보여 주기 시작하는 시점을 기준으로 hold를 센다
-        this.card = { ...next, at: now - QUALI_GRAPHICS.cardDelayMs / 1000 };
+        this.card = { ...next, at: now - delay / 1000 };
       }
     }
-    if (this.flag && (now - this.flag.at) * 1000 >= QUALI_GRAPHICS.sectorHoldMs) this.flag = null;
+    if (this.flag && (now - this.flag.at) * 1000 >= QUALI_GRAPHICS.sectorHoldMs) { this.flag = null; this.flagFreeAt = now + QUALI_GRAPHICS.sectorGapMs / 1000; }
+    const p = this.flagPending;
+    if (!this.flag && p && now >= this.flagFreeAt) {
+      this.flagPending = null;
+      // 그 사이 더 빠른 기록이 나왔으면(best가 바뀌었으면) 옛 기록은 버린다
+      if ((now - p.at) * 1000 < QUALI_GRAPHICS.sectorStaleMs && p.ms <= this.best[p.sector - 1]!) this.flag = { ...p, at: now };
+    }
   }
 
   private offerSector(e: SectorEvent): void {
     const i = e.sector - 1;
     if (e.ms > 0 && e.ms < this.best[i]!) {
       this.best[i] = e.ms;
-      this.flag = e;
+      // 떠 있는 플래그를 끊지 않고 다음 차례로 (같은 섹터의 더 빠른 기록이면 기다리던 것을 바꾼다)
+      if (this.flag || this.seenUntil < this.flagFreeAt) this.flagPending = e;
+      else this.flag = e;
     }
   }
 
@@ -125,6 +145,8 @@ export class QualiGraphicsDirector {
     const pos = this.positionOf(state, carIndex);
     if (pos === null) return false;
     if (pos === 1) return true;
+    // 비추는 차 위주: 그 밖의 차는 1위가 될 때만 (탈락선 근처 카드는 띄우지 않는다)
+    if (this.focusOnly && highlight !== null) return false;
     const stage = qualiStage(state.session?.sessionType);
     if (stage === 3) return pos <= 3;
     const cutoff = eliminationCutoff(stage, state.cars.filter((c) => c.participant && c.lap && c.lap.carPosition > 0).length);
@@ -191,7 +213,7 @@ export class QualiGraphicsDirector {
       eliminated,
       firstName: firstName(car.participant.name, last),
       lastName: last,
-      teamName: team.name.toUpperCase(),
+      teamName: (team.cardName ?? team.name).toUpperCase(),
       teamKey: team.key,
       teamColor: team.color,
       gap,

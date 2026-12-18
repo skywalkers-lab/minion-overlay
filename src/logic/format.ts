@@ -1,3 +1,4 @@
+import { codeFor } from './driverTable.ts';
 import { VisualCompound } from '../parser/constants.ts';
 import type { TyreLetter } from '../viewmodel/types.ts';
 
@@ -43,6 +44,8 @@ export function surname(name: string): string {
 
 /** 3글자 약칭 (계산 값): 성의 앞 세 글자 */
 export function driverCode(name: string): string {
+  const fixed = codeFor(name);
+  if (fixed) return fixed;
   const letters = normalise(surname(name)).replace(/[^A-Z]/g, '');
   return letters.slice(0, 3) || '???';
 }

@@ -31,6 +31,8 @@ src/udp    src/parser  src/state  src/logic       src/viewmodel   renderer/
 - `npm start`: 라이브 UDP 20777, 서버 http://localhost:8080
 - `npm run mock`: 가짜 레이스. `-- --quali`는 퀄리, `-- --from <초>`는 그 장면 약 5초 전부터 시작
 - `npm run ingame`: 게임 위 투명 창 (서버 자동 실행)
+- `npm run app`: 설정 앱 (카테고리별 로고·사진·글꼴·배치·옵션, 트레이, 오버레이 창). `npm run dist` → `dist/MINION-Overlay-<버전>.exe`
+- 사용자 설정은 `src/settings.ts` (settings.json, 배치 `LAYOUT_GROUPS`, 모양 `OVERLAY_OPTIONS`). 새 그래픽 레이어를 만들면 `LAYOUT_GROUPS`에 넣는다.
 - `npm run record` / `npm run replay`: `.f1rec` 녹화·재생
 - `npm run assets -- "<폴더>"`: 사용자 PC의 공식 폰트·로고·사진을 `assets/local/`로 복사 (gitignore)
 

@@ -14,6 +14,11 @@ export function qualiStage(sessionType: number | undefined): 1 | 2 | 3 | null {
   }
 }
 
+/** 폴 포지션이 정해지는 마지막 단계 (Q3, 원샷·스프린트 슛아웃 마지막). */
+export function isPoleStage(sessionType: number | undefined): boolean {
+  return qualiStage(sessionType) === 3 || sessionType === 8 || sessionType === 9 || sessionType === 13 || sessionType === 14;
+}
+
 /**
  * 다음 단계로 올라가는 마지막 순위 (이 순위 다음부터 탈락 구역). 계산 값.
  * Q2 진출은 10대 고정이고, 나머지를 Q1·Q2에서 반씩 탈락시킨다 (22대 → 16, 10 / 20대 → 15, 10).
@@ -25,7 +30,7 @@ export function eliminationCutoff(stage: 1 | 2 | 3 | null, carCount: number): nu
 }
 
 const SESSION_LABELS: Record<number, string> = {
-  1: 'FP1', 2: 'FP2', 3: 'FP3', 4: 'PRACTICE', 5: 'Q1', 6: 'Q2', 7: 'Q3', 8: 'QUALI', 9: 'QUALI',
+  1: 'P1', 2: 'P2', 3: 'P3', 4: 'PRACTICE', 5: 'Q1', 6: 'Q2', 7: 'Q3', 8: 'QUALI', 9: 'QUALI',
   10: 'SQ1', 11: 'SQ2', 12: 'SQ3', 13: 'SQ', 14: 'SQ', 18: 'TIME TRIAL',
 };
 
@@ -51,7 +56,7 @@ export interface RankedLap {
 export function bestLapRanking(state: RaceState): RankedLap[] {
   const out: RankedLap[] = [];
   for (const car of state.cars) {
-    if (!car.participant) continue;
+    if (!car.participant || !car.timing) continue;
     const b = bestLap(car.timing);
     if (b) out.push({ carIndex: car.index, lap: b });
   }

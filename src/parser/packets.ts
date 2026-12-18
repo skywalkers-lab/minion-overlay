@@ -1,10 +1,12 @@
 import { BinaryReader } from './reader.ts';
-import { HEADER_SIZE, MAX_CARS, PACKET_FORMAT, PacketId, PacketSize } from './constants.ts';
+import { CAR_COUNT, ERS_DEPLOY_LIMIT_2025, HEADER_SIZE, PACKET_FORMAT_2025, PacketId, SUPPORTED_FORMATS, packetSizes } from './constants.ts';
 import type {
   CarStatusData,
   CarTelemetryData,
   CarTelemetry2Data,
   CarTelemetry2Packet,
+  CarMotionData,
+  MotionPacket,
   CarTelemetryPacket,
   CarStatusPacket,
   EventDetails,
@@ -26,6 +28,10 @@ function minutesMs(r: BinaryReader): number {
   const ms = r.u16();
   const minutes = r.u8();
   return minutes * 60_000 + ms;
+}
+
+function carsOf(header: PacketHeader): number {
+  return CAR_COUNT[header.packetFormat] ?? 24;
 }
 
 export function parseHeader(r: BinaryReader): PacketHeader {
@@ -90,15 +96,7 @@ function parseSession(r: BinaryReader, header: PacketHeader): SessionPacket {
   r.skip(12); // m_weekendStructure[12]
   const sector2LapDistanceStart = r.f32();
   const sector3LapDistanceStart = r.f32();
-  r.u8(); // m_activeAeroTrackStatus
-  r.u8();
-  r.skip(8 * 8); // m_activeAeroZonesFull[8]
-  r.u8();
-  r.skip(8 * 8); // m_activeAeroZonesPartial[8]
-  r.u8();
-  r.skip(4 * 8); // m_drsZones[4]
-  r.f32(); // m_startReactionTime
-  r.skip(5); // ABS, TC, hi-vis, colour blind, rewind prompt
+  if (header.packetFormat !== PACKET_FORMAT_2025) parseSession2026Tail(r);
   return {
     header,
     weather,
@@ -127,6 +125,19 @@ function parseSession(r: BinaryReader, header: PacketHeader): SessionPacket {
     sector2LapDistanceStart,
     sector3LapDistanceStart,
   };
+}
+
+/** 2026 시즌 팩에만 있는 Session 꼬리: 액티브 에어로·DRS 구역, 출발 반응 시간, 보조 설정 */
+function parseSession2026Tail(r: BinaryReader): void {
+  r.u8(); // m_activeAeroTrackStatus
+  r.u8();
+  r.skip(8 * 8); // m_activeAeroZonesFull[8]
+  r.u8();
+  r.skip(8 * 8); // m_activeAeroZonesPartial[8]
+  r.u8();
+  r.skip(4 * 8); // m_drsZones[4]
+  r.f32(); // m_startReactionTime
+  r.skip(5); // ABS, TC, hi-vis, colour blind, rewind prompt
 }
 
 function parseLapDataEntry(r: BinaryReader): LapData {
@@ -165,16 +176,17 @@ function parseLapDataEntry(r: BinaryReader): LapData {
 
 function parseLapData(r: BinaryReader, header: PacketHeader): LapDataPacket {
   const lapData: LapData[] = [];
-  for (let i = 0; i < MAX_CARS; i++) lapData.push(parseLapDataEntry(r));
+  for (let i = 0; i < carsOf(header); i++) lapData.push(parseLapDataEntry(r));
   return { header, lapData, timeTrialPBCarIdx: r.u8(), timeTrialRivalCarIdx: r.u8() };
 }
 
-function parseParticipant(r: BinaryReader): ParticipantData {
+function parseParticipant(r: BinaryReader, fmt: number): ParticipantData {
+  const id = fmt === PACKET_FORMAT_2025 ? () => r.u8() : () => r.u16();
   const p = {
     aiControlled: r.u8(),
-    driverId: r.u16(),
-    networkId: r.u16(),
-    teamId: r.u16(),
+    driverId: id(),
+    networkId: id(),
+    teamId: id(),
     myTeam: r.u8(),
     raceNumber: r.u8(),
     nationality: r.u8(),
@@ -196,11 +208,11 @@ function parseParticipant(r: BinaryReader): ParticipantData {
 function parseParticipants(r: BinaryReader, header: PacketHeader): ParticipantsPacket {
   const numActiveCars = r.u8();
   const participants: ParticipantData[] = [];
-  for (let i = 0; i < MAX_CARS; i++) participants.push(parseParticipant(r));
+  for (let i = 0; i < carsOf(header); i++) participants.push(parseParticipant(r, header.packetFormat));
   return { header, numActiveCars, participants };
 }
 
-function parseCarStatusEntry(r: BinaryReader): CarStatusData {
+function parseCarStatusEntry(r: BinaryReader, fmt: number): CarStatusData {
   r.u8(); // m_tractionControl
   r.u8(); // m_antiLockBrakes
   r.u8(); // m_fuelMix
@@ -217,13 +229,17 @@ function parseCarStatusEntry(r: BinaryReader): CarStatusData {
   const vehicleFiaFlags = r.i8();
   r.skip(4 * 2); // engine power ICE, MGU-K
   const ersStoreEnergy = r.f32();
-  r.u8(); // m_ersDeployMode
-  r.skip(4 * 4); // ERS harvested MGU-K/MGU-H, limit, deployed
+  const ersDeployMode = r.u8(); // 0 none, 1 medium, 2 hotlap, 3 overtake
+  const ersHarvestedThisLapMGUK = r.f32();
+  const ersHarvestedThisLapMGUH = r.f32();
+  // 2026: m_ersHarvestedLimitPerLap 자리. 2025 패킷에는 없어서 규정 한도(4 MJ)를 쓴다
+  const ersDeployLimit = fmt === PACKET_FORMAT_2025 ? ERS_DEPLOY_LIMIT_2025 : r.f32();
+  const ersDeployedThisLap = r.f32();
   r.u8(); // m_networkPaused
-  return { ersStoreEnergy, pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
+  return { ersStoreEnergy, ersDeployMode, ersHarvestedThisLapMGUK, ersHarvestedThisLapMGUH, ersDeployLimit, ersDeployedThisLap, pitLimiterStatus, drsAllowed, actualTyreCompound, visualTyreCompound, tyresAgeLaps, vehicleFiaFlags };
 }
 
-function parseCarTelemetryEntry(r: BinaryReader): CarTelemetryData {
+function parseCarTelemetryEntry(r: BinaryReader, fmt: number): CarTelemetryData {
   const speed = r.u16();
   const throttle = r.f32();
   const steer = r.f32();
@@ -236,24 +252,41 @@ function parseCarTelemetryEntry(r: BinaryReader): CarTelemetryData {
   r.u16(); // m_revLightsBitValue
   r.skip(2 * 4); // brakes temperature
   r.skip(4 + 4); // tyre surface / inner temperature
-  r.u8(); // engine temperature
+  if (fmt === PACKET_FORMAT_2025) r.u16(); else r.u8(); // engine temperature
   r.skip(4 * 4); // tyre pressure
-  r.skip(4); // surface type
-  return { speed, throttle, steer, brake, gear, engineRPM, drs, revLightsPercent };
+  const surfaceType = [r.u8(), r.u8(), r.u8(), r.u8()]; // RL, RR, FL, FR
+  return { speed, throttle, steer, brake, gear, engineRPM, drs, revLightsPercent, surfaceType };
 }
 
 function parseCarTelemetry(r: BinaryReader, header: PacketHeader): CarTelemetryPacket {
   const carTelemetryData: CarTelemetryData[] = [];
-  for (let i = 0; i < MAX_CARS; i++) carTelemetryData.push(parseCarTelemetryEntry(r));
+  for (let i = 0; i < carsOf(header); i++) carTelemetryData.push(parseCarTelemetryEntry(r, header.packetFormat));
   r.u8(); // m_mfdPanelIndex
   r.u8(); // m_mfdPanelIndexSecondaryPlayer
   r.i8(); // m_suggestedGear
   return { header, carTelemetryData };
 }
 
+function parseMotion(r: BinaryReader, header: PacketHeader): MotionPacket {
+  const carMotionData: CarMotionData[] = [];
+  const gForceBytes = header.packetFormat === PACKET_FORMAT_2025 ? 3 * 4 : 3 * 2; // 2025 float, 2026 int16
+  for (let i = 0; i < carsOf(header); i++) {
+    const worldPositionX = r.f32();
+    const worldPositionY = r.f32();
+    const worldPositionZ = r.f32();
+    r.skip(3 * 4); // world velocity
+    r.skip(6 * 2); // forward·right direction (int16)
+    r.skip(gForceBytes); // g-force
+    const yaw = r.f32();
+    r.skip(2 * 4); // pitch, roll
+    carMotionData.push({ worldPositionX, worldPositionY, worldPositionZ, yaw });
+  }
+  return { header, carMotionData };
+}
+
 function parseCarTelemetry2(r: BinaryReader, header: PacketHeader): CarTelemetry2Packet {
   const carTelemetry2Data: CarTelemetry2Data[] = [];
-  for (let i = 0; i < MAX_CARS; i++) {
+  for (let i = 0; i < carsOf(header); i++) {
     const activeAeroMode = r.u8();
     const activeAeroAvailable = r.u8();
     r.u16(); // m_activeAeroActivationDistance
@@ -269,7 +302,7 @@ function parseCarTelemetry2(r: BinaryReader, header: PacketHeader): CarTelemetry
 
 function parseCarStatus(r: BinaryReader, header: PacketHeader): CarStatusPacket {
   const carStatusData: CarStatusData[] = [];
-  for (let i = 0; i < MAX_CARS; i++) carStatusData.push(parseCarStatusEntry(r));
+  for (let i = 0; i < carsOf(header); i++) carStatusData.push(parseCarStatusEntry(r, header.packetFormat));
   return { header, carStatusData };
 }
 
@@ -311,7 +344,7 @@ function parseSessionHistory(r: BinaryReader, header: PacketHeader): SessionHist
   };
 }
 
-function parseEventDetails(code: string, r: BinaryReader): EventDetails {
+function parseEventDetails(code: string, r: BinaryReader, fmt: number): EventDetails {
   switch (code) {
     case 'SSTA':
     case 'SEND':
@@ -369,7 +402,8 @@ function parseEventDetails(code: string, r: BinaryReader): EventDetails {
     case 'SCAR':
       return { code, safetyCarType: r.u8(), eventType: r.u8() };
     case 'COLL':
-      return { code, vehicle1Idx: r.u8(), vehicle2Idx: r.u8(), severity: r.u8() };
+      // 2025 COLL에는 severity가 없다 (0으로 둔다)
+      return { code, vehicle1Idx: r.u8(), vehicle2Idx: r.u8(), severity: fmt === PACKET_FORMAT_2025 ? 0 : r.u8() };
     case 'PMEN':
       return { code, reason: r.u8() };
     default:
@@ -379,28 +413,33 @@ function parseEventDetails(code: string, r: BinaryReader): EventDetails {
 
 function parseEvent(r: BinaryReader, header: PacketHeader): EventPacket {
   const code = r.bytes(4).toString('ascii');
-  return { header, event: parseEventDetails(code, r) };
+  return { header, event: parseEventDetails(code, r, header.packetFormat) };
 }
 
 /**
  * UDP 데이터그램 하나를 해석한다.
  * - 오버레이가 사용하지 않는 패킷 ID는 null을 돌려준다.
- * - 포맷(2026)이나 크기가 명세와 다르면 PacketParseError를 던진다. 추측해서 읽지 않는다.
+ * - 포맷은 2026(시즌 팩)과 2025(F1 25 기본)를 받는다. 다른 포맷이나 형식별 명세 크기와 다르면
+ *   PacketParseError를 던진다. 추측해서 읽지 않는다.
  */
 export function parsePacket(buf: Buffer): ParsedPacket | null {
   if (buf.length < HEADER_SIZE) throw new PacketParseError(`packet too short: ${buf.length} bytes`);
   const r = new BinaryReader(buf);
   const header = parseHeader(r);
-  if (header.packetFormat !== PACKET_FORMAT) {
-    throw new PacketParseError(`unsupported packetFormat ${header.packetFormat} (expected ${PACKET_FORMAT})`);
+  if (!(SUPPORTED_FORMATS as readonly number[]).includes(header.packetFormat)) {
+    throw new PacketParseError(`unsupported packetFormat ${header.packetFormat} (expected ${SUPPORTED_FORMATS.join(' or ')})`);
   }
-  const expected = PacketSize[header.packetId as keyof typeof PacketSize];
+  const sizes = packetSizes(header.packetFormat);
+  const expected = sizes[header.packetId as keyof typeof sizes];
   if (expected === undefined) return null;
   if (buf.length !== expected) {
     throw new PacketParseError(`packet ${header.packetId}: size ${buf.length} != spec ${expected}`);
   }
   let parsed: ParsedPacket | null;
   switch (header.packetId) {
+    case PacketId.Motion:
+      parsed = { kind: 'motion', packet: parseMotion(r, header) };
+      break;
     case PacketId.Session:
       parsed = { kind: 'session', packet: parseSession(r, header) };
       break;

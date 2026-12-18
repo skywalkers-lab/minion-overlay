@@ -6,6 +6,8 @@
  *   npm run mock -- --out m.f1rec   Mock 레이스를 녹화 파일로 저장만 한다
  *   npm run mock -- --udp           Mock 패킷을 UDP로 127.0.0.1:20777에 보낸다 (수신부까지 검증)
  *   npm run mock -- --quali         레이스 대신 퀄리파잉 세션 (하단 랩 타이머)
+ *   npm run mock -- --practice      같은 장면을 연습 세션(FP2)으로
+ *   npm run mock -- --quali --format 2025  F1 25 기본 게임 형식(22대, DRS)으로
  *   npm run mock -- --from 670      670초 지점부터 재생 (특정 장면 확인)
  *   npm run replay -- rec.f1rec [--speed 2]
  *
@@ -15,6 +17,8 @@ import dgram from 'node:dgram';
 import { OverlayEngine } from './engine.ts';
 import { DEFAULT_ASSETS_DIR, startServer } from './server/server.ts';
 import { startUdpReceiver } from './udp/receiver.ts';
+import { UdpForwarder } from './udp/forward.ts';
+import { OVERLAY_OPTIONS } from './settings.ts';
 import { generateMockRace } from './mock/scenario.ts';
 import { generateMockQualifying } from './mock/quali.ts';
 import { playRecording, readRecording, Recorder } from './replay/recording.ts';
@@ -49,8 +53,13 @@ async function main(): Promise<void> {
       const recPath = arg('record') ?? (command === 'record' ? process.argv[3] : undefined);
       const rec = recPath ? new Recorder(recPath) : null;
       if (rec) console.log(`[record] ${recPath}`);
+      // 다른 프로그램으로 전달 (설정 > 일반 > UDP 전달). 설정은 서버가 읽어 OVERLAY_OPTIONS에 넣는다
+      const fwd = new UdpForwarder(udpPort);
+      engine.forwarder = fwd;
       startUdpReceiver(udpPort, (buf) => {
         rec?.write(buf);
+        fwd.configure(OVERLAY_OPTIONS.udpForward);
+        fwd.forward(buf);
         engine.ingest(buf);
       });
       process.on('SIGINT', () => {
@@ -61,7 +70,7 @@ async function main(): Promise<void> {
       break;
     }
     case 'mock': {
-      const gen = () => (flag('quali') ? generateMockQualifying() : generateMockRace());
+      const gen = () => (flag('practice') ? generateMockQualifying({ sessionType: 2, format: num('format', 2026) }) : flag('quali') ? generateMockQualifying({ format: num('format', 2026) }) : generateMockRace());
       const out = arg('out');
       if (out) {
         const rec = new Recorder(out);

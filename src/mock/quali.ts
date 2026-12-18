@@ -8,12 +8,13 @@
  *  - 인덱스 8 차량은 플라잉 랩 중 트랙 리밋으로 랩 무효
  *  - 랩을 마치면 그 차량의 Session History를 바로 보낸다 (그 외에는 차량을 돌아가며 보냄)
  */
-import { MAX_CARS } from '../parser/constants.ts';
+import { CAR_COUNT, MAX_CARS } from '../parser/constants.ts';
 import type { LapData } from '../parser/types.ts';
 import { DriverStatus } from '../state/lapTiming.ts';
 import {
   encodeCarStatus,
   encodeCarTelemetry,
+  encodeMotion,
   encodeCarTelemetry2,
   type CarTelemetryInput,
   encodeLapData,
@@ -22,9 +23,12 @@ import {
   encodeSessionHistory,
   type LapHistoryInput,
 } from './encode.ts';
-import { MOCK_GRID, rng, type MockPacket } from './scenario.ts';
+
+import { MOCK_GRID, mockTrackPoint, rng, type MockPacket } from './scenario.ts';
 
 export interface MockQualiOptions {
+  /** 세션 종류 (기본 5 = Q1, 연습은 2 = FP2) */
+  sessionType?: number;
   seed?: number;
   tickMs?: number;
   trackLength?: number;
@@ -33,6 +37,8 @@ export interface MockQualiOptions {
   /** 차량 출발 간격 (초) */
   stagger?: number;
   invalidCar?: number;
+  /** UDP 형식 (기본 2026). 2025면 F1 25 기본 게임: 22대, CarTelemetry2 없음, 직선에서 DRS */
+  format?: number;
 }
 
 type Phase = 'garage' | 'out' | 'flying' | 'in' | 'done';
@@ -94,9 +100,14 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
   const uid = 0x0a11n;
   const s2Start = L * 0.35;
   const s3Start = L * 0.7;
-  const n = MOCK_GRID.length;
+  const format = opts.format ?? 2026;
+  const is2025 = format === 2025;
+  // 2025 형식: 22대, 팀 ID는 F1 25 기본 게임 번호(0–9; 2026 팩 476–486을 옮긴다)
+  const grid = MOCK_GRID.slice(0, CAR_COUNT[format] ?? MOCK_GRID.length)
+    .map((p) => (is2025 && p.teamId >= 476 ? { ...p, teamId: Math.min(p.teamId - 476, 9) } : p));
+  const n = grid.length;
 
-  const cars: QCar[] = MOCK_GRID.map((_, i) => ({
+  const cars: QCar[] = grid.map((_, i) => ({
     idx: i,
     pace: 1 + (rand() - 0.5) * 0.02 - i * 0.0004,
     start: 5 + i * stagger,
@@ -114,7 +125,12 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
     sectorPace: [1, 1, 1],
   }));
 
-  const header = (t: number) => ({ sessionUID: uid, sessionTime: t / 1000 });
+  const header = (t: number) => ({ sessionUID: uid, sessionTime: t / 1000, format });
+  // 2025: DRS 구간 = 직선(풀 스로틀 200km/h 이상), 플라잉 랩에서만 연다
+  const drsOpen = (c: QCar): boolean => {
+    const tel = mockTelemetry((c.lapDist / L) % 1, 1);
+    return c.phase === 'flying' && tel.throttle === 1 && tel.speed > 200;
+  };
   const end = (5 + (n - 1) * stagger + flyLap * 3.3) * 1000;
   let lastSession = -1e9;
   let lastParticipants = -1e9;
@@ -175,19 +191,22 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
       yield {
         t,
         data: encodeSession({
-          ...header(t), totalLaps: 0, trackLength: L, sessionType: 5, trackId: 31, safetyCarStatus: 0,
-          marshalZones: [], sector2LapDistanceStart: s2Start, sector3LapDistanceStart: s3Start,
+          ...header(t), totalLaps: 0, trackLength: L, sessionType: opts.sessionType ?? 5, trackId: 31, safetyCarStatus: 0,
+          marshalZones: [0, 0.12, 0.25, 0.38, 0.5, 0.63, 0.76, 0.88].map((zoneStart) => ({ zoneStart, zoneFlag: 0 })), sector2LapDistanceStart: s2Start, sector3LapDistanceStart: s3Start,
           sessionTimeLeft: Math.max(0, Math.round(18 * 60 - ts)),
+          sessionDuration: 18 * 60,
         }),
       };
     }
     if (t - lastParticipants >= 5000) {
       lastParticipants = t;
-      yield { t, data: encodeParticipants(MOCK_GRID, header(t)) };
+      yield { t, data: encodeParticipants(grid, header(t)) };
     }
     if (t - lastStatus >= 500) {
       lastStatus = t;
-      yield { t, data: encodeCarStatus(cars.map((c) => ({ visualTyreCompound: 16, actualTyreCompound: 16, ersStoreEnergy: 4e6 * (0.35 + 0.3 * Math.sin(ts / 9 + c.idx)) })), header(t)) };
+      yield { t, data: encodeCarStatus(cars.map((c) => ({ visualTyreCompound: 16, actualTyreCompound: 16, ersStoreEnergy: 4e6 * (0.35 + 0.3 * Math.sin(ts / 9 + c.idx)), ersDeployMode: Math.floor(ts / 6 + c.idx) % 4,
+        ersHarvestedThisLapMGUK: 2e6 * (0.5 + 0.45 * Math.sin(ts / 11 + c.idx)), ersDeployLimit: 4e6, ersDeployedThisLap: 4e6 * (0.5 + 0.45 * Math.sin(ts / 13 + c.idx * 2)),
+        drsAllowed: is2025 && c.phase === 'flying' ? 1 : 0 })), header(t)) };
     }
 
     const lap: Partial<LapData>[] = cars.map((c) => {
@@ -214,15 +233,18 @@ export function* generateMockQualifying(opts: MockQualiOptions = {}): Generator<
       };
     });
     yield { t, data: encodeLapData(lap, header(t)) };
+    // 트랙맵·헤일로 코너용 월드 좌표 (차고 차는 0,0 = 지도에 안 그림)
+    yield { t, data: encodeMotion(cars.map((c) => (c.phase === 'garage' || c.phase === 'done' ? { x: 0, z: 0 } : mockTrackPoint(((c.lapDist / L) % 1 + 1) % 1))), header(t)) };
     yield {
       t,
       data: encodeCarTelemetry(
-        cars.map((c) => (c.phase === 'garage' || c.phase === 'done' ? { speed: 0, throttle: 0, brake: 0, gear: 0 } : mockTelemetry((c.lapDist / L) % 1, c.phase === 'flying' ? 1 : 0.8))),
+        cars.map((c) => (c.phase === 'garage' || c.phase === 'done' ? { speed: 0, throttle: 0, brake: 0, gear: 0 }
+          : { ...mockTelemetry((c.lapDist / L) % 1, c.phase === 'flying' ? 1 : 0.8), drs: is2025 && drsOpen(c) ? 1 : 0 })),
         header(t),
       ),
     };
-    // 2026: 직선에서는 액티브 에어로 직선 모드, 플라잉 랩 첫 직선에서 오버테이크 사용
-    yield {
+    // 2026: 직선에서는 액티브 에어로 직선 모드, 플라잉 랩 첫 직선에서 오버테이크 사용 (2025 형식에는 이 패킷이 없다)
+    if (!is2025) yield {
       t,
       data: encodeCarTelemetry2(
         cars.map((c) => {

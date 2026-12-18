@@ -15,6 +15,8 @@ import { ResultStatus, SafetyCarStatus, ZoneFlag } from '../parser/constants.ts'
 import type { EventDetails, LapData } from '../parser/types.ts';
 import {
   encodeCarStatus,
+  encodeCarTelemetry2,
+  encodeMotion,
   encodeEvent,
   encodeLapData,
   encodeParticipants,
@@ -22,6 +24,10 @@ import {
   encodeSessionHistory,
   type ParticipantInput,
 } from './encode.ts';
+
+/** 목업 피트 정차 구간 (레인 진입 후 초) */
+const PIT_BOX_FROM = 9.5;
+const PIT_BOX_TO = 12.0;
 
 export const MOCK_GRID: ParticipantInput[] = [
   { name: 'VERSTAPPEN', teamId: 478, raceNumber: 3 },
@@ -93,11 +99,53 @@ interface SimCar {
   lastLapMs: number;
   lapStartT: number;
   laps: number[];
+  /** 이번 랩 섹터 기록 (LAST LAP 비교 카드용, 0 = 아직) */
+  secLap?: number; s1?: number; s2?: number;
 }
 
 const SOFT = 16;
 const MEDIUM = 17;
 const HARD = 18;
+
+/**
+ * 목업 트랙 모양: 진행률 0–1 → 월드 x·z (미터). 2026-12-16부터 실제 서킷처럼 직선·헤어핀·시케인·고속 코너가 있는
+ * 가상의 레이아웃 (어느 실제 서킷도 본뜨지 않음). 제어점을 닫힌 Catmull-Rom으로 잇고, 둘레를 5000m로 맞춘 뒤 호 길이로 다시 나눈다.
+ */
+const MOCK_CTRL: [number, number][] = [
+  [-600, 0], [-100, 0], [400, 0], [560, 20], [640, 110], [600, 220], [470, 270], [400, 340], [440, 430],
+  [600, 480], [800, 500], [900, 600], [860, 720], [720, 760], [400, 700], [100, 720], [-40, 800], [-150, 770],
+  [-130, 650], [-260, 560], [-500, 600], [-690, 520], [-760, 380], [-700, 250], [-770, 130], [-720, 30],
+];
+let mockTable: { x: number; z: number }[] | null = null;
+function mockTrackTable(): { x: number; z: number }[] {
+  if (mockTable) return mockTable;
+  const P = MOCK_CTRL, n = P.length, dense: { x: number; z: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = P[(i - 1 + n) % n]!, p1 = P[i]!, p2 = P[(i + 1) % n]!, p3 = P[(i + 2) % n]!;
+    for (let k = 0; k < 60; k++) {
+      const t = k / 60, t2 = t * t, t3 = t2 * t;
+      const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      dense.push({ x: f(p0[0], p1[0], p2[0], p3[0]), z: f(p0[1], p1[1], p2[1], p3[1]) });
+    }
+  }
+  const cum = [0];
+  for (let i = 1; i <= dense.length; i++) cum.push(cum[i - 1]! + Math.hypot(dense[i % dense.length]!.x - dense[i - 1]!.x, dense[i % dense.length]!.z - dense[i - 1]!.z));
+  const total = cum[dense.length]!, k = 5000 / total, N = 2000, out: { x: number; z: number }[] = [];
+  let j = 0;
+  for (let i = 0; i < N; i++) {
+    const want = (i / N) * total;
+    while (cum[j + 1]! < want) j++;
+    const a = dense[j]!, b = dense[(j + 1) % dense.length]!, t = (want - cum[j]!) / ((cum[j + 1]! - cum[j]!) || 1);
+    out.push({ x: (a.x + (b.x - a.x) * t) * k, z: (a.z + (b.z - a.z) * t) * k });
+  }
+  return (mockTable = out);
+}
+export function mockTrackPoint(f: number): { x: number; z: number } {
+  const T = mockTrackTable(), N = T.length;
+  const u = (((f % 1) + 1) % 1) * N, i = Math.floor(u), t = u - i;
+  const a = T[i % N]!, b = T[(i + 1) % N]!;
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+}
 
 export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket> {
   const totalLaps = opts.totalLaps ?? 12;
@@ -142,6 +190,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
   let lastSession = -Infinity;
   let lastParticipants = -Infinity;
   let historyCursor = 0;
+  const trapBest = new Map<number, number>();
+  const trapTop = { idx: 255, speed: 0 };
   const events: EventDetails[] = [];
   const penaltyIdx = 10; // HAMILTON
   let ftlpLap = 0;
@@ -210,7 +260,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         if (ahead && ahead.dist - c.dist > 40) speed = baseSpeed * 0.75;
       }
       if (c.pitRemaining > 0) {
-        speed = 22; // 피트 레인 제한 속도 (m/s)
+        // 피트 레인 제한 속도 (m/s), 9.5–12.0초 구간은 박스에 정차
+        speed = c.pitElapsed >= PIT_BOX_FROM && c.pitElapsed < PIT_BOX_TO ? 0 : 22;
         c.pitRemaining -= dt;
         c.pitElapsed += dt;
         if (c.pitRemaining <= 0) {
@@ -226,7 +277,19 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         c.pitLap = null;
       }
       const before = lapOf(c);
+      const fracBefore = (((c.dist % trackLength) + trackLength) % trackLength) / trackLength;
       c.dist += speed * dt;
+      const fracAfter = (((c.dist % trackLength) + trackLength) % trackLength) / trackLength;
+      // 스피드 트랩 (트랙 62% 지점, 긴 직선 끝)
+      if (fracBefore < 0.62 && fracAfter >= 0.62 && c.pitRemaining <= 0) {
+        const v = Math.round((338 + c.pace * 12 - 12 + (rand() - 0.5) * 6) * 10) / 10;
+        const best = trapBest.get(c.idx) ?? 0;
+        const overall = v > trapTop.speed;
+        if (overall) { trapTop.speed = v; trapTop.idx = c.idx; }
+        if (v > best) trapBest.set(c.idx, v);
+        events.push({ code: 'SPTP', vehicleIdx: c.idx, speed: v, isOverallFastestInSession: overall ? 1 : 0, isDriverFastestInSession: v > best ? 1 : 0,
+          fastestVehicleIdxInSession: trapTop.idx, fastestSpeedInSession: trapTop.speed });
+      }
       if (lapOf(c) > before) {
         c.lastLapMs = t - c.lapStartT;
         c.laps.push(c.lastLapMs);
@@ -282,7 +345,14 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
       const pos = posOf.get(c.idx)!;
       const ahead = pos > 1 ? running[pos - 2] : undefined;
       const toMs = (m: number) => Math.max(0, Math.round((m / (baseSpeed * 0.98)) * 1000));
+      // 섹터 기록: 이번 랩에서 섹터 2·3 시작 거리를 지난 순간의 랩 시간
+      const ld = ((c.dist % trackLength) + trackLength) % trackLength, cur = raceStarted ? t - c.lapStartT : 0;
+      if (c.secLap !== lapOf(c)) { c.secLap = lapOf(c); c.s1 = 0; c.s2 = 0; }
+      if (raceStarted && !c.s1 && ld >= trackLength * 0.35 && ld < trackLength * 0.9) c.s1 = cur;
+      if (raceStarted && c.s1 && !c.s2 && ld >= trackLength * 0.7 && ld < trackLength * 0.95) c.s2 = cur - c.s1;
       return {
+        sector1TimeInMS: c.s1 ?? 0,
+        sector2TimeInMS: c.s2 ?? 0,
         carPosition: pos,
         currentLapNum: raceStarted ? Math.min(lapOf(c), totalLaps) : 1,
         gridPosition: c.grid,
@@ -293,7 +363,8 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
         lastLapTimeInMS: c.lastLapMs,
         currentLapTimeInMS: raceStarted ? t - c.lapStartT : 0,
         numPitStops: c.pitStops,
-        pitStatus: c.pitRemaining > 0 ? 1 : 0,
+        pitStatus: c.pitRemaining <= 0 ? 0 : c.pitElapsed >= PIT_BOX_FROM && c.pitElapsed < PIT_BOX_TO ? 2 : 1,
+        pitStopTimerInMS: c.pitRemaining > 0 && c.pitElapsed >= PIT_BOX_FROM ? Math.round((Math.min(c.pitElapsed, PIT_BOX_TO) - PIT_BOX_FROM) * 1000) : 0,
         pitLaneTimerActive: c.pitRemaining > 0 ? 1 : 0,
         pitLaneTimeInLaneInMS: c.pitRemaining > 0 ? Math.round(c.pitElapsed * 1000) : 0,
         resultStatus: c.retired ? ResultStatus.Retired : ResultStatus.Active,
@@ -305,7 +376,21 @@ export function* generateMockRace(opts: MockOptions = {}): Generator<MockPacket>
     yield {
       t,
       data: encodeCarStatus(
-        cars.map((c) => ({ visualTyreCompound: c.visual, actualTyreCompound: c.visual === HARD ? 19 : c.visual === MEDIUM ? 18 : 17, tyresAgeLaps: c.tyreAge })),
+        cars.map((c) => ({ visualTyreCompound: c.visual, actualTyreCompound: c.visual === HARD ? 19 : c.visual === MEDIUM ? 18 : 17, tyresAgeLaps: c.tyreAge,
+          // 배터리 배틀 카드용 ERS (중국 GP 2026처럼 20–80% 사이를 오르내림)
+          ersStoreEnergy: 4e6 * (0.5 + 0.3 * Math.sin(t / 7000 + c.idx * 1.7)) })),
+        header(),
+      ),
+    };
+    // 월드 좌표 (트랙 지도): 거리 → 콩팥 모양 닫힌 곡선 위 한 점
+    if (t % 100 === 0) {
+      yield { t, data: encodeMotion(cars.map((c) => { const p = mockTrackPoint((((c.dist % trackLength) + trackLength) % trackLength) / trackLength); return { x: p.x, z: p.z }; }), header()) };
+    }
+    // 2026: 오버테이크 모드 (1초 안 뒤차는 사용 가능, 가끔 사용 중)
+    yield {
+      t,
+      data: encodeCarTelemetry2(
+        cars.map((c) => ({ activeAeroMode: 0, overtakeAvailable: c.idx % 3 === 0 ? 1 : 0, overtakeActive: c.idx % 3 === 0 && Math.floor(t / 4000) % 3 === 0 ? 1 : 0 })),
         header(),
       ),
     };

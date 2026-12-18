@@ -79,6 +79,9 @@ export function updateTimingFromLap(t: CarTiming, prev: LapData | null, next: La
     t.currentLapNum = next.currentLapNum;
     t.splits = [];
   }
+  // 랩 번호가 그대로인데 랩 시계가 0 근처로 돌아갔으면(피트 출발·플래시백 등) 앞 랩 섹터가 남지 않게 비운다.
+  // (2026-12-13 게임 퀄리: 플라잉 랩 39초에 이미 S1·S2가 칠해져 있었음)
+  if (prev && next.currentLapNum === prev.currentLapNum && next.currentLapTimeInMS + 1000 < prev.currentLapTimeInMS) t.splits = [];
   if (prev && next.currentLapNum === prev.currentLapNum && next.sector > prev.sector) {
     if (prev.sector === 0 && next.sector >= 1 && next.sector1TimeInMS > 0) {
       t.splits.push({ sector: 1, cumulativeMs: next.sector1TimeInMS, sectorMs: next.sector1TimeInMS, sessionTime });
