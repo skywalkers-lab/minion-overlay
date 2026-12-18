@@ -169,8 +169,10 @@ const F1TV_PARTS = [[1601, 59.5, 1731, 94], [1742.5, 59.5, 1811.5, 94]];
     cv.hidden = false;
     return true;
   };
+  // 기본 로고: 앱에 들어 있으면 그것, 없으면 로컬 에셋 폴더 brand/channel/<키>.png (공개 저장소라 공식 로고는 커밋하지 않는다)
   const builtIn = new Image();
   builtIn.onload = () => draw(builtIn, key === 'f1tv');
+  builtIn.onerror = () => { if (!builtIn.src.includes('/assets/')) builtIn.src = `/assets/brand/channel/${key}.png`; };
   const custom = new Image();
   custom.onload = () => { if (!draw(custom, false)) builtIn.src = `/broadcast/channel/${key}.png`; };
   custom.onerror = () => { builtIn.src = `/broadcast/channel/${key}.png`; };
