@@ -261,11 +261,15 @@ body.has-brand-logo .brand-fallback { display: none; }
 /* 헤더가 이미 떠 있는 채 목록만 등장 (퀄리 단계 사이 헤더만 → 목록, 카타르 Q2 10:52): 헤더는 그대로 두고 패널 드롭부터 */
 .tower.intro.keep-head .brand, .tower.intro.keep-head .brand::before, .tower.intro.keep-head .lap, .tower.intro.keep-head .mode-title, .tower.intro.keep-head .status { animation: none; }
 .tower.intro.keep-head .brand::after, .tower.intro.keep-head .lap::after { display: none; }
-/* 헤더가 늘 떠 있으니 헤더만 있는 대기 프레임은 건너뛰고 패널 드롭부터 (레이스 48f, 퀄리 52f) */
+/* 시계까지 떠 있으면 헤더 대기 프레임은 건너뛰고 패널 드롭부터 (레이스 48f, 퀄리 52f) */
 .tower.intro.keep-head { --t0: calc(48 * var(--f)); }
 .tower.intro.keep-head.q-intro { --t0: calc(52 * var(--f)); }
-/* 목록이 없을 때: F1 로고 헤더(와 시계·LAP)만 */
-.tower.head-only > :not(.brand, .lap) { display: none; }
+/* 로고만 떠 있으면(사용자 요청 2026-12-18) 로고 칸은 그대로 두고 시계·LAP 줄이 열리는 28f부터 (AE 데모 순서: 제목 줄 28f → 패널 48f) */
+.tower.intro.from-logo { --t0: calc(28 * var(--f)); }
+.tower.intro.from-logo .brand, .tower.intro.from-logo .brand::before { animation: none; }
+.tower.intro.from-logo .brand::after { display: none; }
+/* 순위표가 없을 때: F1 로고 칸만 */
+.tower.head-only > :not(.brand) { display: none; }
 .tower.intro.q-intro .rows { animation-duration: calc(16 * var(--f)); animation-delay: calc(52 * var(--f) - var(--t0, 0ms)); }
 /* 퀄리: 빨간 두 줄은 패널이 다 내려온 뒤 위에서 아래로 자라고(f64–76, 아래 끝 사선) 이어서 위에서부터 걷힌다(f76–96, 꼬리가 바닥에 잠깐 남음) */
 @property --bb { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -292,7 +296,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 /* 타워 퇴장 (88f): 행 내용이 위로 스크롤되며 빠짐 → 빈 패널이 위로 말려 올라감 → 헤더가 사선으로 잘려 사라짐 */
 .tower.outro .row > * { animation: tw-scroll-out 400ms ease-in both; animation-delay: calc(var(--n, 20) * 10ms - var(--i, 0) * 10ms); }
 @keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
-.tower.outro .rows, .tower.outro .status, .tower.outro .mode-title { animation: tw-roll-up 470ms cubic-bezier(.6, 0, .3, 1) both; animation-delay: 530ms; }
+.tower.outro .rows, .tower.outro .status, .tower.outro .mode-title, .tower.outro .lap { animation: tw-roll-up 470ms cubic-bezier(.6, 0, .3, 1) both; animation-delay: 530ms; }
 @keyframes tw-roll-up { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
 /* 04 exit 실측에서는 헤더도 f144–156에 사선으로 빠지지만, 사용자 요청(2026-12-18)으로 F1 로고 헤더는 늘 남긴다. tw-diag-out은 쓰지 않음 */
 @keyframes tw-diag-out { from { clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%); } to { clip-path: polygon(0 100%, 0 100%, -40% 100%, 0 100%); } }
