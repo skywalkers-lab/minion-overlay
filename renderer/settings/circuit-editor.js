@@ -293,6 +293,43 @@
     return box;
   }
 
+  // 코너 방향 데이터 (트랙별 공식 번호·방향). 편집 중 고른 매핑 기준
+  function dataSet() {
+    const d = detail.directions; if (!d) return null;
+    const pick = draft.directionSet === undefined ? d.defaultKey : draft.directionSet;
+    return pick ? d.sets.find((x) => x.key === pick) ?? null : null;
+  }
+  function dataDir(set, number) { const t = set && ([...set.turns, ...set.supplemental].find(([n]) => n === String(number).trim().toUpperCase())); return t ? (t[1] === 'L' ? 'LEFT' : 'RIGHT') : null; }
+  function dataDirText(c) { const set = dataSet(); const d = dataDir(set, c.number); return set ? `${set.nameKo} 데이터 ${d ? DIR_LABEL[d] ?? d : '번호 없음'} · ` : ''; }
+
+  function panelDirections() {
+    const d = detail.directions; if (!d) return null;
+    const box = el('div', 'field');
+    const sel_ = el('select');
+    const def = d.sets.find((x) => x.key === d.defaultKey);
+    const opt = (v, t) => { const o = el('option', null, t); o.value = v; sel_.append(o); };
+    opt('default', `기본 (트랙 ID ${detail.trackId}: ${def ? def.nameKo : '데이터 없음'})`);
+    for (const x of d.sets) opt(x.key, `${x.nameKo} · ${x.count}개 · ${x.trackId === null ? 'ID 미확인' : `ID ${x.trackId}`}`);
+    opt('none', '쓰지 않음');
+    sel_.value = draft.directionSet === undefined ? 'default' : draft.directionSet === null ? 'none' : draft.directionSet;
+    sel_.onchange = () => change(() => { if (sel_.value === 'default') delete draft.directionSet; else draft.directionSet = sel_.value === 'none' ? null : sel_.value; });
+    sel_.title = '트랙 ID가 확인되지 않은 서킷(세팡 모드 등)이나 게임 번호가 다른 서킷은 여기서 데이터를 직접 고릅니다. 저장하면 기본 코너 목록이 바뀝니다.';
+    box.append(el('label', null, '코너 방향 데이터'), sel_);
+    const set = dataSet();
+    const bits = [];
+    if (set && set.verification && !/^real_/.test(set.verification)) bits.push(`확인 필요 (${set.verification})`);
+    if (set?.note) bits.push(set.note);
+    if (d.mode === 'mismatch') bits.push('자동 후보 개수가 달라 번호·방향을 입히지 않음');
+    if (d.changed?.length) bits.push(`지도·곡률과 방향이 달라 데이터 값으로 바꾼 코너: ${d.changed.map((n) => `T${n}`).join(', ')}`);
+    if (bits.length) box.append(el('span', 'status', bits.join(' · ')));
+    if (set && draft.corners) {
+      const b = el('button', 'btn', '방향을 데이터 값으로'); b.title = '사용자 목록에서 번호가 데이터에 있는 코너의 방향만 데이터 값(L/R)으로 바꿉니다';
+      b.onclick = () => change(() => { for (const c of editCorners()) { const x = dataDir(set, c.number); if (x && c.dir !== 'STRAIGHT' && c.dir !== x) { c.dir = x; c.source = 'user'; } } });
+      box.append(b);
+    }
+    return box;
+  }
+
   function cornerRow(c, i, list) {
     const r = el('div', `ce-corner${c.id === sel ? ' on' : ''}${c.source === 'auto' ? ' auto' : ''}`);
     r.onclick = (e) => { if (e.target === r || e.target.classList.contains('ce-cn')) { sel = c.id; renderPanel(); drawMap(); } };
@@ -322,7 +359,7 @@
       const ho = el('input', 'ce-num'); ho.placeholder = '번호'; ho.value = c.haloDisplayOverride ?? ''; ho.title = '헤일로에 번호 대신 보일 글자 (예: 1-2)'; ho.onchange = () => upd((cc) => (cc.haloDisplayOverride = ho.value.trim().slice(0, 6) || null));
       more.append(el('span', 'status', '헤일로 표시'), he, el('span', 'status', '미리 보기 거리 m'), hp, el('span', 'status', '헤일로 글자'), ho,
         el('span', 'status', `번호 위치 ${c.labelPosition === 'manual' ? `직접 (${c.labelOffset.dx}, ${c.labelOffset.dy})` : '자동'}`),
-        el('span', 'status', `곡률 방향 ${DIR_LABEL[c.autoDir] ?? c.autoDir} · ${c.source === 'auto' ? `자동 후보 (신뢰도 ${Math.round(c.confidence * 100)}%)` : c.source === 'preset' ? `공식 지도 기본값${detail.presetMap ? ` (${detail.presetMap})` : ''}` : '사용자 확정'}`));
+        el('span', 'status', `${dataDirText(c)}곡률 방향 ${DIR_LABEL[c.autoDir] ?? c.autoDir} · ${c.source === 'auto' ? `자동 후보 (신뢰도 ${Math.round(c.confidence * 100)}%)` : c.source === 'preset' ? `공식 지도 기본값${detail.presetMap ? ` (${detail.presetMap})` : ''}` : '사용자 확정'}`));
       r.append(more);
     }
     void i; void list;
@@ -333,8 +370,11 @@
     const box = el('div');
     const cs = corners();
     box.append(el('p', 'note', draft.corners
-      ? '사용자가 확정한 코너 목록입니다. 트랙맵·헤일로·코너 표시기·황색기 위치 이름이 모두 이 목록을 씁니다. 자동 감지가 바뀌어도 이 목록은 그대로입니다.'
-      : '지금은 곡률로 찾은 자동 후보입니다 (공식 번호가 아님). 하나라도 고치면 목록 전체가 사용자 목록이 되고, 그때부터 황색기 위치를 TURN 번호로 부릅니다.'));
+      ? '사용자가 확정한 코너 목록입니다. 트랙맵·헤일로·코너 표시기·황색기 위치 이름이 모두 이 목록을 씁니다. 기본값(공식 지도·방향 데이터·자동 감지)이 바뀌어도 이 목록이 먼저입니다.'
+      : detail.presetMap
+        ? '지금은 기본값입니다: 공식 지도의 코너 위치에 코너 방향 데이터의 번호·방향을 입힌 것. 하나라도 고치면 목록 전체가 사용자 목록이 됩니다.'
+        : '지금은 곡률로 찾은 자동 후보입니다. 후보 개수가 코너 방향 데이터와 같으면 데이터의 번호·방향을 입힙니다. 하나라도 고치면 목록 전체가 사용자 목록이 되고, 그때부터 황색기 위치를 TURN 번호로 부릅니다.'));
+    const dp = panelDirections(); if (dp) box.append(dp);
     const bar = el('div', 'field');
     const b = (t, fn, title) => { const x = el('button', 'btn', t); x.onclick = fn; if (title) x.title = title; bar.append(x); };
     b('＋ 코너 추가', () => change(() => {
@@ -344,7 +384,7 @@
     }), '테스트 차 위치(없으면 마지막 코너 뒤)에 새 코너');
     b('번호 다시 매기기', () => change(() => { const list = editCorners(); [...list].filter((c) => c.dir !== 'STRAIGHT').sort((p, q) => p.apex - q.apex).forEach((c, i) => { c.number = String(i + 1); c.source = 'user'; }); }), '출발선부터 정점 순서로 1, 2, 3…');
     b('주행 순서로 정렬', () => change(() => editCorners().sort((p, q) => p.apex - q.apex)));
-    b('자동 후보로 되돌리기', () => change(() => { draft.corners = null; sel = null; }), '사용자 코너 목록을 지우고 자동 감지로');
+    b('기본값으로 되돌리기', () => change(() => { draft.corners = null; sel = null; }), '사용자 코너 목록을 지우고 기본값(공식 지도·방향 데이터, 없으면 자동 감지)으로. 저장해야 적용');
     box.append(bar);
     const issues = preview?.issues?.length ? preview.issues : detail.issues;
     if (issues?.length) { const ul = el('ul', 'ce-issues'); for (const i of issues) ul.append(el('li', i.level, `${i.level === 'error' ? '오류' : '주의'} · ${i.message}`)); box.append(ul); }
@@ -514,7 +554,7 @@
     const undo_ = btn('↶ 되돌리기', () => { if (!undo.length) return; redo.push(JSON.stringify(draft)); draft = JSON.parse(undo.pop()); afterChange(); });
     const redo_ = btn('↷ 다시', () => { if (!redo.length) return; undo.push(JSON.stringify(draft)); draft = JSON.parse(redo.pop()); afterChange(); });
     const reset = el('select');
-    for (const [v, t] of [['', '서킷 초기화…'], ['corners', '코너만 자동으로'], ['style', '표시 설정만 전역으로'], ['zones', '마샬 구간 이름만'], ['drs', 'DRS만'], ['user', '사용자 편집 전부']]) { const o = el('option', null, t); o.value = v; reset.append(o); }
+    for (const [v, t] of [['', '서킷 초기화…'], ['corners', '코너만 기본값으로'], ['directions', '방향 데이터 매핑만 트랙 ID 기준으로'], ['style', '표시 설정만 전역으로'], ['zones', '마샬 구간 이름만'], ['drs', 'DRS만'], ['user', '사용자 편집 전부']]) { const o = el('option', null, t); o.value = v; reset.append(o); }
     reset.onchange = async () => {
       const part = reset.value; reset.value = ''; if (!part) return;
       if (!confirm('저장된 값을 되돌립니다 (되돌리기로 취소할 수 없음). 계속할까요?')) return;

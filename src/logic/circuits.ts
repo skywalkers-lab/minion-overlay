@@ -8,6 +8,7 @@
  * - learned: 게임 텔레메트리로 배운 값 (중심선 월드 좌표를 랩 거리 칸마다, 피트레인, 섹터 경계, 마샬 구간 시작). 자동으로 갱신된다
  * - auto: learned 중심선의 곡률로 찾은 코너 후보 (추정, 공식 번호가 아님). 다시 계산될 수 있다
  * - preset: 공식 서킷 지도에서 읽은 기본 코너·직선 모드 구간 (circuitPresets.ts). 사용자 값이 없을 때 자동 후보보다 먼저
+ * - directions: 트랙별 공식 코너 번호·방향 데이터 (cornerDirections.ts). 기본 코너(지도·자동)에 번호·방향을 입힌다
  * - user: 사용자가 편집기에서 확정한 값 (코너 목록, 지도 표시, 헤일로, 마샬 구간 이름, DRS 구간). 자동 갱신·업데이트가 건드리지 않는다
  * 저장: <assets>/circuits/<trackId>.json (설정 묶음 파일 백업에도 들어간다).
  */
@@ -16,6 +17,8 @@ import path from 'node:path';
 import { trackInfo } from '../shared/tracks.ts';
 import { sanitizeStyle, type TrackStyle } from './trackStyle.ts';
 import { alignPresetShift, presetCorners, presetOf, presetZones } from './circuitPresets.ts';
+import { applyDirectionSet, type AppliedDirections, type CornerDirectionSet } from './cornerDirections.ts';
+import { isDirectionKey, resolveDirectionSet } from './cornerDirectionDb.ts';
 
 export type CornerDir = 'LEFT' | 'RIGHT' | 'LEFT_RIGHT' | 'RIGHT_LEFT' | 'STRAIGHT' | 'CUSTOM' | 'UNKNOWN';
 export const CORNER_DIRS: CornerDir[] = ['LEFT', 'RIGHT', 'LEFT_RIGHT', 'RIGHT_LEFT', 'STRAIGHT', 'CUSTOM', 'UNKNOWN'];
@@ -70,6 +73,11 @@ export interface CircuitUser {
   drs: DrsZone[];
   /** /tracker/ 전체 화면: 지도(1000 상자)를 배경 그림 위에 맞춘 값. x,y = 지도 가운데가 놓일 화면 px(1920×1080), scale = 화면 px/지도 단위, rot = 도, mirror = 좌우 뒤집기. null = 기본 배치 */
   tracker?: TrackerCalib | null;
+  /**
+   * 코너 방향 데이터 사용자 지정 매핑 (cornerDirections.ts 데이터 키). 없으면 트랙 ID 기준 기본, null이면 쓰지 않음.
+   * 트랙 ID가 확인되지 않은 서킷(세팡 모드)이나 게임 번호가 다른 서킷에서 고른다
+   */
+  directionSet?: string | null;
   /** 지도 좌표 판. 2 = 화면 y = 월드 z (2026-12-18). 없으면 예전(y = -z)에 맞춘 회전·뒤집기라 읽을 때 바꾼다 */
   frame?: 2;
   updatedAt: string | null;
@@ -238,7 +246,7 @@ export function sanitizeUser(raw: unknown, L: number): { user: CircuitUser; issu
     return [{ id: typeof z.id === 'string' ? z.id.slice(0, 20) : `drs${i + 1}`, start: z.start, end: z.end, detection: ok(z.detection) ? z.detection : null }];
   }) : [];
   if (corners) issues.push(...validateCorners(corners, L));
-  return { user: { corners, style: sanitizeStyle(r.style, true), zones, drs, tracker: sanitizeTracker(r.tracker), ...(r.frame === 2 ? { frame: 2 as const } : {}), updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt.slice(0, 40) : null }, issues };
+  return { user: { corners, style: sanitizeStyle(r.style, true), zones, drs, tracker: sanitizeTracker(r.tracker), ...(r.directionSet === null ? { directionSet: null } : isDirectionKey(r.directionSet) ? { directionSet: r.directionSet } : {}), ...(r.frame === 2 ? { frame: 2 as const } : {}), updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt.slice(0, 40) : null }, issues };
 }
 
 function sanitizeLearned(raw: unknown): LearnedTrack | null {
@@ -316,10 +324,31 @@ export class CircuitRegistry {
   setAuto(trackId: number, corners: CornerDef[]): void { this.autoCorners.set(trackId, corners); }
   auto(trackId: number): CornerDef[] { return this.autoCorners.get(trackId) ?? []; }
 
-  /** 트랙맵·헤일로가 쓰는 코너: 사용자 목록 > 공식 지도 기본값 > 자동 후보 */
+  /** 트랙맵·헤일로·코너 표시기·황색기 위치 이름이 쓰는 코너: 사용자 목록 > 기본 코너(공식 지도 > 자동 후보, 방향 데이터를 입힘) */
   corners(trackId: number): CornerDef[] {
     const u = this.circuits.get(trackId)?.user.corners;
-    return u ?? this.preset(trackId) ?? this.auto(trackId);
+    return u ?? this.defaults(trackId).corners;
+  }
+
+  /** 이 서킷에 쓰는 코너 방향 데이터 (사용자 지정 매핑 > 트랙 ID 기준) */
+  directionSet(trackId: number): CornerDirectionSet | null {
+    return resolveDirectionSet(trackId, this.circuits.get(trackId)?.user.directionSet);
+  }
+
+  private defaultsCache = new Map<number, { base: CornerDef[]; set: CornerDirectionSet | null; v: AppliedDirections }>();
+
+  /**
+   * 기본 코너 = 사용자 목록이 없을 때 쓰는 것 (편집기의 '기본값으로' 대상): 공식 지도 기본값, 없으면 곡률 자동 후보에
+   * 트랙별 코너 번호·방향 데이터를 입힌 것. auto를 주면 그 자동 후보로 계산한다 (편집기)
+   */
+  defaults(trackId: number, auto?: CornerDef[]): AppliedDirections {
+    const base = this.preset(trackId) ?? auto ?? this.auto(trackId);
+    const set = this.directionSet(trackId);
+    const hit = this.defaultsCache.get(trackId);
+    if (hit && hit.base === base && hit.set === set) return hit.v;
+    const v = applyDirectionSet(base, set);
+    this.defaultsCache.set(trackId, { base, set, v });
+    return v;
   }
 
   private presetCache = new Map<number, { key: string; shift: number; corners: CornerDef[]; zones: DrsZone[] }>();

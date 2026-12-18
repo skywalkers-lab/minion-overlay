@@ -9,6 +9,7 @@ import { TrackMapDirector, TRACK_MAP } from './trackMap.ts';
 import { TrackSituationEngine, type Situation, type ZoneFlagState } from './trackSituation.ts';
 import { TRACK_STYLE, effectiveStyle } from './trackStyle.ts';
 import { presetOf } from './circuitPresets.ts';
+import { defaultDirectionSet, directionSetList } from './cornerDirectionDb.ts';
 
 export interface CircuitSummary {
   trackId: number; id: string; name: string; layout: string; trackLength: number;
@@ -80,17 +81,32 @@ export function circuitDetail(reg: CircuitRegistry, trackId: number, live: RaceS
   const zones = starts.map((z, i) => ({ index: z.index, start: Math.round(z.start), end: Math.round(starts[(i + 1) % starts.length]!.start) }));
   const pit: { x: number; y: number; d: number }[] = [];
   if (g && c.learned) for (let i = 0; i < c.learned.bins; i++) if (c.learned.pn[i]! >= 3) pit.push({ ...g.map(c.learned.px[i]! / c.learned.pn[i]!, c.learned.pz[i]! / c.learned.pn[i]!), d: Math.round(((i + 0.5) * c.trackLength) / c.learned.bins) });
-  // 편집기 기본 목록: 공식 지도 기본값이 있으면 그것, 없으면 곡률 자동 후보
+  // 편집기 기본 목록: 공식 지도 기본값이 있으면 그것, 없으면 곡률 자동 후보. 트랙별 코너 번호·방향 데이터를 입힌 값
   const preset = reg.preset(trackId);
-  const base = preset ?? auto;
+  const applied = reg.defaults(trackId, auto);
+  const base = applied.corners;
   const effective = c.user.corners ?? base;
+  const set = reg.directionSet(trackId);
+  const dirIssues: Issue[] = [];
+  if (set && applied.mode === 'mismatch' && applied.count) dirIssues.push({ level: 'warn', message: `자동 후보 ${applied.count.have}개, ${set.nameKo} 데이터 ${applied.count.want}개라 번호·방향 데이터를 입히지 않았습니다 (코너를 고치면 그대로 씁니다)` });
+  if (set && applied.unknown.length) dirIssues.push({ level: 'warn', message: `방향 데이터에 없는 번호: ${applied.unknown.map((n) => `T${n}`).join(', ')}` });
+  if (set && c.user.corners) {
+    const diff = c.user.corners.filter((x) => { const d = set.turns.find(([n]) => n === x.number) ?? set.supplemental.find(([n]) => n === x.number); return d && (x.dir === 'LEFT' || x.dir === 'RIGHT') && x.dir !== (d[1] === 'L' ? 'LEFT' : 'RIGHT'); });
+    if (diff.length) dirIssues.push({ level: 'warn', message: `사용자 방향이 ${set.nameKo} 데이터와 다름: ${diff.map((x) => `T${x.number}`).join(', ')} (사용자 값이 먼저)` });
+  }
   return {
     trackId: c.trackId, id: c.id, name: c.name, layout: c.layout, game: c.game, trackLength: c.trackLength, dataVersion: c.dataVersion, source: c.source,
     learned: Math.round(filled(c) * 100) / 100, ready: !!g, live: live?.session?.trackId === trackId,
     center: g ? g.pts.map((p, i) => ({ x: p.x, y: p.y, d: Math.round(((i + 0.5) * c.trackLength) / TRACK_MAP.bins) })) : null,
     pit, sectors: [c.learned?.sector2 ?? null, c.learned?.sector3 ?? null], zones,
     autoCorners: base, presetMap: preset ? presetOf(trackId)?.map ?? null : null, presetShiftM: preset ? Math.round((reg.presetShift(trackId) ?? 0) * c.trackLength) : null, user: c.user, globalStyle: TRACK_STYLE, style: effectiveStyle(c.user.style),
-    issues: validateCorners(effective, c.trackLength),
+    issues: [...validateCorners(effective, c.trackLength), ...dirIssues],
+    directions: {
+      key: set?.key ?? null, name: set?.nameKo ?? null, verification: set?.verification ?? null, note: set?.note ?? null,
+      pick: c.user.directionSet === undefined ? 'default' : c.user.directionSet ?? 'none',
+      defaultKey: defaultDirectionSet(trackId)?.key ?? null, mode: applied.mode, changed: applied.changed,
+      sets: directionSetList(),
+    },
   };
 }
 
