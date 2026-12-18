@@ -1811,7 +1811,7 @@ let tmCur = null;
 /** 트랙맵: 그리기는 공용 모듈(/shared/trackmap-draw.js, 서킷 편집기 미리보기와 같은 코드). 여기서는 등장·퇴장만 */
 function renderTrackMap(m) {
   const layer = $('trackMap');
-  if (tmCur && !m) { const old = tmCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 520); tmCur = null; }
+  if (tmCur && !m) { const old = tmCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); tmCur = null; }
   if (!m || !window.MinionTrackMap) return;
   if (!tmCur) {
     const root = el('div', 'tm');

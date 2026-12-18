@@ -1281,8 +1281,13 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
    1000×1000 칸, 트랙 800×800: 흰 테두리 20 + 안쪽 비움 31 (두 줄 윤곽), 빨간 출발선 10×70, 차 점은 흰 테두리.
    화면 오른쪽 위 340px, 반투명 남색 바탕. 등장·퇴장은 VymaxCore 공통 0.5초 */
 .tm-layer { position: absolute; left: 1460px; top: 190px; width: 385px; height: 255px; } /* 2026 아부다비 실측: F1 TV 로고 아래 x 1460–1845, y 190–445 */
-.tm-layer > .tm { position: absolute; inset: 0; animation: bf-in 500ms linear both; }
-.tm-layer > .tm.leaving { animation: bf-out 500ms linear both; }
+/* 등장·퇴장 (2026 아부다비 1898.9s·1920.1s 60fps 실측): 크기·위치 변화 없이 투명도만.
+   들어올 때 15프레임(250ms), 처음엔 느리게 차오르다 뒤에서 빨라진다. 나갈 때 선이 먼저 7프레임(120ms)에 사라지고 점·이름표가 3프레임 늦게(170ms) 사라진다 */
+.tm-layer > .tm { position: absolute; inset: 0; animation: tm-in 250ms cubic-bezier(.6, 0, .8, .6) both; }
+.tm-layer > .tm.leaving { animation: tm-out 170ms linear both; }
+.tm-layer > .tm.leaving :is(.tmx-line, .tmx-line-in, .tmx-shadow-line) { animation: tm-out 120ms linear both; }
+@keyframes tm-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tm-out { from { opacity: 1; } to { opacity: 0; } }
 .tm-layer > .tm .tmx { filter: drop-shadow(0 0 1px rgba(0,0,0,.4)); } /* 회색 원 배경 없음 (사용자 2026-12-12). 그리기는 /shared/trackmap.css */
 
 /* 공용 움직이는 배경 (motion-bg.js, Background_Animation.mp4 실측). 패널 바탕 위, 글자 아래에 흰 사선 무늬를 약 7%로 깐다 */
