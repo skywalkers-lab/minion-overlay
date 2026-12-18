@@ -447,10 +447,10 @@ function setTowerVisible(on, rowCount) {
   if (on) {
     towerIntro(tower, rowCount);
   } else {
-    // 04 exit: 행이 위로 빠짐 → 빈 패널과 시계·LAP 줄이 말려 올라감 (f0068–0128 ≈ 1.0s). F1 로고 칸은 남긴다
+    // 04 exit: 행이 위로 빠짐 → 빈 패널이 말려 올라감 (f0068–0128 ≈ 1.0s) → 헤더 칸이 250ms에 사라지고 F1 로고만 남음
     tower.classList.add('outro');
-    towerGoneAt = performance.now() + 1000;
-    towerTimer = setTimeout(() => { tower.classList.remove('outro'); if (!towerShown) tower.classList.add('head-only'); }, 1000);
+    towerGoneAt = performance.now() + 1250;
+    towerTimer = setTimeout(() => { tower.classList.remove('outro'); if (!towerShown) tower.classList.add('head-only'); }, 1250);
   }
 }
 let towerGoneAt = 0;

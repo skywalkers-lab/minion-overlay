@@ -264,12 +264,42 @@ body.has-brand-logo .brand-fallback { display: none; }
 /* 시계까지 떠 있으면 헤더 대기 프레임은 건너뛰고 패널 드롭부터 (레이스 48f, 퀄리 52f) */
 .tower.intro.keep-head { --t0: calc(48 * var(--f)); }
 .tower.intro.keep-head.q-intro { --t0: calc(52 * var(--f)); }
-/* 로고만 떠 있으면(사용자 요청 2026-12-18) 로고 칸은 그대로 두고 시계·LAP 줄이 열리는 28f부터 (AE 데모 순서: 제목 줄 28f → 패널 48f) */
-.tower.intro.from-logo { --t0: calc(28 * var(--f)); }
-.tower.intro.from-logo .brand, .tower.intro.from-logo .brand::before { animation: none; }
-.tower.intro.from-logo .brand::after { display: none; }
-/* 순위표가 없을 때: F1 로고 칸만 */
+/* 로고만 → 헤더 칸 (2025 브라질 P2 2155.4–2155.95s 60fps 실측, 리플레이 뒤 순위표 복귀. f0 = 사선 빛줄기가 처음 보인 프레임)
+   f0–13  왼쪽 아래에서 '/' 모양 사선 경계가 오른쪽으로 쓸고 지나가며 시계 글자(아래 줄)부터, f4–17 FIA 글자가 드러남. 바탕은 아직 투명
+   f12–33 어두운 칸: 처음엔 왼쪽 아래에서 반투명한 가는 사선 띠(평행사변형, 양옆이 '/')로 비치다가 f20에 진해지고, 양옆 사선이
+          점점 서서 곧은 직사각형이 됨. 사선 폭(위아래 끝의 가로 어긋남) f14 ≈180 → f20 ≈80 → f24 ≈30 → f28 ≈12 → f33 0px.
+          칸 바깥으로는 나가지 않음 (왼쪽 위·오른쪽 아래 모서리가 깎였다가 채워지는 모양)
+   F1 로고는 처음부터 끝까지 제자리. 칸이 다 펴진 뒤 약 3f에 패널이 내려옴 (레이스 48f → 35f, 퀄리 52f → 36f) */
+.tower.intro.from-logo { --t0: calc(13 * var(--f)); }
+.tower.intro.from-logo.q-intro { --t0: calc(16 * var(--f)); }
+.tower.intro.from-logo .brand { animation: none; }
+.tower.intro.from-logo .brand::before { display: none; }
+.tower.intro.from-logo .brand, .tower.intro.from-logo .lap { background: transparent; border-top-color: transparent; }
+.tower.intro.from-logo .brand::after, .tower.intro.from-logo .lap::after { display: block; content: ''; position: absolute; inset: 0; z-index: 0; mix-blend-mode: normal; opacity: 1;
+  background: linear-gradient(180deg, #55545c 0, #45444b 14%, #36353d 50%, #2f2d36 100%);
+  /* 헤더 칸(로고 90px + 시계 44px = 134px)을 한 장의 평행사변형으로: 높이 y에서 왼쪽 끝 = hs·(1 − y/134), 오른쪽 끝 = 100% − hs·y/134 */
+  clip-path: polygon(var(--hs) 0, 100% 0, calc(100% - var(--hs) * .672) 100%, calc(var(--hs) * .328) 100%);
+  animation: hd-plate calc(21 * var(--f)) linear both; animation-delay: calc(12 * var(--f)); }
+.tower.intro.from-logo .lap::after { top: -2px; height: auto; background: linear-gradient(180deg, #282530, #22202b); border-top: 2px solid #4b4a52;
+  clip-path: polygon(calc(var(--hs) * .328) 0, calc(100% - var(--hs) * .672) 0, calc(100% - var(--hs)) 100%, 0 100%); }
+.tower.intro.from-logo .mbg { visibility: hidden; } /* 움직이는 무늬(9%)는 투명 바탕 위에서 회색 칸으로 보여서 칸이 다 펴진 뒤에 붙인다 */
+.tower.intro.from-logo .lap > :not(.mbg) { z-index: 1; }
+.tower.intro.from-logo .lap { --sl: 50px; animation: hd-wipe calc(13 * var(--f)) cubic-bezier(.3, .3, .6, 1) both; }
+.tower.intro.from-logo .brand-fia { --sl: 26px; animation: hd-wipe calc(13 * var(--f)) cubic-bezier(.3, .3, .6, 1) both; animation-delay: calc(4 * var(--f)); }
+@keyframes hd-wipe { from { clip-path: polygon(calc(0px - var(--sl)) -4px, 0 -4px, calc(0px - var(--sl)) 100%, calc(0px - var(--sl)) 100%); }
+  to { clip-path: polygon(calc(0px - var(--sl)) -4px, calc(100% + var(--sl)) -4px, 100% 100%, calc(0px - var(--sl)) 100%); } }
+@property --hs { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes hd-plate {
+  0% { --hs: 245px; opacity: .35; }
+  10% { --hs: 180px; opacity: .5; }
+  38% { --hs: 80px; opacity: 1; }
+  57% { --hs: 30px; opacity: 1; }
+  76% { --hs: 12px; opacity: 1; }
+  100% { --hs: 0px; opacity: 1; } }
+/* 순위표가 없을 때: 바탕 없는 F1 로고만 (브라질 P2 리플레이 앞뒤 실측: FIA 줄·칸 바탕도 없음) */
 .tower.head-only > :not(.brand) { display: none; }
+.tower.head-only .brand { background: transparent; }
+.tower.head-only .brand > .mbg, .tower.head-only .brand-fia { visibility: hidden; }
 .tower.intro.q-intro .rows { animation-duration: calc(16 * var(--f)); animation-delay: calc(52 * var(--f) - var(--t0, 0ms)); }
 /* 퀄리: 빨간 두 줄은 패널이 다 내려온 뒤 위에서 아래로 자라고(f64–76, 아래 끝 사선) 이어서 위에서부터 걷힌다(f76–96, 꼬리가 바닥에 잠깐 남음) */
 @property --bb { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -296,9 +326,15 @@ body.has-brand-logo .brand-fallback { display: none; }
 /* 타워 퇴장 (88f): 행 내용이 위로 스크롤되며 빠짐 → 빈 패널이 위로 말려 올라감 → 헤더가 사선으로 잘려 사라짐 */
 .tower.outro .row > * { animation: tw-scroll-out 400ms ease-in both; animation-delay: calc(var(--n, 20) * 10ms - var(--i, 0) * 10ms); }
 @keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
-.tower.outro .rows, .tower.outro .status, .tower.outro .mode-title, .tower.outro .lap { animation: tw-roll-up 470ms cubic-bezier(.6, 0, .3, 1) both; animation-delay: 530ms; }
+.tower.outro .rows, .tower.outro .status, .tower.outro .mode-title { animation: tw-roll-up 470ms cubic-bezier(.6, 0, .3, 1) both; animation-delay: 530ms; }
 @keyframes tw-roll-up { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
-/* 04 exit 실측에서는 헤더도 f144–156에 사선으로 빠지지만, 사용자 요청(2026-12-18)으로 F1 로고 헤더는 늘 남긴다. tw-diag-out은 쓰지 않음 */
+/* 헤더 칸(바탕·FIA·시계)은 목록이 걷힌 뒤 투명도로 사라지고 F1 로고만 남는다 (브라질 P2 2119.3–2119.6s: 리플레이 전환 때 로고만 남기고 15f에 사라짐).
+   04 exit의 헤더 사선 와이프(f144–156)는 로고까지 지우므로 쓰지 않음 */
+.tower.outro .brand { background: transparent; }
+.tower.outro .brand::after { display: block; content: ''; position: absolute; inset: 0; z-index: 0;
+  background: linear-gradient(180deg, #55545c 0, #45444b 14%, #36353d 50%, #2f2d36 100%); animation: fade-out 250ms linear 1000ms both; }
+.tower.outro .brand-fia, .tower.outro .lap { animation: fade-out 250ms linear 1000ms both; }
+.tower.outro .brand > .mbg { visibility: hidden; }
 @keyframes tw-diag-out { from { clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%); } to { clip-path: polygon(0 100%, 0 100%, -40% 100%, 0 100%); } }
 
 .conn { position: fixed; right: 8px; bottom: 8px; font: 12px sans-serif; color: #fff; background: rgba(200,0,0,.8); padding: 2px 6px; border-radius: 3px; }
