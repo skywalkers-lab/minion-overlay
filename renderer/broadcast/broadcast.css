@@ -1565,15 +1565,21 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .hk-turn.named .dist { top: 553px; }
 .hk-turn .dist { position: absolute; left: 634px; top: 530px; transform: translate(-50%, -50%) rotate(-12deg); font: 700 17px 'Display', sans-serif; color: rgba(255,255,255,.8); white-space: nowrap; }
 
-/* ───────── 코너 표시기 (사용자 2026-12-12 화면 녹화): 연회색 'TURN' (Display) + 큰 번호 (KH Interference 굵게), 바탕 없음 */
-.cl-layer { position: absolute; right: 360px; top: 984px; }
-.cl { display: flex; align-items: flex-end; gap: 9px; color: rgba(232, 230, 236, .92); text-shadow: 0 0 6px rgba(0,0,0,.35); white-space: nowrap; animation: cl-in 100ms linear both; }
-.cl .w { font-family: 'Display', sans-serif; font-weight: 400; font-size: 27px; line-height: 27px; letter-spacing: .03em; -webkit-text-stroke: .9px currentColor; }
-.cl .n { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 64px; line-height: 46px; text-shadow: none; } /* KH Interference Bold (사용자 2026-12-12) */
-.cl.leaving { animation: cl-out 120ms linear both; }
-/* 닦아내기 상자는 글자보다 넉넉히 (inset 0이면 줄 높이 밖으로 나온 큰 숫자 위아래가 잘렸다, 사용자 2026-12-12) */
-@keyframes cl-in { from { clip-path: inset(-40px 100% -40px -20px); opacity: .6; } to { clip-path: inset(-40px -40px -40px -20px); opacity: 1; } }
-@keyframes cl-out { from { clip-path: inset(-40px -40px -40px -20px); } to { clip-path: inset(-40px 100% -40px -20px); } }
+/* ───────── 코너 표시기 'TURN n' (중계 실측: 상파울루 P2 1980s 'TURN 5', 아부다비 레이스 'TURN 6' 60fps, 둘 다 같은 자리)
+   글자 가장자리(50%): TURN x 1654.5–1730.5 · y 991–1009 (대문자 높이 19), 번호 x 1742–1767 · y 982–1017 (높이 36).
+   번호는 TURN 대문자 가운데에 세로 가운데 맞춤 (위로 9, 아래로 8 튀어나옴), TURN–번호 사이 11px. 흰색, 바탕 없음. TURN은 F1 Display Regular(획 두께 맞춤용 0.3px 테두리).
+   등장: 가운데(x≈1711)로 모여 있던 TURN과 번호가 양옆으로 벌어지며 나타남 (TURN +28px, 번호 −20px → 0, 10프레임 ≈170ms, 빠르게 시작),
+   처음 2프레임에 불투명도 0.75→1. 퇴장은 그 반대로 모이다가 마지막 2프레임에 흐려지며 사라짐 (12프레임 ≈200ms). */
+.cl-layer { position: absolute; left: 1654px; top: 975px; }
+.cl { display: flex; align-items: center; gap: 5.4px; color: #f4f4f4; text-shadow: 0 0 4px rgba(0,0,0,.25); white-space: nowrap; }
+.cl .w { font-family: 'Display', sans-serif; font-weight: 400; font-size: 23px; line-height: 23px; letter-spacing: .6px; -webkit-text-stroke: .3px currentColor; animation: cl-w-in 170ms cubic-bezier(.15, .55, .7, 1) both; }
+.cl .n { font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 49px; line-height: 40px; margin-top: 8.4px; animation: cl-n-in 170ms cubic-bezier(.15, .55, .7, 1) both; } /* KH Interference Bold */
+.cl.leaving .w { animation: cl-w-out 200ms cubic-bezier(.3, 0, .85, .45) both; }
+.cl.leaving .n { animation: cl-n-out 200ms cubic-bezier(.3, 0, .85, .45) both; }
+@keyframes cl-w-in { from { transform: translateX(28px); opacity: .75; } 20% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes cl-n-in { from { transform: translateX(-20px); opacity: .75; } 20% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes cl-w-out { from { transform: none; opacity: 1; } 80% { opacity: 1; } to { transform: translateX(36px); opacity: .6; } }
+@keyframes cl-n-out { from { transform: none; opacity: 1; } 80% { opacity: 1; } to { transform: translateX(-26px); opacity: .6; } }
 /* 드라이버 카드 순위·레이스 스토리 NOW 실시간 갱신: 숫자가 위로 넘어가고 새 숫자가 아래에서 올라옴 */
 .did-plate > .did-pos { overflow: hidden; }
 .did-plate > .did-pos > span { grid-area: 1 / 1; }

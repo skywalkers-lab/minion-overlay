@@ -2164,12 +2164,12 @@ function renderDriverId(v) {
   didCur.lastV = v;
 }
 
-// ───────── 코너 표시기 (사용자 2026-12-12 화면 녹화): 'TURN' + KH 번호, 바탕 없음.
-// 들어올 때 왼→오 닦아내기 약 3f, 번호는 바로 바뀌고, 나갈 때 오→왼 닦아내기
+// ───────── 코너 표시기 (중계 실측, 모양·움직임은 broadcast.css .cl): 'TURN' + KH 번호, 바탕 없음.
+// 들어올 때 가운데에서 양옆으로 벌어지고, 번호는 바로 바뀌고, 나갈 때 가운데로 모이며 사라진다
 let clCur = null;
 function renderCorner(c) {
   const layer = $('cornerLabel');
-  if (clCur && !c) { const old = clCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 160); clCur = null; return; }
+  if (clCur && !c) { const old = clCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 200); clCur = null; return; }
   if (!c) return;
   if (!clCur) { const root = el('div', 'cl'); const n = el('b', 'n'); root.append(el('span', 'w', 'TURN'), n); layer.append(root); clCur = { el: root, n, num: null }; }
   if (clCur.num !== c.number) { clCur.num = c.number; clCur.n.textContent = String(c.number); }
