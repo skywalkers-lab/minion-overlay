@@ -668,6 +668,8 @@ body.has-speed-sponsor .h-spons { display: grid; }
 .h-turn.approach .n { opacity: .82; }
 .h-turn .n.swap { animation: hk-turn-swap 220ms cubic-bezier(.2, .7, .2, 1) both; }
 .h-turn .dist { font: 700 12px 'Display', sans-serif; opacity: .8; }
+.h-turn .nm { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; font: 700 12px 'Display', sans-serif; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.h-turn .nm:empty, .h-turn:not(.on) .nm { display: none; }
 .h-gears { position: absolute; left: 0; top: 12px; animation: lt-fade 270ms both; animation-delay: 1000ms; }
 .h-gears .g { position: absolute; transform: translate(-50%, -50%); font-family: 'Position', 'Display', sans-serif; font-weight: 700; font-size: 22px; color: rgba(200,206,218,.75); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .h-gears .g.on { color: #fff; transform: translate(-50%, -50%) scale(1.35); }
@@ -1557,6 +1559,10 @@ body.has-timing-sponsor .did-tag { display: flex; }
 .hk-turn.approach .n { opacity: .82; }
 .hk-turn.nodir .ar { visibility: hidden; }
 .hk-turn.combo .ar { filter: drop-shadow(10px 0 0 rgba(255,255,255,.45)); }
+/* 코너 이름 (번호 아래, 같은 기울기). 이름이 있으면 남은 거리는 한 줄 아래로 */
+.hk-turn .nm { position: absolute; left: 636px; top: 531px; transform: translate(-50%, -50%) rotate(-12deg); font: 700 17px 'Display', sans-serif; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.hk-turn .nm:empty { display: none; }
+.hk-turn.named .dist { top: 553px; }
 .hk-turn .dist { position: absolute; left: 634px; top: 530px; transform: translate(-50%, -50%) rotate(-12deg); font: 700 17px 'Display', sans-serif; color: rgba(255,255,255,.8); white-space: nowrap; }
 
 /* ───────── 코너 표시기 (사용자 2026-12-12 화면 녹화): 연회색 'TURN' (Display) + 큰 번호 (KH Interference 굵게), 바탕 없음 */

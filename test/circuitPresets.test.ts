@@ -13,15 +13,20 @@ const fixture = (name: string): CircuitFile => {
   return circuit!;
 };
 
-/** 배운 중심선에서 정점 근처 진행 방향 변화의 부호 (+ = 오른쪽) */
-function worldDir(c: CircuitFile, apex: number): 'LEFT' | 'RIGHT' {
+/**
+ * 배운 중심선에서 정점 ±2칸(약 ±30m) 안에 그 방향으로 꺾이는 칸(1.5° 넘게, 완만한 스즈카 T7도)이 있는지.
+ * 붙은 시케인(스즈카 16–17)은 지도 정점이 한 칸쯤 어긋나 한 점의 부호로는 판정할 수 없다
+ */
+function worldHas(c: CircuitFile, apex: number, dir: string): boolean {
   const o = c.learned!, N = o.bins;
   const X = o.sx.map((v, i) => v / Math.max(1, o.n[i]!)), Z = o.sz.map((v, i) => v / Math.max(1, o.n[i]!));
   const h = X.map((_, i) => Math.atan2(Z[(i + 1) % N]! - Z[i]!, X[(i + 1) % N]! - X[i]!));
   const i0 = Math.floor((apex / c.trackLength) * N);
-  let s = 0;
-  for (let k = -3; k <= 3; k++) { const i = (i0 + k + N) % N; let d = h[(i + 1) % N]! - h[i]!; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; s += d; }
-  return s > 0 ? 'RIGHT' : 'LEFT';
+  for (let k = -2; k <= 2; k++) {
+    const i = (i0 + k + N) % N; let d = h[(i + 1) % N]! - h[i]!; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    if (Math.abs(d) > 1.5 * Math.PI / 180 && (d > 0 ? 'RIGHT' : 'LEFT') === dir) return true;
+  }
+  return false;
 }
 
 test('공식 지도 기본값: 25개 서킷 모두 번호가 주행 순서대로, 구간이 트랙 안, 겹침 없음', () => {
@@ -51,7 +56,8 @@ test('공식 지도 기본값: 스즈카·상하이 배운 트랙에 맞추면 �
     assert.deepEqual(cs.map((x) => x.number), Array.from({ length: n }, (_, i) => String(i + 1)));
     const shiftM = reg.presetShift(c.trackId)! * c.trackLength;
     assert.ok(shiftM >= lo && shiftM <= hi, `${name} 출발선 차이 ${shiftM.toFixed(1)}m`);
-    for (const x of cs) assert.equal(x.dir, worldDir(c, x.apex), `${name} T${x.number}`);
+    // 방향은 코너 방향 데이터 값 (지도에서 읽은 방향보다 먼저). 실제 배운 곡률에도 그 방향 꺾임이 정점 근처에 있다
+    for (const x of cs) assert.ok(worldHas(c, x.apex, x.dir), `${name} T${x.number} ${x.dir}`);
     // 곡률 자동 감지도 같은 방향 규칙 (T1 오른쪽)
     const auto = new TrackMapDirector(reg).detectCorners(c.learned!, c.trackLength)!;
     assert.equal(auto[0]!.dir, 'RIGHT', `${name} 자동 T1`);
