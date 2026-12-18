@@ -163,7 +163,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
    * POST /api/circuits/import[?dry=1]  가져오기 (하나 또는 { circuits: [...] }). dry=1이면 검증만
    * GET  /api/circuits/<id>            편집기 데이터 (중심선·피트·섹터·마샬 구간·자동/사용자 코너·검증)
    * PUT  /api/circuits/<id>            사용자 값 저장 { user }. 오류가 있으면 저장하지 않음
-   * DELETE /api/circuits/<id>?part=    user|corners|style|zones|drs|learned 되돌리기
+   * DELETE /api/circuits/<id>?part=    user|corners|style|zones|drs|directions|learned 되돌리기 (directions = 코너 방향 데이터 매핑을 트랙 ID 기준으로)
    * POST /api/circuits/<id>/preview    편집 중인 값으로 미리보기 (저장 안 함)
    * GET  /api/circuits/<id>/export     하나 내보내기
    */
@@ -230,7 +230,8 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
         if (part === 'style') u.style = {};
         if (part === 'zones') u.zones = {};
         if (part === 'drs') u.drs = [];
-        if (!['user', 'corners', 'style', 'zones', 'drs'].includes(part)) return json(res, 400, { error: '알 수 없는 항목' });
+        if (part === 'directions') delete u.directionSet;
+        if (!['user', 'corners', 'style', 'zones', 'drs', 'directions'].includes(part)) return json(res, 400, { error: '알 수 없는 항목' });
         reg.setUser(trackId, u);
       }
       engine.touch();

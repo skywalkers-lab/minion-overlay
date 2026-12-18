@@ -8,3 +8,5 @@ assets/local/
 # 데스크톱 앱 빌드 결과
 app-dist/
 dist/
+.trackmaps-work/
+__pycache__/

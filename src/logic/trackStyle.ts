@@ -29,6 +29,10 @@ export interface TrackStyle {
   /** 비추는 차 강조: ring = 흰 테두리 + 크게 / glow = 제한된 빛 / grow = 크게만 */
   highlight: 'ring' | 'glow' | 'grow';
   showCorners: boolean;
+  /** 트랙맵 코너 번호 옆에 코너 이름 (이름이 여러 코너를 덮으면 처음 코너에 한 번) */
+  showCornerNames: boolean;
+  /** 코너 이름 언어 (트랙맵·헤일로): en = 원어 / ko = 한국어 음역 */
+  cornerNameLang: 'en' | 'ko';
   /** 곡률로 찾은 자동 후보 번호도 지도에 (꺼 두면 사용자가 확정한 코너만. 서킷 가이드 모드는 늘 표시) */
   showAutoCorners: boolean;
   cornerSize: number;
@@ -49,6 +53,8 @@ export interface TrackStyle {
   haloTransition: boolean;
   haloShowNext: boolean;
   haloShowDistance: boolean;
+  /** 헤일로 TURN 칸 아래 코너 이름 (이름이 없는 코너는 TURN N만) */
+  haloCornerName: boolean;
   // 마샬 구간·레이스 통제
   showMarshalZones: boolean;
   showLocalYellowFlags: boolean;
@@ -75,9 +81,9 @@ export const TRACK_STYLE_DEFAULT: TrackStyle = {
   // 2026-12-17 실측 (2026 아부다비·2025 호주 중계): 크기는 모두 화면 px (지도 크기와 무관)
   lineWidth: 11, lineStyle: 'double', lineColor: '#f8f8f8', lineOpacity: 1, showPit: false, pitColor: '#8b8f9c',
   markerSize: 15, labels: 'priority', labelSize: 24, highlight: 'ring',
-  showCorners: true, showAutoCorners: false, cornerSize: 13, showSectors: false, showDrs: false, showDirection: false,
+  showCorners: true, showCornerNames: false, cornerNameLang: 'en', showAutoCorners: false, cornerSize: 13, showSectors: false, showDrs: false, showDirection: false,
   labelCollision: 'avoid', interpolationMs: 120, reveal: 'draw',
-  haloCorner: true, haloPreviewM: 200, haloIcon: 'arrow', haloTransition: true, haloShowNext: true, haloShowDistance: false,
+  haloCorner: true, haloPreviewM: 200, haloIcon: 'arrow', haloTransition: true, haloShowNext: true, haloShowDistance: false, haloCornerName: true,
   showMarshalZones: true, showLocalYellowFlags: true, showBlueFlags: false, showGreenFlagTransition: true,
   showIncidentMarkers: true, showEstimatedIncidents: false, showFlagLocationLabels: false, towerYellowText: 'location',
   showSafetyCarStatus: true, showVirtualSafetyCarStatus: true,
@@ -110,6 +116,8 @@ export const TRACK_STYLE_FIELDS: StyleField[] = [
   { key: 'interpolationMs', label: '차 움직임 보간 (ms)', kind: 'num', min: 0, max: 400, step: 10, group: 'map' },
   { key: 'reveal', label: '등장 모션', kind: 'pick', group: 'map', options: [['draw', '선 그리기'], ['fade', '페이드'], ['none', '없음']] },
   { key: 'showCorners', label: '코너 번호 표시', kind: 'bool', group: 'map' },
+  { key: 'showCornerNames', label: '코너 이름 표시 (이름 있는 코너만)', kind: 'bool', group: 'map' },
+  { key: 'cornerNameLang', label: '코너 이름 언어 (트랙맵·헤일로)', kind: 'pick', group: 'map', options: [['en', '원어 (SPOON CURVE)'], ['ko', '한국어 (스푼 커브)']] },
   { key: 'showAutoCorners', label: '자동 후보 코너 번호도 표시', kind: 'bool', group: 'map' },
   { key: 'cornerSize', label: '코너 번호 크기', kind: 'num', min: 8, max: 40, step: 1, group: 'map' },
   { key: 'showSectors', label: '섹터 경계 표시', kind: 'bool', group: 'map' },
@@ -121,6 +129,7 @@ export const TRACK_STYLE_FIELDS: StyleField[] = [
   { key: 'haloTransition', label: '코너 전환 애니메이션', kind: 'bool', group: 'halo' },
   { key: 'haloShowNext', label: '지금 코너가 끝나면 다음 코너 미리', kind: 'bool', group: 'halo' },
   { key: 'haloShowDistance', label: '다음 코너까지 남은 거리', kind: 'bool', group: 'halo' },
+  { key: 'haloCornerName', label: '코너 이름 (이름 없으면 TURN N만)', kind: 'bool', group: 'halo' },
   { key: 'showMarshalZones', label: '마샬 구간 상태 표시', kind: 'bool', group: 'flags' },
   { key: 'showLocalYellowFlags', label: '구간 황색기', kind: 'bool', group: 'flags' },
   { key: 'showBlueFlags', label: '구간 청색기', kind: 'bool', group: 'flags' },
