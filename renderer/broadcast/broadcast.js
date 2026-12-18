@@ -407,42 +407,48 @@ function renderStatus(s) {
 }
 
 // 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
+// 사용자 요청 2026-12-18 (실제 중계처럼): F1 로고 헤더(+ 시계·LAP)는 늘 떠 있고, 목록만 그 아래에서 생겨나고 걷힌다.
+// 목록이 없을 때는 .head-only로 헤더만 남긴다. 등장은 언제나 '헤더가 있는 채' 순서 (패널 드롭부터, 헤더 대기 프레임은 건너뜀)
 let towerShown = false, towerTimer = 0, lastTowerClock = null, lastTowerRows = 0;
+function towerIntro(tower, rowCount) {
+  tower.hidden = false;
+  tower.classList.remove('head-only');
+  const q = !!lastTowerClock;
+  tower.classList.toggle('q-intro', q);
+  tower.classList.add('intro', 'keep-head');
+  // 패널 높이: 빨간 띠가 끝까지 내려가는 거리, 행 내용이 아래에서 올라오는 거리
+  const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
+  tower.style.setProperty('--rows-h', `${h}px`);
+  towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head'), q ? 1700 : 1000);
+}
 function setTowerVisible(on, rowCount) {
   const tower = $('tower');
   const prevRows = lastTowerRows;
   lastTowerRows = rowCount;
-  // 퀄리 단계 사이 헤더만 → 목록이 생길 때 (카타르 Q2 11:17 → 10:52, 04_tower_quali와 같은 '헤더가 있는 채' 등장)
+  tower.hidden = false;
+  if (!towerShown && !tower.classList.contains('outro')) tower.classList.add('head-only');
+  // 퀄리 단계 사이 헤더만 → 목록이 생길 때 (카타르 Q2 11:17 → 10:52)
   if (on && towerShown && prevRows === 0 && rowCount > 0 && lastTowerClock) {
     clearTimeout(towerTimer);
     tower.style.setProperty('--n', rowCount);
     tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head');
     void tower.offsetWidth;
-    tower.classList.add('intro', 'q-intro', 'keep-head');
-    requestAnimationFrame(() => tower.style.setProperty('--rows-h', `${tower.querySelector('.rows')?.offsetHeight || rowCount * 39}px`));
-    towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head'), 2500);
+    towerIntro(tower, rowCount);
     return;
   }
   if (on === towerShown) return;
   towerShown = on;
   clearTimeout(towerTimer);
   tower.style.setProperty('--n', rowCount);
-  tower.classList.remove('intro', 'outro', 'keep-head');
+  tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head');
   void tower.offsetWidth;
   if (on) {
-    tower.hidden = false;
-    // 패널 높이: 빨간 띠가 끝까지 내려가는 거리, 행 내용이 아래에서 올라오는 거리
-    const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
-    tower.style.setProperty('--rows-h', `${h}px`);
-    // 퀄리·연습(시계가 있는 타워)은 카타르 실제 순서: 패널 드롭 → 빨간 줄 → 이름이 아래에서 섞인 채 올라와 제자리 → 순위 열 (140f)
-    const q = !!lastTowerClock;
-    tower.classList.toggle('q-intro', q);
-    tower.classList.add('intro');
-    towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro'), q ? 2500 : 1800); // 레이스: 마지막 순위 열이 102f에 자리잡음
+    towerIntro(tower, rowCount);
   } else {
+    // 04 exit: 행이 위로 빠짐 → 빈 패널이 말려 올라감 (f0068–0128 ≈ 1.0s). 헤더는 사선으로 지우지 않고 남긴다
     tower.classList.add('outro');
-    towerGoneAt = performance.now() + 1470;
-    towerTimer = setTimeout(() => { tower.hidden = true; tower.classList.remove('outro'); }, 1470);
+    towerGoneAt = performance.now() + 1000;
+    towerTimer = setTimeout(() => { tower.classList.remove('outro'); if (!towerShown) tower.classList.add('head-only'); }, 1000);
   }
 }
 let towerGoneAt = 0;

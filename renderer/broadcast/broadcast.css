@@ -233,42 +233,54 @@ body.has-brand-logo .brand-fallback { display: none; }
   mix-blend-mode: screen; animation: tw-cool calc(30 * var(--f)) linear both; }
 @keyframes tw-cool { 0%, 19% { opacity: 0; } 20%, 52% { opacity: 1; } 100% { opacity: 0; } }
 .tower.intro .brand::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; z-index: 3; background: #fff;
-  animation: tw-line calc(4 * var(--f)) linear both; animation-delay: calc(25 * var(--f)); }
+  animation: tw-line calc(4 * var(--f)) linear both; animation-delay: calc(25 * var(--f) - var(--t0, 0ms)); }
 @keyframes tw-line { from { transform: scaleX(0); } to { transform: none; } }
-.tower.intro .lap, .tower.intro .mode-title, .tower.intro .status { animation: tw-title calc(9 * var(--f)) var(--out) both; animation-delay: calc(28 * var(--f)); }
+.tower.intro .lap, .tower.intro .mode-title, .tower.intro .status { animation: tw-title calc(9 * var(--f)) var(--out) both; animation-delay: calc(28 * var(--f) - var(--t0, 0ms)); }
 @keyframes tw-title { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 .tower.intro .lap { position: relative; }
 .tower.intro .lap::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent);
-  animation: tw-uline calc(30 * var(--f)) linear both; animation-delay: calc(37 * var(--f)); }
+  animation: tw-uline calc(30 * var(--f)) linear both; animation-delay: calc(37 * var(--f) - var(--t0, 0ms)); }
 @keyframes tw-uline { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
-.tower.intro .rows { animation: tw-drop calc(20 * var(--f)) cubic-bezier(.45, 0, .4, 1) both; animation-delay: calc(48 * var(--f)); }
+.tower.intro .rows { animation: tw-drop calc(20 * var(--f)) cubic-bezier(.45, 0, .4, 1) both; animation-delay: calc(48 * var(--f) - var(--t0, 0ms)); }
 @keyframes tw-drop { from { clip-path: inset(0 -140px 100% 0); } to { clip-path: inset(0 -140px 0 0); } }
 .tower.intro .rows::before { content: ''; position: absolute; z-index: 6; left: 100px; top: 0; width: 49px; height: 100%; pointer-events: none;
   background: linear-gradient(90deg, #d0121b 0 23px, transparent 23px 26px, #d0121b 26px);
   clip-path: polygon(0 var(--bt), 100% calc(var(--bt) + 46px), 100% 100%, 0 100%);
-  animation: tw-band calc(37 * var(--f)) cubic-bezier(.3, .55, .35, 1) both; animation-delay: calc(55 * var(--f)); }
+  animation: tw-band calc(37 * var(--f)) cubic-bezier(.3, .55, .35, 1) both; animation-delay: calc(55 * var(--f) - var(--t0, 0ms)); }
 @keyframes tw-band { from { --bt: 0px; } to { --bt: var(--rows-h, 900px); } }
 .tower.intro .row { background-color: transparent; border-top-color: transparent; }
-.tower.intro .row.battle::before, .tower.intro .row.hl::after { animation: tw-reel calc(33 * var(--f)) var(--reel) both; animation-delay: calc(63 * var(--f)); }
+.tower.intro .row.battle::before, .tower.intro .row.hl::after { animation: tw-reel calc(33 * var(--f)) var(--reel) both; animation-delay: calc(63 * var(--f) - var(--t0, 0ms)); }
 .tower.intro .row > * { animation: tw-reel calc(33 * var(--f)) var(--reel) both; }
-.tower.intro .row > .val, .tower.intro .row > .tyre { animation-delay: calc(59 * var(--f)); }
-.tower.intro .row > .team, .tower.intro .row > .code { animation-delay: calc(63 * var(--f)); }
-.tower.intro .row > .pos { animation-duration: calc(35 * var(--f)); animation-delay: calc(67 * var(--f)); }
+.tower.intro .row > .val, .tower.intro .row > .tyre { animation-delay: calc(59 * var(--f) - var(--t0, 0ms)); }
+.tower.intro .row > .team, .tower.intro .row > .code { animation-delay: calc(63 * var(--f) - var(--t0, 0ms)); }
+.tower.intro .row > .pos { animation-duration: calc(35 * var(--f)); animation-delay: calc(67 * var(--f) - var(--t0, 0ms)); }
 @keyframes tw-reel { from { transform: translateY(var(--rows-h, 880px)); } to { transform: none; } }
-.tower.intro .row.p1 > .pos { animation: tw-reel calc(35 * var(--f)) var(--reel) both, p1-fill calc(102 * var(--f)) linear both; animation-delay: calc(67 * var(--f)), 0ms; }
+.tower.intro .row.p1 > .pos { animation: tw-reel calc(35 * var(--f)) var(--reel) both, p1-fill calc(102 * var(--f)) linear both; animation-delay: calc(67 * var(--f) - var(--t0, 0ms)), 0ms; }
 /* 퀄리 타워 등장 (04_tower_quali enter, 사용자 선택 2026-12-11: 실제 카타르 순서). 레이스는 위 AE 데모 방식 그대로.
    f52 패널이 위에서 내려옴(16f) → f64 빨간 두 줄(20f) → f84 이름이 아래에서 섞인 순서로 올라옴 → f100–124 제자리로 재정렬 → f116 순위 열 → f128–140 1위 빨강 */
 /* 헤더가 이미 떠 있는 채 목록만 등장 (퀄리 단계 사이 헤더만 → 목록, 카타르 Q2 10:52): 헤더는 그대로 두고 패널 드롭부터 */
 .tower.intro.keep-head .brand, .tower.intro.keep-head .brand::before, .tower.intro.keep-head .lap, .tower.intro.keep-head .mode-title, .tower.intro.keep-head .status { animation: none; }
 .tower.intro.keep-head .brand::after, .tower.intro.keep-head .lap::after { display: none; }
-.tower.intro.q-intro .rows { animation-duration: calc(16 * var(--f)); animation-delay: calc(52 * var(--f)); }
-.tower.intro.q-intro .rows::before { animation-duration: calc(20 * var(--f)); animation-delay: calc(64 * var(--f)); }
+/* 헤더가 늘 떠 있으니 헤더만 있는 대기 프레임은 건너뛰고 패널 드롭부터 (레이스 48f, 퀄리 52f) */
+.tower.intro.keep-head { --t0: calc(48 * var(--f)); }
+.tower.intro.keep-head.q-intro { --t0: calc(52 * var(--f)); }
+/* 목록이 없을 때: F1 로고 헤더(와 시계·LAP)만 */
+.tower.head-only > :not(.brand, .lap) { display: none; }
+.tower.intro.q-intro .rows { animation-duration: calc(16 * var(--f)); animation-delay: calc(52 * var(--f) - var(--t0, 0ms)); }
+/* 퀄리: 빨간 두 줄은 패널이 다 내려온 뒤 위에서 아래로 자라고(f64–76, 아래 끝 사선) 이어서 위에서부터 걷힌다(f76–96, 꼬리가 바닥에 잠깐 남음) */
+@property --bb { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.tower.intro.q-intro .rows::before { clip-path: polygon(0 var(--bt), 100% calc(var(--bt) + 46px), 100% var(--bb), 0 calc(var(--bb) - 46px));
+  animation: tw-band-q calc(32 * var(--f)) linear both; animation-delay: calc(64 * var(--f) - var(--t0, 0ms)); }
+@keyframes tw-band-q {
+  0% { --bt: 0px; --bb: 0px; animation-timing-function: cubic-bezier(.3, .5, .5, 1); }
+  37.5% { --bt: 0px; --bb: calc(var(--rows-h, 900px) + 46px); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  100% { --bt: calc(var(--rows-h, 900px) + 46px); --bb: calc(var(--rows-h, 900px) + 46px); } }
 .tower.intro.q-intro .row > *, .tower.intro.q-intro .row > .val, .tower.intro.q-intro .row > .tyre, .tower.intro.q-intro .row > .team, .tower.intro.q-intro .row > .code,
-.tower.intro.q-intro .row.battle::before, .tower.intro.q-intro .row.hl::after { animation: q-reel calc(40 * var(--f)) linear both; animation-delay: calc(84 * var(--f)); }
-.tower.intro.q-intro .row > .pos { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(116 * var(--f)); }
-.tower.intro.q-intro .row > .bdg { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(116 * var(--f)); } /* 실측: 오른쪽 P 열 f116 */
-.tower.intro.q-intro .elim-label:not([hidden]) { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(124 * var(--f)); }
-.tower.intro.q-intro .row.p1 > .pos { animation: fade-in calc(8 * var(--f)) linear both, p1-fill calc(140 * var(--f)) linear both; animation-delay: calc(116 * var(--f)), 0ms; }
+.tower.intro.q-intro .row.battle::before, .tower.intro.q-intro .row.hl::after { animation: q-reel calc(40 * var(--f)) linear both; animation-delay: calc(84 * var(--f) - var(--t0, 0ms)); }
+.tower.intro.q-intro .row > .pos { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(116 * var(--f) - var(--t0, 0ms)); }
+.tower.intro.q-intro .row > .bdg { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(116 * var(--f) - var(--t0, 0ms)); } /* 실측: 오른쪽 P 열 f116 */
+.tower.intro.q-intro .elim-label:not([hidden]) { animation: fade-in calc(8 * var(--f)) linear both; animation-delay: calc(124 * var(--f) - var(--t0, 0ms)); }
+.tower.intro.q-intro .row.p1 > .pos { animation: fade-in calc(8 * var(--f)) linear both, p1-fill calc(140 * var(--f)) linear both; animation-delay: calc(116 * var(--f) - var(--t0, 0ms)), 0ms; }
 .tower.intro.q-intro .row:nth-child(4n+1) { --shuf: calc(var(--row-h, 39px) * 3); }
 .tower.intro.q-intro .row:nth-child(4n+2) { --shuf: calc(var(--row-h, 39px) * -2); }
 .tower.intro.q-intro .row:nth-child(4n+3) { --shuf: calc(var(--row-h, 39px) * 1); }
@@ -282,7 +294,7 @@ body.has-brand-logo .brand-fallback { display: none; }
 @keyframes tw-scroll-out { to { transform: translateY(calc(var(--row-h) * -2)); opacity: 0; } }
 .tower.outro .rows, .tower.outro .status, .tower.outro .mode-title { animation: tw-roll-up 470ms cubic-bezier(.6, 0, .3, 1) both; animation-delay: 530ms; }
 @keyframes tw-roll-up { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
-.tower.outro .brand, .tower.outro .lap { animation: tw-diag-out 200ms ease-in both; animation-delay: 1270ms; } /* 04 exit 실측: 헤더만 f132–144 남았다가 f144–156 사선으로 빠짐 */
+/* 04 exit 실측에서는 헤더도 f144–156에 사선으로 빠지지만, 사용자 요청(2026-12-18)으로 F1 로고 헤더는 늘 남긴다. tw-diag-out은 쓰지 않음 */
 @keyframes tw-diag-out { from { clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%); } to { clip-path: polygon(0 100%, 0 100%, -40% 100%, 0 100%); } }
 
 .conn { position: fixed; right: 8px; bottom: 8px; font: 12px sans-serif; color: #fff; background: rgba(200,0,0,.8); padding: 2px 6px; border-radius: 3px; }
@@ -1213,7 +1225,7 @@ body.has-aws .pw { height: 195px; } body.has-aws .pw-foot { display: flex; }
 .bf.intro .bf-pos, .bf.intro .bf-mid { opacity: 0; }
 .bf-name { transition: transform 300ms var(--out); } .bf.intro .bf-name { transform: translateY(-45px); } /* V 단계에서는 이름이 30px 위 (3540s Lando y128 → 3550s y158) */
 /* 등장 중에는 배틀 간격 칸이 행이 거의 자리잡은 뒤(80f) 나타난다 */
-.tower.intro .rows .battle-gap { animation: tw-show calc(12 * var(--f)) linear both; animation-delay: calc(80 * var(--f)); }
+.tower.intro .rows .battle-gap { animation: tw-show calc(12 * var(--f)) linear both; animation-delay: calc(80 * var(--f) - var(--t0, 0ms)); }
 @keyframes tw-show { from { opacity: 0; } to { opacity: 1; } }
 
 /* ───────── 스피드 트랩 (VymaxCore Speed Trap Body.djson) ─────────
