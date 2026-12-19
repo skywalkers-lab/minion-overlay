@@ -407,19 +407,21 @@ function renderStatus(s) {
 }
 
 // 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
-// 사용자 요청 2026-12-18 (실제 중계처럼): F1 로고 헤더(+ 시계·LAP)는 늘 떠 있고, 목록만 그 아래에서 생겨나고 걷힌다.
-// 목록이 없을 때는 .head-only로 헤더만 남긴다. 등장은 언제나 '헤더가 있는 채' 순서 (패널 드롭부터, 헤더 대기 프레임은 건너뜀)
+// 사용자 요청 2026-12-18: F1 로고 칸은 늘 떠 있다. 순위표가 없을 때는 로고만(.head-only),
+// 퀄리·연습이 시작됐는데 아직 아무도 피트를 안 나갔으면 로고 + 시계(목록 0행), 차가 나가면 목록이 그 아래에서 생겨난다
 let towerShown = false, towerTimer = 0, lastTowerClock = null, lastTowerRows = 0;
 function towerIntro(tower, rowCount) {
   tower.hidden = false;
+  // 로고만 있던 상태면 시계·LAP 줄부터 열고(from-logo), 시계까지 떠 있던 상태(퀄리·연습에서 아직 아무도 안 나감)면 목록만(keep-head)
+  const fromLogo = tower.classList.contains('head-only');
   tower.classList.remove('head-only');
   const q = !!lastTowerClock;
   tower.classList.toggle('q-intro', q);
-  tower.classList.add('intro', 'keep-head');
+  tower.classList.add('intro', fromLogo ? 'from-logo' : 'keep-head');
   // 패널 높이: 빨간 띠가 끝까지 내려가는 거리, 행 내용이 아래에서 올라오는 거리
   const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
   tower.style.setProperty('--rows-h', `${h}px`);
-  towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head'), q ? 1700 : 1000);
+  towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head', 'from-logo'), q ? 2000 : 1400);
 }
 function setTowerVisible(on, rowCount) {
   const tower = $('tower');
@@ -431,7 +433,7 @@ function setTowerVisible(on, rowCount) {
   if (on && towerShown && prevRows === 0 && rowCount > 0 && lastTowerClock) {
     clearTimeout(towerTimer);
     tower.style.setProperty('--n', rowCount);
-    tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head');
+    tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head', 'from-logo');
     void tower.offsetWidth;
     towerIntro(tower, rowCount);
     return;
@@ -440,15 +442,15 @@ function setTowerVisible(on, rowCount) {
   towerShown = on;
   clearTimeout(towerTimer);
   tower.style.setProperty('--n', rowCount);
-  tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head');
+  tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head', 'from-logo');
   void tower.offsetWidth;
   if (on) {
     towerIntro(tower, rowCount);
   } else {
-    // 04 exit: 행이 위로 빠짐 → 빈 패널이 말려 올라감 (f0068–0128 ≈ 1.0s). 헤더는 사선으로 지우지 않고 남긴다
+    // 04 exit: 행이 위로 빠짐 → 빈 패널이 말려 올라감 (f0068–0128 ≈ 1.0s) → 헤더 칸이 250ms에 사라지고 F1 로고만 남음
     tower.classList.add('outro');
-    towerGoneAt = performance.now() + 1000;
-    towerTimer = setTimeout(() => { tower.classList.remove('outro'); if (!towerShown) tower.classList.add('head-only'); }, 1000);
+    towerGoneAt = performance.now() + 1250;
+    towerTimer = setTimeout(() => { tower.classList.remove('outro'); if (!towerShown) tower.classList.add('head-only'); }, 1250);
   }
 }
 let towerGoneAt = 0;
