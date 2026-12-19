@@ -226,8 +226,19 @@
     b('맞춤', () => { view = { x: 0, y: 0, w: 1000 }; drawMap(); }, '지도 전체 보기');
     b('＋', () => { const c = view.x + view.w / 2, d = view.y + view.w / 2, w = Math.max(120, view.w / 1.3); view = { x: c - w / 2, y: d - w / 2, w }; drawMap(); });
     b('－', () => { const c = view.x + view.w / 2, d = view.y + view.w / 2, w = Math.min(1600, view.w * 1.3); view = { x: c - w / 2, y: d - w / 2, w }; drawMap(); });
-    b('⟲ 15°', () => change(() => { draft.style.rotation = (((draft.style.rotation ?? detail.globalStyle.rotation) - 15 + 540) % 360) - 180; }), '지도 회전 (이 서킷)');
-    b('⟳ 15°', () => change(() => { draft.style.rotation = (((draft.style.rotation ?? detail.globalStyle.rotation) + 15 + 540) % 360) - 180; }), '지도 회전 (이 서킷)');
+    // 지도 회전 (이 서킷): 15°·1° 버튼, 0.1° 단위 입력칸 (사용자 요청 2026-12-19: 더 섬세하게)
+    const curRot = () => draft.style.rotation ?? detail.globalStyle.rotation ?? 0;
+    const setRot = (v) => { const r = Math.round(((((v + 180) % 360) + 360) % 360 - 180) * 10) / 10; draft.style.rotation = r === -180 ? 180 : r; };
+    const rotIn = el('input'); rotIn.type = 'number'; rotIn.step = '0.1'; rotIn.className = 'ce-rot'; rotIn.title = '지도 회전 각도 (도). 휠·화살표 0.1°, Shift 1°';
+    const syncRot = () => { rotIn.value = String(curRot()); };
+    const rotBtn = (t, d) => b(t, () => { change(() => setRot(curRot() + d)); syncRot(); }, `지도 회전 ${d > 0 ? '+' : ''}${d}° (이 서킷)`);
+    rotBtn('⟲ 15°', -15); rotBtn('⟲ 1°', -1);
+    tools.append(rotIn);
+    rotBtn('⟳ 1°', 1); rotBtn('⟳ 15°', 15);
+    rotIn.onchange = () => { const v = Number(rotIn.value); if (Number.isFinite(v)) change(() => setRot(v)); syncRot(); };
+    rotIn.onkeydown = (e) => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const d = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 1 : 0.1); change(() => setRot(curRot() + d)); syncRot(); };
+    rotIn.addEventListener('wheel', (e) => { e.preventDefault(); const d = (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : 0.1); change(() => setRot(curRot() + d)); syncRot(); }, { passive: false });
+    syncRot();
     const readout = el('span', 'status');
     tools.append(readout);
     // 테스트 차 슬라이더 (랩 거리)
