@@ -517,14 +517,18 @@ export function buildTower(state: RaceState, controls: TowerControls, warned: Se
   const total = state.session?.totalLaps ?? 0;
   const lapNum = leader ? Math.min(leader.lap.currentLapNum, total || leader.lap.currentLapNum) : 0;
 
+  // 사용자 요청 2026-12-18: 연습·퀄리가 시작됐는데 아직 아무도 피트를 안 나갔으면(전원 차고, 기록 없음) 로고 + 시계만
+  const garageOnly = timed && !useCarry && listed.length > 0 && bestLapRanking(state).length === 0
+    && listed.every((c) => c.lap.driverStatus === DriverStatus.InGarage);
+  const headerOnly = (useCarry && carry.kind === 'header') || garageOnly;
   return {
-    visible: (rows.length > 0 || (useCarry && carry.kind === 'header')) && !controls.towerHidden,
+    visible: (rows.length > 0 || headerOnly) && !controls.towerHidden,
     lap: !timed && total > 0 && lapNum > 0 ? { current: lapNum, total, text: `LAP ${lapNum} / ${total}` } : null,
     status: buildStatusBand(state),
     mode,
     modeSetting: controls.mode,
     modeTitle: MODE_TITLES[mode],
-    rows: useCarry && carry.kind === 'header' ? [] : rows,
+    rows: headerOnly ? [] : rows,
     feature: useCarry ? null : feat && featCar ? {
       carIndex: featCar.index,
       photoName: displaySurname(featCar.participant.name),
