@@ -93,6 +93,7 @@ table.sess td:nth-child(2), table.sess td:nth-child(3), table.sess td:nth-child(
 .ce-holder { position: relative; width: 100%; aspect-ratio: 1; background: #2b3530; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .ce-holder .tmx-svg { cursor: grab; }
 .ce-empty { margin-top: 8px; color: var(--muted); font-size: 13.5px; }
+.ce-rot { width: 72px; text-align: right; }
 .ce-tools, .ce-test-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .ce-slider { flex: 1; min-width: 160px; }
 .ce-handles .ce-h circle { stroke: #0b0c16; stroke-width: 4; cursor: grab; }
