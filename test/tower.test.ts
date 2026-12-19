@@ -288,3 +288,17 @@ test('순위가 바뀌는 순간 게임이 보내는 간격 0은 직전 값을 �
   assert.equal(s.cars[0]!.lap!.deltaToCarInFrontInMS, 700);
   assert.equal(s.cars[1]!.lap!.deltaToCarInFrontInMS, 0); // 선두는 그대로 0
 });
+
+test('연습·퀄리 시작 후 아무도 차고를 안 나가면 로고 + 시계만 (목록 0행)', async () => {
+  const { DriverStatus } = await import('../src/state/lapTiming.ts');
+  const prac = encodeSession({ totalLaps: 0, trackLength: TRACK, sessionType: 1, trackId: 31, safetyCarStatus: 0, sessionTimeLeft: 3600 });
+  const laps = (out: boolean) => encodeLapData([0, 1, 2, 3].map((i) => ({ carPosition: i + 1, currentLapNum: 1, resultStatus: ResultStatus.Active,
+    driverStatus: out && i === 2 ? DriverStatus.OutLap : DriverStatus.InGarage })));
+  const s = feed(newState(), prac, participants, laps(false));
+  let t = buildTower(s, defaultTowerControls);
+  assert.equal(t.visible, true);
+  assert.equal(t.rows.length, 0);
+  feed(s, laps(true));
+  t = buildTower(s, defaultTowerControls);
+  assert.equal(t.rows.length, 4);
+});
