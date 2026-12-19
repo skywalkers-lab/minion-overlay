@@ -135,3 +135,16 @@ test('랩 타이머 Q1: 경계 순위까지 기록이 차면 탈락권 차의 �
   const cut = quali.some((f) => f.lt.slots.some((s) => s.reference && !p1Names.has(s.reference.name)));
   assert.ok(cut);
 });
+
+test('퀄리 랩 타이머 칸 순서 = 랩 진행 순 (1:21을 달리는 차가 0:54보다 왼쪽)', () => {
+  const sec = (t: string) => { const [m, s] = t.includes(':') ? t.split(':') : ['0', t]; return Number(m) * 60 + Number(s); };
+  let checked = 0;
+  for (const f of quali) {
+    const running = f.lt.slots.filter((s) => s.phase === 'running').sort((a, b) => a.column - b.column);
+    for (let i = 1; i < running.length; i++) {
+      assert.ok(sec(running[i - 1]!.time) >= sec(running[i]!.time) - 0.05, `${f.t}s: ${running.map((r) => `${r.column}:${r.time}`).join(' ')}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0);
+});
