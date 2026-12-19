@@ -100,7 +100,7 @@ export type StyleField =
 /** 설정 창·서킷 편집기가 이 목록으로 입력칸을 만든다 */
 export const TRACK_STYLE_FIELDS: StyleField[] = [
   { key: 'mode', label: '표시 모드', kind: 'pick', group: 'map', options: [['auto', '자동 (상황에 맞게)'], ['broadcast', 'BROADCAST'], ['qualifying', 'QUALIFYING'], ['battle', 'BATTLE'], ['circuitGuide', 'CIRCUIT GUIDE'], ['raceControl', 'RACE CONTROL'], ['pitStrategy', 'PIT STRATEGY'], ['minimal', 'MINIMAL']] },
-  { key: 'rotation', label: '지도 회전 (도)', kind: 'num', min: -180, max: 180, step: 1, group: 'map' },
+  { key: 'rotation', label: '지도 회전 (도)', kind: 'num', min: -180, max: 180, step: 0.1, group: 'map' },
   { key: 'mirror', label: '좌우 뒤집기 (표시만)', kind: 'bool', group: 'map' },
   { key: 'lineWidth', label: '트랙 선 두께', kind: 'num', min: 2, max: 30, step: 0.5, group: 'map' },
   { key: 'lineStyle', label: '트랙 선 모양', kind: 'pick', group: 'map', options: [['double', '두 줄 도로 (중계)'], ['single', '한 줄']] },
