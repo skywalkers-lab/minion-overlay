@@ -76,6 +76,8 @@ interface Slot {
   finishedAt: number | null;
   /** 칸에 들어온 시각 */
   since: number;
+  /** 이 랩을 시작한 시각 (now − 현재 랩 시간). 빨리 시작한 차 = 랩을 더 많이 돈 차가 왼쪽 칸 */
+  lapStart: number;
   /** 같은 차가 바로 앞 랩에도 칸에 있었던 횟수 (연속 랩). 1 이상이면 새 차에게 칸을 내줄 수 있다 */
   streak: number;
   /** Q1·Q2: 랩을 시작할 때 탈락권(또는 기록 없음)이었으면 기준을 1위 대신 탈락 경계(마지막 진출 순위) 기록으로 */
@@ -366,7 +368,7 @@ export class LapTimerDirector {
       this.slots.push(slot);
       shown.add(car.index);
       this.stats.shown++;
-      if (!practice) this.slots.forEach((s, i) => (s.column = i));
+      if (!practice) this.reorder();
     };
     const timedCls = (c: LapClassResult) => c.cls === 'FLYING_LAP' || c.cls === 'PUSH_LAP' || c.cls === 'LONG_RUN' || c.cls === 'INVALID_LAP';
     const classOf = (car: CarState) => classifyLap(car, now, o.runLaps.get(car.index) ?? 0, practice);
@@ -443,13 +445,21 @@ export class LapTimerDirector {
     this.lastCandidates = cands;
   }
 
+  /** 퀄리 칸 순서 = 랩 진행 순 (사용자 요청 2026-12-19: 1:21을 달리는 차가 0:54보다 왼쪽). 랩 시간은 같은 속도로 늘어서 달리는 동안 순서가 바뀌지 않는다 */
+  private reorder(): void {
+    this.slots.sort((a, b) => a.lapStart - b.lapStart);
+    this.slots.forEach((s, i) => (s.column = i));
+  }
+
   private newSlot(carIndex: number, lapNum: number, column: number, now: number, state?: RaceState): Slot {
     const cut = state ? cutContext(state) : null;
     const chaseCut = cut !== null && !cut.ranking.slice(0, cut.cutoff).some((r) => r.carIndex === carIndex);
     const e = this.ended.get(carIndex);
     // 앞 랩 칸이 빠진 지 얼마 안 됐으면 연속 랩 (아웃 랩을 끼면 2분 가까이 비므로 60초 안만)
     const streak = e && now - e.at < 60 ? e.streak + 1 : 0;
-    return { carIndex, lapNum, column, finishedAt: null, since: now, streak, chaseCut };
+    const ms = state?.cars[carIndex]?.lap?.currentLapTimeInMS;
+    const lapStart = typeof ms === 'number' && ms > 0 ? now - ms / 1000 : now;
+    return { carIndex, lapNum, column, finishedAt: null, since: now, lapStart, streak, chaseCut };
   }
 
   /**
@@ -507,7 +517,7 @@ export class LapTimerDirector {
       added = true;
     }
     // 퀄리: 새 슬롯이 들어올 때 기존 슬롯을 앞 칸부터 다시 채운다 (카타르 slot3_reflow)
-    if (added && !practice) this.slots.forEach((s, i) => (s.column = i));
+    if (added && !practice) this.reorder();
   }
 
   private slotVM(state: RaceState, s: Slot, ref: Reference | null, overall: [number, number, number], now: number, practice = false): LapTimerSlotVM | null {
