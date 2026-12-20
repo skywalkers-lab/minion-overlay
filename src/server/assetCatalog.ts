@@ -29,6 +29,7 @@ const BRAND: AssetSlot[] = [
   { slot: 'brand/timing-sponsor.png', label: '타이밍 스폰서 탭', hint: '랩 타이머·결과 카드 위 탭 (예: TAG Heuer)', kind: 'image' },
   { slot: 'brand/speed-sponsor.png', label: '스피드 스폰서 탭', hint: '속도 박스·속도 비교 카드 탭 (예: Aramco)', kind: 'image' },
   { slot: 'brand/fastest-icon.png', label: '패스티스트 랩 아이콘', hint: '타워 보라 칸의 스톱워치', kind: 'image' },
+  { slot: 'brand/sc-sponsor.png', label: '세이프티카 스폰서', hint: "SC 동안 타워 LAP 줄 자리에 뜨는 로고 (예: AMG). 흰색·투명 배경 PNG, 190×17 칸에 맞춤", kind: 'image' },
   { slot: 'brand/sponsors/aws.png', label: '피트 창 아래 스폰서', hint: "PIT WINDOW 'powered by' 로고", kind: 'image' },
   { slot: 'brand/sponsors/pirelli.png', label: '폴 포지션 스폰서', hint: "드라이버 소개 자막 'PIRELLI POLE POSITION' 줄 로고", kind: 'image' },
   { slot: 'design/halo-1.png', label: '헤일로 디자인 그림 1', hint: "Halo Design 1.png (1920×1080). 없으면 앱에 내장된 기본 디자인을 씁니다", kind: 'image' },

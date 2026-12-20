@@ -142,6 +142,7 @@
     '방송 로고 (F1 로고)': 'Broadcast logo (F1 logo)', '타워 맨 위. 흰색·투명 배경 PNG': 'Top of the tower. White on transparent PNG', 'FIA 로고': 'FIA logo',
     '타워 머리, 페널티·레이스 컨트롤 배너, SC 띠': 'Tower header, penalty / race control banners, SC band', '타이밍 스폰서 탭': 'Timing sponsor tab', '랩 타이머·결과 카드 위 탭 (예: TAG Heuer)': 'Tab above lap timer and result card (e.g. TAG Heuer)',
     '스피드 스폰서 탭': 'Speed sponsor tab', '속도 박스·속도 비교 카드 탭 (예: Aramco)': 'Speed box and speed comparison tab (e.g. Aramco)', '패스티스트 랩 아이콘': 'Fastest lap icon', '타워 보라 칸의 스톱워치': 'Stopwatch in the purple tower cell',
+    '세이프티카 스폰서': 'Safety car sponsor', "SC 동안 타워 LAP 줄 자리에 뜨는 로고 (예: AMG). 흰색·투명 배경 PNG, 190×17 칸에 맞춤": 'Logo shown in place of the tower LAP row during a safety car (e.g. AMG). White, transparent PNG, fitted to 190×17',
     '피트 창 아래 스폰서': 'Pit window sponsor', "PIT WINDOW 'powered by' 로고": "PIT WINDOW 'powered by' logo", '폴 포지션 스폰서': 'Pole position sponsor', "드라이버 소개 자막 'PIRELLI POLE POSITION' 줄 로고": "Logo on the 'PIRELLI POLE POSITION' line of the driver card",
     '헤일로 디자인 그림 1': 'Halo design image 1', 'Halo Design 1.png (1920×1080). 없으면 앱에 내장된 기본 디자인을 씁니다': 'Halo Design 1.png (1920×1080). Without it the built-in default design is used',
     '헤일로 디자인 그림 2': 'Halo design image 2', 'Halo Design 2.png. 없으면 내장 기본 디자인의 아래 호(halo2)를 씁니다': 'Halo Design 2.png. Without it the built-in lower arc (halo2) is used',

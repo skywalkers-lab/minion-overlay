@@ -85,6 +85,12 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lap > :not(.mbg) { position: relative; }
 .lap b { font-weight: 700; font-size: 25px; }
 .lap .total { color: rgba(255,255,255,.82); font-weight: 700; font-size: 20.5px; }
+/* SC 동안 LAP 줄 = 스폰서 로고 (라스베이거스 2370s 실측: AMG 118–307 × 147–163, 줄 가운데). 로고 파일이 있을 때만 */
+.lap .lap-spons { position: absolute; left: 50%; top: 50%; width: 190px; height: 17px; object-fit: contain; transform: translate(-50%, -50%); opacity: 0; transition: opacity 200ms linear; }
+/* 14_sc_tower: LAP 글자는 띠와 함께 4프레임에 사라지고(f128–132), 로고는 띠가 다 커진 뒤 10프레임에 나타난다(f140–150) */
+.lap.spons > :not(.mbg):not(.lap-spons) { opacity: 0; transition: opacity 70ms linear; }
+.lap.spons .lap-spons { opacity: 1; transition: opacity 170ms linear 200ms; }
+.lap > span, .lap > b { transition: opacity 200ms linear; }
 
 .status { text-align: center; text-transform: uppercase; }
 /* 상태 띠 (중계 14_sc_tower): 목록이 밀려 내려가며 띠가 열리고(감속) 어두운 올리브 → 노랑으로 밝아짐 20f,
@@ -171,6 +177,8 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row .inpit { color: color-mix(in srgb, var(--team, #fff) 70%, #fff); font-weight: 700; font-size: .86em; letter-spacing: .02em; }
 .row.mswap .val, .row.mswap .tyre, .row.mswap .code { animation: mswap-in 400ms linear both; }
 @keyframes mswap-in { from { opacity: 0; } to { opacity: 1; } }
+/* SC 풀네임 전환은 10프레임(170ms)에 끝난다 (14_sc_tower f144–154) */
+.tower.mswap-fast .row.mswap .val, .tower.mswap-fast .row.mswap .tyre, .tower.mswap-fast .row.mswap .code { animation-duration: 170ms; }
 .row .tyre { text-align: center; font-family: 'Display', sans-serif; font-weight: 700; font-size: 15px; padding-top: 7.5px; transform: scaleX(.86); } /* 2026-12-12 사용자 "타이어 글씨가 실제와 너무 다르다" → FP3 HD 재실측: M 14×11.5 (x314–327), F1 Display 굵은 모양, 아래 끝 = 값 숫자 아래 끝 */
 .row .est { color: var(--muted); font-size: .65em; vertical-align: top; }
 
@@ -288,6 +296,24 @@ body.has-brand-logo .brand-fallback { display: none; }
 .tower.intro.from-logo .brand-fia { --sl: 26px; animation: hd-wipe calc(13 * var(--f)) cubic-bezier(.3, .3, .6, 1) both; animation-delay: calc(4 * var(--f)); }
 @keyframes hd-wipe { from { clip-path: polygon(calc(0px - var(--sl)) -4px, 0 -4px, calc(0px - var(--sl)) 100%, calc(0px - var(--sl)) 100%); }
   to { clip-path: polygon(calc(0px - var(--sl)) -4px, calc(100% + var(--sl)) -4px, 100% 100%, calc(0px - var(--sl)) 100%); } }
+/* 레이스 첫 등장 = 사용자 AE 'Tower Preview 4' (2026-12-20, 60fps, f0 = 로고만):
+   f2–14 헤더 칸이 사선으로 쓸려 들어옴(위 from-logo와 같음) → f16–30 빨간 하프톤이 왼쪽에서 칸을 채움 → f36–48 식음
+   → f46–54 LAP 줄이 열리며 RACE → f120–126 LAP 1/58 → f306 빨간 두 줄과 함께 패널이 내려옴(20f) → f326–354 이름이 아래에서 → f354–362 1위 빨강.
+   목록 쪽 타이밍은 기존 짜임(48f 드롭)을 258f 미룬 것과 같다 */
+.brand-hot { display: none; }
+.tower.intro.r-intro { --t0: calc(-258 * var(--f)); }
+.tower.intro.r-intro .brand-hot { display: block; position: absolute !important; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 40, 50, .85) 40%, transparent 46%) 0 0 / 4px 4px, linear-gradient(90deg, #6e0710 0, #c50d1c 30%, #d8101f 70%, #b00b18 100%);
+  animation: rh-sweep calc(14 * var(--f)) cubic-bezier(.3, .3, .5, 1) calc(16 * var(--f)) both, rh-cool calc(10 * var(--f)) linear calc(40 * var(--f)) both; }
+.tower.intro.r-intro .brand::after { animation-delay: calc(2 * var(--f)); } /* Preview: 헤더 칸이 f2부터 쓸려 들어와 f14에 다 참 */
+@keyframes rh-sweep { from { clip-path: polygon(0 0, 0 0, -40px 100%, -40px 100%); } to { clip-path: polygon(0 0, calc(100% + 40px) 0, 100% 100%, -40px 100%); } }
+@keyframes rh-cool { from { opacity: 1; } to { opacity: 0; } }
+.tower.intro.r-intro .lap { animation: tw-title calc(8 * var(--f)) var(--out) calc(46 * var(--f)) both; }
+.tower.intro.r-intro .lap::after { animation: none; display: none; }
+.tower.intro.r-intro .lap::before { content: ''; position: absolute; inset: -2px 0 0; background: linear-gradient(180deg, #282530, #22202b); border-top: 2px solid #4b4a52; z-index: 0; }
+.tower.intro.r-intro .lap > :not(.mbg) { z-index: 1; }
+.lap.race-lbl #lapLabel { font-weight: 700; font-size: 25px; letter-spacing: .06em; }
+.lap.race-lbl #lapCur, .lap.race-lbl #lapTotal { display: none; }
 @property --hs { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes hd-plate {
   0% { --hs: 245px; opacity: .35; }
