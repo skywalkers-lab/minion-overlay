@@ -409,6 +409,8 @@ function renderStatus(s) {
 // 타워 등장·퇴장 (04_tower_quali): 둘 다 88f(≈1.47s). 퇴장 중에는 마지막 내용을 그대로 두고 애니메이션만 돈다
 // 사용자 요청 2026-12-18: F1 로고 칸은 늘 떠 있다. 순위표가 없을 때는 로고만(.head-only),
 // 퀄리·연습이 시작됐는데 아직 아무도 피트를 안 나갔으면 로고 + 시계(목록 0행), 차가 나가면 목록이 그 아래에서 생겨난다
+const RACE_LABEL_MS = 2000; // Preview 4: RACE f48–120, f120–126에 LAP 1/58로 바뀜
+let raceLabelUntil = 0;
 let towerShown = false, towerTimer = 0, lastTowerClock = null, lastTowerRows = 0;
 function towerIntro(tower, rowCount) {
   tower.hidden = false;
@@ -418,10 +420,14 @@ function towerIntro(tower, rowCount) {
   const q = !!lastTowerClock;
   tower.classList.toggle('q-intro', q);
   tower.classList.add('intro', fromLogo ? 'from-logo' : 'keep-head');
+  // 레이스 첫 등장 (사용자 AE 'Tower Preview 4', 2026-12-20): 로고 → 헤더 칸 → 빨간 하프톤이 식음 → RACE → LAP → 약 3초 뒤 목록
+  const race = fromLogo && !q;
+  tower.classList.toggle('r-intro', race);
+  if (race) raceLabelUntil = performance.now() + RACE_LABEL_MS;
   // 패널 높이: 빨간 띠가 끝까지 내려가는 거리, 행 내용이 아래에서 올라오는 거리
   const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
   tower.style.setProperty('--rows-h', `${h}px`);
-  towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head', 'from-logo'), q ? 2000 : 1400);
+  towerTimer = setTimeout(() => tower.classList.remove('intro', 'q-intro', 'keep-head', 'from-logo', 'r-intro'), q ? 2000 : race ? 6300 : 1400);
 }
 function setTowerVisible(on, rowCount) {
   const tower = $('tower');
@@ -433,7 +439,7 @@ function setTowerVisible(on, rowCount) {
   if (on && towerShown && prevRows === 0 && rowCount > 0 && lastTowerClock) {
     clearTimeout(towerTimer);
     tower.style.setProperty('--n', rowCount);
-    tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head', 'from-logo');
+    tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head', 'from-logo', 'r-intro');
     void tower.offsetWidth;
     towerIntro(tower, rowCount);
     return;
@@ -442,7 +448,7 @@ function setTowerVisible(on, rowCount) {
   towerShown = on;
   clearTimeout(towerTimer);
   tower.style.setProperty('--n', rowCount);
-  tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head', 'from-logo');
+  tower.classList.remove('intro', 'outro', 'q-intro', 'keep-head', 'from-logo', 'r-intro');
   void tower.offsetWidth;
   if (on) {
     towerIntro(tower, rowCount);
@@ -619,7 +625,9 @@ function render(vm) {
   lap.hidden = !t.lap && !t.clock;
   lap.classList.toggle('clock', !!t.clock);
   if (t.clock) { setText($('lapLabel'), t.clock.label); setText($('lapCur'), t.clock.text); $('lapCur').classList.toggle('zero', /^0:00$/.test(t.clock.text)); setText($('lapTotal'), ''); }
+  else if (t.lap && raceLabelUntil > performance.now()) { setText($('lapLabel'), 'RACE'); setText($('lapCur'), ''); setText($('lapTotal'), ''); }
   else if (t.lap) { setText($('lapLabel'), 'LAP'); setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
+  lap.classList.toggle('race-lbl', !t.clock && !!t.lap && raceLabelUntil > performance.now());
 
   // SC 동안 LAP 줄은 SC 스폰서 로고로 바뀐다 (라스베이거스 2369.8s: 띠가 커질 때 LAP이 흐려지고 AMG가 나타남)
   lap.classList.toggle('spons', scSponsOk && !t.clock && /^safetyCar/.test(t.status?.kind ?? ''));
