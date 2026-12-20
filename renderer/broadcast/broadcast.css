@@ -87,8 +87,9 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lap .total { color: rgba(255,255,255,.82); font-weight: 700; font-size: 20.5px; }
 /* SC 동안 LAP 줄 = 스폰서 로고 (라스베이거스 2370s 실측: AMG 118–307 × 147–163, 줄 가운데). 로고 파일이 있을 때만 */
 .lap .lap-spons { position: absolute; left: 50%; top: 50%; width: 190px; height: 17px; object-fit: contain; transform: translate(-50%, -50%); opacity: 0; transition: opacity 200ms linear; }
-.lap.spons > :not(.mbg):not(.lap-spons) { opacity: 0; transition: opacity 200ms linear; }
-.lap.spons .lap-spons { opacity: 1; }
+/* 14_sc_tower: LAP 글자는 띠와 함께 4프레임에 사라지고(f128–132), 로고는 띠가 다 커진 뒤 10프레임에 나타난다(f140–150) */
+.lap.spons > :not(.mbg):not(.lap-spons) { opacity: 0; transition: opacity 70ms linear; }
+.lap.spons .lap-spons { opacity: 1; transition: opacity 170ms linear 200ms; }
 .lap > span, .lap > b { transition: opacity 200ms linear; }
 
 .status { text-align: center; text-transform: uppercase; }
@@ -176,6 +177,8 @@ body.has-brand-logo .brand-fallback { display: none; }
 .row .inpit { color: color-mix(in srgb, var(--team, #fff) 70%, #fff); font-weight: 700; font-size: .86em; letter-spacing: .02em; }
 .row.mswap .val, .row.mswap .tyre, .row.mswap .code { animation: mswap-in 400ms linear both; }
 @keyframes mswap-in { from { opacity: 0; } to { opacity: 1; } }
+/* SC 풀네임 전환은 10프레임(170ms)에 끝난다 (14_sc_tower f144–154) */
+.tower.mswap-fast .row.mswap .val, .tower.mswap-fast .row.mswap .tyre, .tower.mswap-fast .row.mswap .code { animation-duration: 170ms; }
 .row .tyre { text-align: center; font-family: 'Display', sans-serif; font-weight: 700; font-size: 15px; padding-top: 7.5px; transform: scaleX(.86); } /* 2026-12-12 사용자 "타이어 글씨가 실제와 너무 다르다" → FP3 HD 재실측: M 14×11.5 (x314–327), F1 Display 굵은 모양, 아래 끝 = 값 숫자 아래 끝 */
 .row .est { color: var(--muted); font-size: .65em; vertical-align: top; }
 

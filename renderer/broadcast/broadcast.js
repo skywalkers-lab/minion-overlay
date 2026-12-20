@@ -573,13 +573,30 @@ setInterval(() => {
   render(v);
 }, 500);
 
+const SC_NAMES_DELAY_MS = 270;
+const scHold = { prevMode: null, prevRows: [], since: 0, swapFast: 0 };
 function render(vm) {
   window.MinionTracker?.update(vm);
   let t = vm.tower;
   const bp = battlePhase(t.battle, performance.now());
   // 옛 배틀을 해제하는 동안 새 배틀은 아직 없는 것처럼 그린다 (선두 배틀이면 제목 줄도)
   if (t.battle && bp.bt !== t.battle) t = { ...t, battle: null, modeTitle: (t.battle.from ?? 0) === 0 ? null : t.modeTitle };
+  // SC 시작: 띠가 먼저 바뀌고 순위 목록은 약 270ms 뒤에 풀네임으로 바뀐다 (라스베이거스 14_sc_tower f128 → f144–154).
+  // 그동안은 직전 목록(약어 + 간격)을 그대로 보여 준다
+  {
+    const now = performance.now();
+    const scNames = t.mode === 'names' && /^safetyCar/.test(t.status?.kind ?? '');
+    if (!scNames) scHold.since = 0;
+    else if (!scHold.since && scHold.prevMode && scHold.prevMode !== 'names') scHold.since = now;
+    const hold = scHold.since && now - scHold.since < SC_NAMES_DELAY_MS;
+    if (hold) t = { ...t, mode: scHold.prevMode, rows: scHold.prevRows };
+    else {
+      if (scHold.since && scHold.prevMode !== 'names') scHold.swapFast = now + 400; // 지금 막 풀네임으로 바뀜
+      scHold.prevMode = t.mode; scHold.prevRows = t.rows;
+    }
+  }
   const tower = $('tower');
+  tower.classList.toggle('mswap-fast', scHold.swapFast > performance.now());
   lastTowerClock = t.clock;
   const champHold = champTowerStep(t.visible ? t.champ ?? null : null, performance.now());
   setTowerVisible(!!t.visible && !champHold, t.rows.length);
