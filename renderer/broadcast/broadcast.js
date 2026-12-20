@@ -604,6 +604,8 @@ function render(vm) {
   if (t.clock) { setText($('lapLabel'), t.clock.label); setText($('lapCur'), t.clock.text); $('lapCur').classList.toggle('zero', /^0:00$/.test(t.clock.text)); setText($('lapTotal'), ''); }
   else if (t.lap) { setText($('lapLabel'), 'LAP'); setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
 
+  // SC 동안 LAP 줄은 SC 스폰서 로고로 바뀐다 (라스베이거스 2369.8s: 띠가 커질 때 LAP이 흐려지고 AMG가 나타남)
+  lap.classList.toggle('spons', scSponsOk && !t.clock && /^safetyCar/.test(t.status?.kind ?? ''));
   const statusKey = t.status ? JSON.stringify(t.status) : '';
   if (statusKey !== lastStatusKey) {
     lastStatusKey = statusKey;
@@ -806,6 +808,8 @@ const LT_COLUMNS_PRACTICE = (params.get('lt') ?? OPTS.practiceLapTimer) === 'rig
 const LT_REFLOW_PAUSE = 550; // 기존 칸이 자리를 옮기고(24f) 9f 쉰 뒤 새 칸 등장 (01_laptimer slot3_reflow)
 const ltSlots = new Map(); // id → { el, parts, phase, time, column }
 
+let scSponsOk = false;
+{ const im = $('lapSpons'); im.onload = () => { scSponsOk = true; }; im.src = '/assets/brand/sc-sponsor.png'; }
 const sponsorImg = new Image();
 sponsorImg.onload = () => document.body.classList.add('has-timing-sponsor');
 sponsorImg.src = '/assets/brand/timing-sponsor.png';

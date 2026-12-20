@@ -85,6 +85,11 @@ body.has-brand-logo .brand-fallback { display: none; }
 .lap > :not(.mbg) { position: relative; }
 .lap b { font-weight: 700; font-size: 25px; }
 .lap .total { color: rgba(255,255,255,.82); font-weight: 700; font-size: 20.5px; }
+/* SC 동안 LAP 줄 = 스폰서 로고 (라스베이거스 2370s 실측: AMG 118–307 × 147–163, 줄 가운데). 로고 파일이 있을 때만 */
+.lap .lap-spons { position: absolute; left: 50%; top: 50%; width: 190px; height: 17px; object-fit: contain; transform: translate(-50%, -50%); opacity: 0; transition: opacity 200ms linear; }
+.lap.spons > :not(.mbg):not(.lap-spons) { opacity: 0; transition: opacity 200ms linear; }
+.lap.spons .lap-spons { opacity: 1; }
+.lap > span, .lap > b { transition: opacity 200ms linear; }
 
 .status { text-align: center; text-transform: uppercase; }
 /* 상태 띠 (중계 14_sc_tower): 목록이 밀려 내려가며 띠가 열리고(감속) 어두운 올리브 → 노랑으로 밝아짐 20f,
