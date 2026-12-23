@@ -126,6 +126,14 @@ function slotsBox(catId, extra) {
 
 // ───── 설정 값 ─────
 let saveT = null;
+// 단축키(Ctrl+Alt+N)로 바뀐 코너 번호 값을 이 창에도 맞춘다 (옛 값으로 되돌려 저장하지 않게)
+window.addEventListener('focus', async () => {
+  const st = settings?.options?.trackMapStyle; if (!st) return;
+  const now = await fetch('/api/settings').then((r) => r.json()).then((j) => j.settings.options.trackMapStyle.showCorners).catch(() => st.showCorners);
+  if (now === st.showCorners) return;
+  st.showCorners = now;
+  if (current === 'trackMap') render();
+});
 function saveSettings() {
   clearTimeout(saveT);
   saveT = setTimeout(async () => {
@@ -295,7 +303,7 @@ const pages = {
     const keys = el('section', 'box');
     keys.append(el('h3', null, '단축키 (오버레이 창이 켜져 있을 때, 게임 중에도 동작)'));
     const t = el('table', 'keys');
-    for (const [k, d] of [['Ctrl+Alt+O', '오버레이 보이기/숨기기'], ['Ctrl+Alt+T', '순위표 보이기/숨기기'], ['Ctrl+Alt+H', '온보드(헤일로) 켜기/끄기'], ['Ctrl+Alt+B', '온보드 계기 바꾸기'], ['Ctrl+Alt+P', '피트 창 카드'], ['Ctrl+Alt+M', '트랙 지도'], ['Ctrl+Alt+S', '섹터 최고 기록'], ['Ctrl+Alt+V', '스피드 트랩'], ['Ctrl+Alt+I', '세션 정보'], ['Ctrl+Alt+C', '리그 순위 카드'], ['Ctrl+Alt+D', '순위표 자리 드라이버 챔피언십'], ['Ctrl+Alt+K', '순위표 자리 컨스트럭터 챔피언십']]) {
+    for (const [k, d] of [['Ctrl+Alt+O', '오버레이 보이기/숨기기'], ['Ctrl+Alt+T', '순위표 보이기/숨기기'], ['Ctrl+Alt+H', '온보드(헤일로) 켜기/끄기'], ['Ctrl+Alt+B', '온보드 계기 바꾸기'], ['Ctrl+Alt+P', '피트 창 카드'], ['Ctrl+Alt+M', '트랙 지도'], ['Ctrl+Alt+N', '트랙 지도 코너 번호'], ['Ctrl+Alt+S', '섹터 최고 기록'], ['Ctrl+Alt+V', '스피드 트랩'], ['Ctrl+Alt+I', '세션 정보'], ['Ctrl+Alt+C', '리그 순위 카드'], ['Ctrl+Alt+D', '순위표 자리 드라이버 챔피언십'], ['Ctrl+Alt+K', '순위표 자리 컨스트럭터 챔피언십']]) {
       const tr = el('tr'); const td = el('td'); td.append(el('kbd', null, k)); tr.append(td, el('td', null, d)); t.append(tr);
     }
     keys.append(t);
@@ -654,15 +662,15 @@ const pages = {
   },
   trackMap() {
     const box = el('section', 'box');
-    box.append(el('h3', null, '트랙맵'), el('p', 'note', 'Ctrl+Alt+M으로 켜고 끕니다. 트랙 모양은 차가 달리면서 배웁니다 (첫 랩 뒤부터 보입니다). 배운 모양은 서킷별로 저장돼 다음 실행에도 바로 보입니다. 코너 번호·방향·지도 회전을 서킷마다 바꾸려면 "서킷 편집기"로 가세요.'));
+    box.append(el('h3', null, '트랙맵'), el('p', 'note', 'Ctrl+Alt+M으로 지도를, Ctrl+Alt+N으로 코너 번호를 켜고 끕니다. 트랙 모양은 차가 달리면서 배웁니다 (첫 랩 뒤부터 보입니다). 배운 모양은 서킷별로 저장돼 다음 실행에도 바로 보입니다. 코너 번호·방향·지도 회전을 서킷마다 바꾸려면 "서킷 편집기"로 가세요.'));
     const go = el('button', 'btn primary', '서킷 편집기 열기'); go.onclick = () => { current = 'circuits'; nav(); render(); };
-    box.append(go);
     // 전역 표시 설정 (모든 서킷 기본값). 서킷 편집기에서 서킷마다 덮어쓸 수 있다
     const st = settings.options.trackMapStyle;
+    box.append(field('코너 번호 표시', checkInput(st, 'showCorners')), go);
     const groups = [['map', '지도 디자인 (전역 기본값)'], ['halo', '헤일로 코너 (전역 기본값)'], ['flags', '마샬 구간·황색기 (전역 기본값)']];
     const boxes = groups.map(([g, title]) => { const b = el('section', 'box'); b.append(el('h3', null, title)); return [g, b]; });
     window.CircuitEditor.fields().then((fields) => {
-      for (const [g, b] of boxes) for (const f of fields.filter((x) => x.group === g)) {
+      for (const [g, b] of boxes) for (const f of fields.filter((x) => x.group === g && x.key !== 'showCorners')) {
         let inp;
         if (f.kind === 'bool') inp = checkInput(st, f.key);
         else if (f.kind === 'num') inp = numInput(st, f.key, f.min, f.max, f.step);

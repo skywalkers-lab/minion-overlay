@@ -21,6 +21,7 @@ import { CIRCUIT_BINS, CircuitRegistry, HaloCornerTracker, inRange, wrapD, ahead
 import { effectiveStyle, type TrackMapMode, type TrackStyle } from './trackStyle.ts';
 import type { Situation } from './trackSituation.ts';
 import { resolveCornerName } from './cornerNames.ts';
+import { DriverLabelPlacer, placeCornerLabels, type Box, type CornerLabelIn } from './trackLabels.ts';
 
 export const TRACK_MAP = {
   bins: CIRCUIT_BINS,
@@ -105,7 +106,9 @@ export class TrackMapDirector {
   private autoAt = new Map<number, number>();
   private learnedAt = new Map<number, number>();
   private modeState: { mode: Exclude<TrackMapMode, 'auto'>; since: number; want: Exclude<TrackMapMode, 'auto'>; wantSince: number } | null = null;
-  private labelDir = new Map<number, number>();
+  /** 이름표 자리 기억. 방송 지도와 /tracker/는 좌표가 달라 따로 */
+  private labels = { map: new DriverLabelPlacer(), tracker: new DriverLabelPlacer() };
+  private cornerCache = new Map<string, { key: string; at: ReturnType<typeof placeCornerLabels> }>();
   private halo = new HaloCornerTracker();
 
   constructor(registry: CircuitRegistry = shared) { this.registry = registry; }
@@ -415,26 +418,33 @@ export class TrackMapDirector {
         prev = t;
       }
     }
-    const cornerVM = corners.filter((c) => c.dir !== 'STRAIGHT' && (c.source !== 'auto' || style.showAutoCorners || mode === 'circuitGuide' || opt.force)).map((c) => {
-        const a = g.at(c.apex), b = g.at(c.apex + 15), a0 = g.at(c.apex - 15);
-        // 기본 번호 위치: 바깥쪽(굽는 반대쪽)으로 트랙 가장자리 + 글자 크기만큼 (화면 px → 지도 단위). labelOffset은 그 위에 더함 (판정과 무관)
-        const tx = b.x - a0.x, ty = b.y - a0.y, tl = Math.hypot(tx, ty) || 1;
-        const left = c.dir === 'LEFT' || c.dir === 'LEFT_RIGHT';
-        const side = (left ? 1 : -1) * (style.mirror ? -1 : 1);
-        const off = (style.lineWidth / 2 + style.cornerSize * 0.75 + 3) * upp;
-        // 중계: 1번 코너만 'TURN 1' (TURN 작게 + 숫자 크게), 나머지는 숫자만
-        return { id: c.id, label: c.number, prefix: c.number === '1' ? 'TURN' : null, x: a.x, y: a.y, lx: Math.round(a.x + (ty / tl) * off * side + c.labelOffset.dx), ly: Math.round(a.y - (tx / tl) * off * side + c.labelOffset.dy), dir: c.dir, auto: c.source === 'auto', ...(style.showCornerNames ? { name: nameOf.get(c) ?? null } : {}) };
-      });
-    const showCorners = style.showCorners || mode === 'circuitGuide';
-    // 이름표가 코너 번호를 가리지 않게 번호 자리도 장애물로 (화면 px 추정: Display 글자 폭 ≈ 0.6em)
-    const cornerBoxes = showCorners ? cornerVM.map((c) => {
-      const cs = style.cornerSize * (c.prefix ? 1.5 : 1);
-      const hw = ((c.label.length * 0.6 * cs + (c.prefix ? 5 * 0.6 * style.cornerSize : 0)) / 2 + 2) * upp, hh = (cs * 0.55 + 1) * upp;
-      // 코너 이름 줄(번호 아래, 0.72배 글자)도 가리지 않게
-      const nw = c.name ? (c.name.length * 0.6 * style.cornerSize * 0.72 / 2 + 2) * upp : 0, nh = c.name ? style.cornerSize * 1.6 * upp : 0;
-      return { x0: c.lx - Math.max(hw, nw), y0: c.ly - hh, x1: c.lx + Math.max(hw, nw), y1: c.ly + hh + nh };
-    }) : [];
-    this.placeLabels(cars, style, mode, upp, cornerBoxes, { x0: fit.x, y0: fit.y, x1: fit.x + fit.w, y1: fit.y + fit.h });
+    const bounds: Box = { x0: fit.x, y0: fit.y, x1: fit.x + fit.w, y1: fit.y + fit.h };
+    const cornerIn = corners.filter((c) => c.dir !== 'STRAIGHT' && (c.source !== 'auto' || style.showAutoCorners || mode === 'circuitGuide' || opt.force)).map((c) => {
+      const a = g.at(c.apex), b = g.at(c.apex + 15), a0 = g.at(c.apex - 15);
+      // 바깥쪽 = 굽는 반대쪽
+      const tx = b.x - a0.x, ty = b.y - a0.y, tl = Math.hypot(tx, ty) || 1;
+      const left = c.dir === 'LEFT' || c.dir === 'LEFT_RIGHT';
+      const side = (left ? 1 : -1) * (style.mirror ? -1 : 1);
+      const nx = (ty / tl) * side, ny = -(tx / tl) * side;
+      // 사용자가 끌어 놓은 번호: 트랙 가장자리 + 글자 크기 기준점(bx, by)에 labelOffset을 더한 자리 그대로 (판정과 무관)
+      const off = (style.lineWidth / 2 + style.cornerSize * 0.75 + 3) * upp;
+      const base = { x: a.x + nx * off, y: a.y + ny * off };
+      const { dx, dy } = c.labelOffset;
+      const manual = dx !== 0 || dy !== 0 ? { x: Math.round(base.x + dx), y: Math.round(base.y + dy) } : null;
+      // 중계: 1번 코너만 'TURN 1' (TURN 작게 + 숫자 크게), 나머지는 숫자만
+      return { c, base, place: { id: c.id, label: c.number, prefix: c.number === '1' ? 'TURN' : null, name: nameOf.get(c) ?? null, x: a.x, y: a.y, nx, ny, manual } satisfies CornerLabelIn };
+    });
+    const view = opt.tracker ? 'tracker' : 'map';
+    const cornerKey = JSON.stringify([s.trackId, g.key, upp, style.lineWidth, style.markerSize, style.cornerSize, cornerIn.map((k) => k.place)]);
+    let cornerAt = this.cornerCache.get(view);
+    if (cornerAt?.key !== cornerKey) { cornerAt = { key: cornerKey, at: placeCornerLabels(cornerIn.map((k) => k.place), g.pts, style, upp, bounds) }; this.cornerCache.set(view, cornerAt); }
+    const cornerVM = cornerIn.map(({ c, base, place }) => {
+      const q = cornerAt.at.get(c.id)!;
+      return { id: c.id, label: place.label, prefix: q.short ? null : place.prefix, x: place.x, y: place.y, lx: q.x, ly: q.y, bx: Math.round(base.x), by: Math.round(base.y), lead: q.lead, dir: c.dir, auto: c.source === 'auto', ...(style.showCornerNames ? { name: place.name } : {}) };
+    });
+    // 이름표가 코너 번호를 되도록 가리지 않게 번호 자리도 장애물로
+    const cornerBoxes = style.showCorners ? [...cornerAt.at].map(([id, k]) => ({ id, box: k.box })) : [];
+    const coveredCorners = this.labels[view].place(cars, style, mode, upp, state.sessionTime, g, cornerBoxes, bounds, `${s.trackId}|${g.key}|${r2(upp)}|${style.labelSize}|${style.markerSize}`);
     const o = this.learnedOf(state)!;
     // 피트레인: 배운 피트 칸이 이어진 곳만 (점 3개 이상)
     const pit: string[] = [];
@@ -476,6 +486,7 @@ export class TrackMapDirector {
       direction: { x: g.at(g.L * 0.04).x, y: g.at(g.L * 0.04).y, angle: Math.round(Math.atan2(g.at(g.L * 0.045).y - g.at(g.L * 0.035).y, g.at(g.L * 0.045).x - g.at(g.L * 0.035).x) * 180 / Math.PI) },
       sectors,
       corners: cornerVM,
+      coveredCorners,
       drs: this.registry.drs(s.trackId).map((z) => span(z.start, z.end)),
       zones,
       flags: segs,
@@ -488,64 +499,12 @@ export class TrackMapDirector {
       style: {
         lineStyle: style.lineStyle,
         lineWidth: style.lineWidth, lineColor: style.lineColor, lineOpacity: style.lineOpacity, pitColor: style.pitColor, markerSize: style.markerSize, labelSize: style.labelSize,
-        highlight: style.highlight, showCorners: style.showCorners || mode === 'circuitGuide', cornerSize: style.cornerSize, showSectors: style.showSectors || mode === 'circuitGuide',
+        highlight: style.highlight, showCorners: style.showCorners, cornerSize: style.cornerSize, showSectors: style.showSectors || mode === 'circuitGuide',
         showDrs: style.showDrs || mode === 'circuitGuide', showDirection: style.showDirection || mode === 'circuitGuide', interpolationMs: style.interpolationMs, reveal: style.reveal,
         yellowColor: style.yellowZoneColor, yellowWidth: style.yellowZoneWidth, yellowOpacity: style.yellowZoneOpacity, yellowGlow: style.yellowZoneGlow,
         flagEnterMs: style.flagEnterDurationMs, flagExitMs: style.flagExitDurationMs, greenFlash: style.showGreenFlagTransition,
       },
       cars,
     };
-  }
-
-  /**
-   * 이름표 자리: 차 점(실제 위치)은 그대로 두고 이름표만 8방향 중 빈 자리에. 우선순위 = 비추는 차 > 배틀 > 선두 > 순위.
-   * 지난 프레임 자리를 먼저 써서 떨림을 막는다. 자리가 없으면 숨김 (비추는 차는 더 멀리 + 연결선).
-   */
-  private placeLabels(cars: TrackMapCarVM[], st: TrackStyle, mode: string, upp: number, obstacles: { x0: number; y0: number; x1: number; y1: number }[] = [], bounds: { x0: number; y0: number; x1: number; y1: number } | null = null): void {
-    const want = (c: TrackMapCarVM) => {
-      if (mode === 'minimal' || st.labels === 'none') return c.focus;
-      if (st.labels === 'focus') return c.focus;
-      if (st.labels === 'priority' || mode === 'battle') return c.focus || c.battle || c.position === 1;
-      if (mode === 'qualifying') return c.focus || c.flying;
-      return true;
-    };
-    const order = [...cars].sort((a, b) => Number(b.focus) - Number(a.focus) || Number(b.battle) - Number(a.battle) || a.position - b.position);
-    // 중계 이름표 (아부다비 실측): 검은 상자 높이 ≈ 글자 크기(24), 세 글자 폭 ≈ 80, 아래 팀 색 줄 3px. 화면 px → 지도 단위(upp)
-    const w = (c: TrackMapCarVM) => (c.code.length * st.labelSize * 0.68 + st.labelSize * 1.25) * upp, h = (st.labelSize + 3) * upp;
-    const dotR = (st.markerSize / 2 + 1) * upp;
-    const boxes: { x0: number; y0: number; x1: number; y1: number }[] = cars.map((c) => ({ x0: c.x - dotR, y0: c.y - dotR, x1: c.x + dotR, y1: c.y + dotR }));
-    const hit = (b: { x0: number; y0: number; x1: number; y1: number }) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0)
-      || obstacles.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0)
-      // 지도 상자 밖으로 나가는 자리는 안 씀 (이름표가 화면의 다른 그래픽 쪽으로 튀어나가지 않게)
-      || (bounds !== null && (b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 - 20 * upp || b.y1 > bounds.y1 + 20 * upp));
-    const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
-    const seen = new Set<number>();
-    for (const c of order) {
-      seen.add(c.carIndex);
-      if (!want(c)) continue;
-      const W = w(c), r = (st.markerSize / 2 + 4) * upp;
-      const boxAt = (k: number, far = 1) => {
-        const [ux, uy] = DIRS[k]!;
-        const cx = c.x + ux * (r * far + W / 2) * (ux !== 0 ? 1 : 0), cy = c.y + uy * (r * far + h / 2);
-        return { x: Math.round(cx), y: Math.round(cy), b: { x0: cx - W / 2, y0: cy - h / 2, x1: cx + W / 2, y1: cy + h / 2 } };
-      };
-      const self = cars.indexOf(c);
-      const saved = boxes[self]!;
-      boxes[self] = { x0: 0, y0: 0, x1: 0, y1: 0 }; // 자기 점과는 안 겹침
-      const prev = this.labelDir.get(c.carIndex);
-      const tries = prev !== undefined ? [prev, ...DIRS.keys()] : [...DIRS.keys()];
-      let placed: { x: number; y: number; b: { x0: number; y0: number; x1: number; y1: number } } | null = null, dirK = -1, farUsed = 1;
-      if (st.labelCollision === 'off') { placed = boxAt(prev ?? 0); dirK = prev ?? 0; }
-      else for (const k of st.labelCollision === 'hide' ? [prev ?? 0] : tries) { const p = boxAt(k); if (!hit(p.b)) { placed = p; dirK = k; break; } }
-      // 비추는 차는 늘 보여야 하므로 더 멀리(점 반지름 2.5·4배)까지 빈 자리를 찾고, 그래도 없으면 위로
-      if (!placed && c.focus) for (const far of [2.5, 4]) { for (const k of DIRS.keys()) { const p = boxAt(k, far); if (!hit(p.b)) { placed = p; dirK = k; farUsed = far; break; } } if (placed) break; }
-      if (!placed && c.focus) { placed = boxAt(0, 4); dirK = 0; farUsed = 4; }
-      boxes[self] = saved;
-      if (!placed) { c.label = null; continue; }
-      this.labelDir.set(c.carIndex, dirK);
-      boxes.push(placed.b);
-      c.label = { x: placed.x, y: placed.y, leader: farUsed > 1 };
-    }
-    for (const k of this.labelDir.keys()) if (!seen.has(k)) this.labelDir.delete(k);
   }
 }

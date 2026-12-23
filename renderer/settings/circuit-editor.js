@@ -177,7 +177,7 @@
     const g = S('g', { class: 'ce-lbl' }, H);
     const r = S('rect', { x: vc.lx - 26 * k, y: vc.ly - 20 * k, width: 52 * k, height: 40 * k, rx: 6 * k }, g);
     S('title', {}, g).textContent = '번호 위치 (끌어서 옮기기, 더블클릭 = 자동 위치)';
-    const baseX = vc.lx - c.labelOffset.dx, baseY = vc.ly - c.labelOffset.dy;
+    const baseX = vc.bx ?? vc.lx - c.labelOffset.dx, baseY = vc.by ?? vc.ly - c.labelOffset.dy;
     g.addEventListener('dblclick', () => change(() => { const cc = editCorners().find((x) => x.id === c.id); cc.labelOffset = { dx: 0, dy: 0 }; cc.labelPosition = 'auto'; }));
     g.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault(); snapshot();

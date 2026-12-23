@@ -98,6 +98,7 @@ $('fsOn').onclick = () => send({ type: 'fastestSectors', on: true });
 $('fsOff').onclick = () => send({ type: 'fastestSectors', on: false });
 $('tmOn').onclick = () => send({ type: 'trackMap', on: true });
 $('tmOff').onclick = () => send({ type: 'trackMap', on: false });
+$('tmCorners').onclick = () => send({ type: 'trackMapCorners' });
 $('siOn').onclick = () => send({ type: 'sessionInfo', on: true });
 $('siOff').onclick = () => send({ type: 'sessionInfo', on: false });
 $('ltShow').onclick = () => send({ type: 'lapTimer', action: 'show' });

@@ -493,10 +493,10 @@ export interface TrackMapCarVM {
   flying?: boolean;
   /** 지금 배틀 그래픽에 나온 차 */
   battle?: boolean;
-  /** 이름표 자리 (겹치면 null = 숨김). leader = 멀리 떨어져 연결선이 필요 */
-  label?: { x: number; y: number; leader: boolean } | null;
+  /** 이름표 가운데 자리와 상자 폭 (지도 단위. 자리가 없으면 null = 숨김). leader = 멀리 떨어져 연결선이 필요 */
+  label?: { x: number; y: number; w: number; leader: boolean } | null;
 }
-export interface TrackMapCornerVM { id: string; label: string; /** 코너 이름 (showCornerNames, 이름이 여러 코너를 덮으면 처음 코너에만) */ name?: string | null; /** 'TURN' (1번 코너만, 중계 표기) */ prefix?: string | null; x: number; y: number; lx: number; ly: number; dir: string; auto: boolean }
+export interface TrackMapCornerVM { id: string; label: string; /** 코너 이름 (showCornerNames, 이름이 여러 코너를 덮으면 처음 코너에만) */ name?: string | null; /** 'TURN' (1번 코너만, 중계 표기) */ prefix?: string | null; x: number; y: number; lx: number; ly: number; /** 번호를 끌 때 기준점 (labelOffset 0의 자리) */ bx?: number; by?: number; /** 정점과 떨어져 연결선이 필요 */ lead?: boolean; dir: string; auto: boolean }
 export interface TrackMapZoneVM { id: string; index: number; flag: string; since: number; path: string; name: string; lx: number; ly: number }
 export interface TrackMapFlagVM { id: string; flag: 'YELLOW' | 'BLUE'; path: string; name: string | null; x: number; y: number }
 export interface TrackMapIncidentVM { id: string; x: number; y: number; code: string; kind: string; estimated: boolean; confidence: string; ended: boolean }
@@ -520,6 +520,8 @@ export interface TrackMapVM {
   direction?: { x: number; y: number; angle: number };
   sectors?: { n: number; x: number; y: number }[];
   corners?: TrackMapCornerVM[];
+  /** 지금 이름표에 가려진 코너 번호 (id). 렌더러가 잠시 숨긴다 */
+  coveredCorners?: string[];
   drs?: string[];
   /** 마샬 구간 (깃발 상태 포함) */
   zones?: TrackMapZoneVM[];

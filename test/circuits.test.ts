@@ -120,7 +120,7 @@ test('지도: 회전해도 종횡비 유지·상자 안, 코너 번호 위치는
   const vm2 = dir.build(st, null)!;
   const cv = vm2.corners!.find((c) => c.id === c0.id)!;
   const cv0 = vm.corners!.find((c) => c.id === c0.id)!;
-  assert.deepEqual([cv.lx - cv0.lx, cv.ly - cv0.ly], [40, -20]);
+  assert.deepEqual([cv.lx - cv0.bx!, cv.ly - cv0.by!], [40, -20], '끌기 기준점(bx, by) + labelOffset');
   assert.deepEqual([cv.x, cv.y], [cv0.x, cv0.y], '정점 위치는 그대로');
 });
 
@@ -159,7 +159,7 @@ test('지도 차 점: 오래된 좌표·차고 차는 그리지 않고, 이름�
   const focus = vm.cars.find((c) => c.carIndex === 5)!;
   assert.ok(focus.focus && focus.label, '비추는 차 이름표');
   const u = vm.upp!;
-  const lbls = vm.cars.filter((c) => c.label).map((c) => ({ x: c.label!.x, y: c.label!.y, w: (c.code.length * 24 * 0.68 + 30) * u, h: 27 * u }));
+  const lbls = vm.cars.filter((c) => c.label).map((c) => ({ x: c.label!.x, y: c.label!.y, w: c.label!.w, h: 27 * u }));
   for (let i = 0; i < lbls.length; i++) for (let j = i + 1; j < lbls.length; j++) {
     const a = lbls[i]!, b = lbls[j]!;
     assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 1 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 1, '이름표 겹침');

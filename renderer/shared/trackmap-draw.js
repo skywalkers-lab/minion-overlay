@@ -42,7 +42,7 @@
     // ── 차 움직임: 트랙 위 차는 랩 진행률(p)로 중심선 위를 따라 보간 (VymaxCore 분석 2026-12-17에서 얻은 방식, 우리 구현).
     //    직선 보간과 달리 코너 안쪽으로 질러가지 않는다. 출발선을 넘을 땐 짧은 쪽으로, 4% 넘게 튀면(되감기·순간 이동) 바로 옮긴다.
     //    피트레인은 월드 좌표, 트랙으로 돌아오면 300ms 동안 선으로 합류.
-    const JUMP = 0.04, JOIN_MS = 300;
+    const JUMP = 0.04, JOIN_MS = 300, LABEL_EASE_MS = 80;
     /** 진행률 → 지도 좌표 (서버 TrackMapDirector.geometryOf().at과 같은 식: 칸 가운데 = 칸 평균 위치) */
     function atP(p) {
       const P = st.pts, N = P.length;
@@ -84,9 +84,13 @@
         const q = posOf(d.mv, now);
         d.g.setAttribute('transform', `translate(${q.x.toFixed(2)} ${q.y.toFixed(2)})`);
         if (d.lo) {
+          // 이름표 자리가 바뀌면 튀지 않고 미끄러진다 (약 250ms). 처음 나올 때는 바로 그 자리
+          const k = d.at && now > d.at ? 1 - Math.exp(-(now - d.at) / LABEL_EASE_MS) : 1;
+          d.at = now;
+          d.lo.x += (d.lo.tx - d.lo.x) * k; d.lo.y += (d.lo.ty - d.lo.y) * k;
           const lx = q.x + d.lo.x, ly = q.y + d.lo.y;
           d.lbl.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)})`);
-          if (d.lo.leader) { d.lead.setAttribute('x1', q.x); d.lead.setAttribute('y1', q.y); d.lead.setAttribute('x2', lx); d.lead.setAttribute('y2', ly); }
+          if (d.leadOn) { d.lead.setAttribute('x1', q.x); d.lead.setAttribute('y1', q.y); d.lead.setAttribute('x2', lx); d.lead.setAttribute('y2', ly); }
         }
       }
       st.raf = requestAnimationFrame(paint);
@@ -137,7 +141,7 @@
       // 코너 번호 (아부다비 실측): 흰 Display Regular 대문자 9~10px. 1번만 'TURN 1' (TURN 작게 + 숫자 크게)
       for (const c of m.corners || []) {
         const g = S('g', { class: `tmx-corner${c.auto ? ' auto' : ''}`, 'data-id': c.id }, L.corners);
-        if (Math.hypot(c.lx - c.x, c.ly - c.y) > 40 * u) S('line', { x1: c.x, y1: c.y, x2: c.lx, y2: c.ly, class: 'tmx-corner-lead' }, g);
+        if (c.lead ?? Math.hypot(c.lx - c.x, c.ly - c.y) > 40 * u) S('line', { x1: c.x, y1: c.y, x2: c.lx, y2: c.ly, class: 'tmx-corner-lead' }, g);
         const t = S('text', { x: c.lx, y: c.ly, dy: '.36em', class: `tmx-corner-txt${c.prefix ? ' big' : ''}` }, g);
         if (c.prefix) { const p = S('tspan', { class: 'pre' }, t); p.textContent = `${c.prefix} `; const n = S('tspan', {}, t); n.textContent = c.label; }
         else t.textContent = c.label;
@@ -235,11 +239,11 @@
           const ring = S('circle', { class: 'tmx-car-ring' }, g);
           const dot = S('circle', { class: 'tmx-car-dot' }, g);
           // 이름표 (아부다비 실측): 검은 상자 + 아래 팀 색 줄 3px, 흰 Display Bold
-          const lbl = S('g', { class: 'tmx-lbl' });
+          const lbl = S('g', { class: 'tmx-lbl off' });
           const lbg = S('rect', { class: 'tmx-lbl-bg' }, lbl);
           const lul = S('rect', { class: 'tmx-lbl-ul' }, lbl);
           const ltx = S('text', {}, lbl);
-          const lead = S('line', { class: 'tmx-lead' });
+          const lead = S('line', { class: 'tmx-lead off' });
           d = { g, ring, dot, lbl, lbg, lul, ltx, lead, key: '', text: '' };
           st.cars.set(c.carIndex, d);
           L.leaders.append(lead); L.labels.append(lbl);
@@ -260,19 +264,28 @@
         }
         if (c.focus) L.cars.append(d.g);
         const lb = c.label;
-        d.lbl.style.display = lb ? '' : 'none';
-        d.lead.style.display = lb && lb.leader ? '' : 'none';
-        d.lo = lb ? { x: lb.x - c.x, y: lb.y - c.y, leader: !!lb.leader } : null;
+        // 나타남·사라짐은 페이드. 사라지는 동안에는 마지막 자리로 차를 따라간다
+        d.lbl.classList.toggle('off', !lb);
+        d.leadOn = !!(lb && lb.leader);
+        d.lead.classList.toggle('off', !d.leadOn);
         if (lb) {
-          const tk = `${c.code}|${u}|${sty.labelSize}|${c.color}`;
+          const tx = lb.x - c.x, ty = lb.y - c.y;
+          if (!d.lo || !d.on) d.lo = { x: tx, y: ty, tx, ty };
+          else { d.lo.tx = tx; d.lo.ty = ty; }
+        }
+        d.on = !!lb;
+        if (lb) {
+          const tk = `${c.code}|${u}|${sty.labelSize}|${c.color}|${lb.w}`;
           if (d.text !== tk) {
             d.text = tk; d.ltx.textContent = c.code;
             const fs = (sty.labelSize || 24) * u, ul = 3 * u, H = fs;
-            // 상자 + 줄의 가운데가 VM 자리 (서버 placeLabels와 같은 크기: 높이 글자 크기 + 3)
+            // 상자 + 줄의 가운데가 VM 자리. 폭은 서버가 겹침을 계산한 값(lb.w), 높이는 글자 크기 + 3 (trackLabels.ts)
             d.ltx.setAttribute('y', -ul / 2);
             d.lul.setAttribute('fill', c.color);
-            const size = () => { try { const b = d.ltx.getBBox(); const W = b.width + fs * 1.25; d.lbg.setAttribute('x', -W / 2); d.lbg.setAttribute('y', -(H + ul) / 2); d.lbg.setAttribute('width', W); d.lbg.setAttribute('height', H); d.lul.setAttribute('x', -W / 2); d.lul.setAttribute('y', (H + ul) / 2 - ul); d.lul.setAttribute('width', W); d.lul.setAttribute('height', ul); } catch (e) { /* */ } };
+            const size = () => { try { const b = d.ltx.getBBox(); const W = Math.max(lb.w || 0, b.width + fs * 0.7); d.lbg.setAttribute('x', -W / 2); d.lbg.setAttribute('y', -(H + ul) / 2); d.lbg.setAttribute('width', W); d.lbg.setAttribute('height', H); d.lul.setAttribute('x', -W / 2); d.lul.setAttribute('y', (H + ul) / 2 - ul); d.lul.setAttribute('width', W); d.lul.setAttribute('height', ul); } catch (e) { /* */ } };
             size(); requestAnimationFrame(size);
+            // 글꼴이 늦게 오면 글자가 상자보다 넓어질 수 있어 한 번 더 잰다
+            if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(size);
           }
         }
       }
@@ -290,6 +303,8 @@
         root.dataset.mode = m.mode || '';
         const key = `${m.key || ''}|${u}|${JSON.stringify(m.startLine)}|${m.path.length}|${JSON.stringify(m.corners || [])}|${JSON.stringify(m.pit || [])}|${JSON.stringify(m.drs || [])}`;
         if (key !== st.key) { st.key = key; drawStatic(m); }
+        const cov = new Set(m.coveredCorners || []);
+        for (const [id, g] of st.corners) g.classList.toggle('covered', cov.has(id));
         drawFlags(m);
         drawIncidents(m);
         drawCars(m);

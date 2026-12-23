@@ -27,7 +27,12 @@
 .tmx-chequer-bg { fill: #111; }
 .tmx-chequer-sq { fill: #fff; }
 .tmx-arrow path { fill: rgba(255, 255, 255, .85); stroke: #0b0c16; stroke-width: 3; }
-.tmx.no-corners .tmx-corners, .tmx.no-sectors .tmx-sectors, .tmx.no-drs .tmx-drs, .tmx.no-dir .tmx-dir { display: none; }
+/* 이름표에 가려진 번호는 반쯤 잘려 보이지 않게 숨긴다 */
+.tmx-corner { transition: opacity 160ms linear; }
+.tmx-corner.covered { opacity: 0; }
+.tmx-corners { transition: opacity 200ms linear; }
+.tmx.no-corners .tmx-corners { opacity: 0; }
+.tmx.no-sectors .tmx-sectors, .tmx.no-drs .tmx-drs, .tmx.no-dir .tmx-dir { display: none; }
 
 /* 코너 번호: 흰 Display Regular, 대문자 9~10px (글자 크기 13). 1번 = TURN(13) + 큰 숫자(대문자 ≈ 14px → 20). 자동 후보는 흐리게 */
 .tmx-corner-txt { fill: #fff; font: 400 calc(var(--u) * var(--tm-corner) * 1px) 'Display', 'Titillium Web', sans-serif; text-anchor: middle; paint-order: stroke; stroke: rgba(0, 0, 0, .35); stroke-width: calc(var(--u) * 1.5px); }
@@ -87,7 +92,8 @@
 .tmx[data-highlight="glow"] .tmx-car.focus .tmx-car-dot { filter: drop-shadow(0 0 3px rgba(255, 255, 255, .9)); }
 .tmx[data-highlight="grow"] .tmx-car.focus .tmx-car-dot { transform: scale(1.35); }
 /* 이름표 (아부다비 실측): 검은 상자 #0B0A0D~#1A1A1F 높이 24, 흰 Display Bold 대문자 17, 아래 팀 색 3px */
-.tmx-lbl { }
+.tmx-lbl, .tmx-lead { transition: opacity 160ms linear; }
+.tmx-lbl.off, .tmx-lead.off { opacity: 0; }
 .tmx-lbl-bg { fill: #121117; }
 .tmx-lbl text { fill: #fff; font: 700 calc(var(--u) * var(--tm-label) * 1px) 'Display', 'Titillium Web', sans-serif; text-anchor: middle; dominant-baseline: central; }
 .tmx-lead { stroke: rgba(255, 255, 255, .6); stroke-width: calc(var(--u) * 1px); }

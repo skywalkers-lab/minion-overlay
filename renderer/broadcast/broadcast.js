@@ -74,8 +74,8 @@ function applyOverlaySettings(st) {
   const sub = document.querySelector('.brand-sub'); if (sub) sub.textContent = t.wordmarkSub;
   applyLayout(st.layout);
   // 모양 선택은 페이지를 처음 그릴 때 정해지므로 바뀌면 새로 고친다
-  // (런다운은 서버만 쓰므로 바뀌어도 새로 고치지 않는다)
-  const optKey = (o) => JSON.stringify({ ...(o ?? {}), rundown: undefined, udpForward: undefined });
+  // (런다운은 서버만 쓰고, 트랙맵 모양은 VM으로 바로 오므로 바뀌어도 새로 고치지 않는다: Ctrl+Alt+N으로 방송 중에 바꾼다)
+  const optKey = (o) => JSON.stringify({ ...(o ?? {}), rundown: undefined, udpForward: undefined, trackMapStyle: undefined });
   if (BOOT_SETTINGS && optKey(st.options) !== optKey(BOOT_SETTINGS.options)) { setTimeout(() => location.reload(), 150); return; }
   const tc = JSON.stringify(st.teamColors ?? {});
   if (lastTeamColors !== null && tc !== lastTeamColors) setTimeout(() => location.reload(), 150);

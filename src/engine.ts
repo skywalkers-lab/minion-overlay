@@ -48,6 +48,8 @@ export type ControlMessage =
   | { type: 'champTower'; kind: 'drivers' | 'constructors' | 'off' }
   | { type: 'sessionInfo'; on: boolean }
   | { type: 'trackMap'; on: boolean }
+  /** 트랙맵 코너 번호. on이 없으면 뒤집기. 설정에 저장돼야 해서 서버(server.ts)가 처리한다 */
+  | { type: 'trackMapCorners'; on?: boolean }
   /** 하단 랩 타이머 운영자 조작: auto(점수대로) / hide(모두 숨김) / show(지금 비추는 차를 바로) */
   | { type: 'lapTimer'; action: 'auto' | 'hide' | 'show' };
 

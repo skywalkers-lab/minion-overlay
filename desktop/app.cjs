@@ -141,6 +141,7 @@ function registerShortcuts() {
     state.onboardStyle = state.onboardStyle === 'halo' ? 'halo2' : state.onboardStyle === 'halo2' ? 'box' : 'halo'; state.onboard = true; control({ type: 'onboard', on: true, style: state.onboardStyle }); });
   reg('Control+Alt+P', () => control({ type: 'pitWindow', on: true }));
   reg('Control+Alt+M', () => { state.trackMap = !state.trackMap; control({ type: 'trackMap', on: state.trackMap }); });
+  reg('Control+Alt+N', () => control({ type: 'trackMapCorners' }));
   reg('Control+Alt+S', () => control({ type: 'fastestSectors', on: true }));
   reg('Control+Alt+V', () => control({ type: 'speedTrap', on: true }));
   reg('Control+Alt+I', () => control({ type: 'sessionInfo', on: true }));

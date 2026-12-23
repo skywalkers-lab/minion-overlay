@@ -117,6 +117,8 @@ app.whenReady().then(async () => {
   // 트랙 지도 켜고 끄기 (오른쪽 위)
   let trackMapOn = false;
   globalShortcut.register('Control+Alt+M', () => { trackMapOn = !trackMapOn; control({ type: 'trackMap', on: trackMapOn }); });
+  // 트랙 지도 코너 번호 켜고 끄기 (설정에 저장)
+  globalShortcut.register('Control+Alt+N', () => control({ type: 'trackMapCorners' }));
   globalShortcut.register('Control+Alt+S', () => control({ type: 'fastestSectors', on: true }));
   globalShortcut.register('Control+Alt+V', () => control({ type: 'speedTrap', on: true }));
   globalShortcut.register('Control+Alt+I', () => control({ type: 'sessionInfo', on: true }));

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ControlMessage, OverlayEngine } from '../engine.ts';
 import type { TowerModeSetting } from '../viewmodel/types.ts';
+import { effectiveStyle } from '../logic/trackStyle.ts';
 import { applySettings, BATTLE_CUSTOM_FIELDS, defaultTeamColors, defaultTeamNames, LAYOUT_GROUPS, SESSION_GRAPHICS, loadSettings, sanitizeSettings, saveSettings, type OverlaySettings } from '../settings.ts';
 import { parseDriverCsv } from '../logic/driverTable.ts';
 import { parseStandingsCsv } from '../logic/championship.ts';
@@ -111,6 +112,7 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'champTower' && (m.kind === 'drivers' || m.kind === 'constructors' || m.kind === 'off')) return { type: 'champTower', kind: m.kind };
   if (m.type === 'sessionInfo' && typeof m.on === 'boolean') return { type: 'sessionInfo', on: m.on };
   if (m.type === 'trackMap' && typeof m.on === 'boolean') return { type: 'trackMap', on: m.on };
+  if (m.type === 'trackMapCorners' && (m.on === undefined || typeof m.on === 'boolean')) return { type: 'trackMapCorners', ...(typeof m.on === 'boolean' ? { on: m.on } : {}) };
   if (m.type === 'lapTimer' && (m.action === 'auto' || m.action === 'hide' || m.action === 'show')) return { type: 'lapTimer', action: m.action };
   if (m.type === 'teamRadio' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
     const quote = typeof m.quote === 'string' ? m.quote.slice(0, 200) : null;
@@ -134,6 +136,23 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   engine.circuits.setDir(path.join(assetsRoot, 'circuits'));
   let broadcast: (msg: unknown) => void = () => {};
   let wssClients = () => 0;
+
+  /** 코너 번호 켜기·끄기 (단축키·운영 화면). 다음 실행에도 남게 설정에 저장하고, 지금 서킷에 따로 정한 값이 있으면 지워서 바로 보이게 한다 */
+  function setTrackCorners(on?: boolean): void {
+    const id = engine.state.session?.trackId;
+    const c = id !== undefined ? engine.circuits.get(id) : undefined;
+    const next = on ?? !effectiveStyle(c?.user.style).showCorners;
+    settings = { ...settings, options: { ...settings.options, trackMapStyle: { ...settings.options.trackMapStyle, showCorners: next } } };
+    saveSettings(assetsRoot, settings);
+    applySettings(settings);
+    if (c && c.user.style.showCorners !== undefined) {
+      const style = { ...c.user.style };
+      delete style.showCorners;
+      engine.circuits.setUser(c.trackId, { ...c.user, style });
+    }
+    engine.touch();
+    broadcast({ type: 'settings', settings });
+  }
 
   /**
    * 설정 창 API. 읽기는 누구나, 쓰기는 이 PC에서만 (다른 기기 미리보기에서는 못 바꾼다).
@@ -433,7 +452,8 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
         return;
       }
       const msg = parseControl(text);
-      if (msg) engine.control(msg);
+      if (msg?.type === 'trackMapCorners') setTrackCorners(msg.on);
+      else if (msg) engine.control(msg);
     });
   });
 
