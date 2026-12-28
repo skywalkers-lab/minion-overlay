@@ -63,6 +63,26 @@ test('헤일로 HUD: 온보드를 켜면 기준 차 계기, 라이브 스피드�
   assert.ok(g.rpm > 0);
 });
 
+test('헤일로가 떠도 순위표는 그 차를 강조하지 않는다 (운영자 강조가 없을 때)', () => {
+  for (const style of ['halo', 'halo2', 'box'] as const) {
+    const e = new OverlayEngine();
+    e.control({ type: 'onboard', on: true, style });
+    let shown = 0;
+    for (const p of generateMockQualifying()) {
+      e.ingest(p.data);
+      if (p.t > 60_000) break;
+      if (p.t % 1000 !== 0) continue;
+      const vm = e.viewModel();
+      if (!(style === 'box' ? vm.liveSpeed : vm.halo) || vm.tower.rows.length === 0) continue;
+      shown++;
+      // 랩 이벤트(1위·탈락 직전 통과) 카드는 온보드와 상관없이 나올 수 있다
+      if (vm.tower.feature) { assert.ok(['p1', 'escape', 'pole'].includes(vm.tower.feature.reason)); continue; }
+      assert.deepEqual(vm.tower.rows.filter((r) => r.highlighted), []);
+    }
+    assert.ok(shown > 10, `${style}: ${shown}`);
+  }
+});
+
 test('연습 세션 온보드 기본값은 헤일로 HUD (브라질 FP3)', () => {
   const e = new OverlayEngine();
   e.control({ type: 'highlight', carIndex: 2 });
