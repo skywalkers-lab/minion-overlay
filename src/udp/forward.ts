@@ -32,14 +32,12 @@ export class UdpForwarder {
   private targets: ForwardTarget[] = [];
   readonly stats = { forwarded: 0, errors: 0, targets: [] as string[], lastError: null as string | null };
 
-  constructor(private readonly ownPort: number | null) {}
-
-  /** 설정이 바뀌었을 수 있으니 매번 넘긴다 (문자열이 같으면 그대로) */
-  configure(s: UdpForwardSetting | undefined): void {
-    const key = s?.on ? s.targets : '';
+  /** 설정이나 수신 포트가 바뀌었을 수 있으니 매번 넘긴다 (같으면 그대로) */
+  configure(s: UdpForwardSetting | undefined, ownPort: number | null): void {
+    const key = s?.on ? `${ownPort} ${s.targets}` : '';
     if (key === this.key) return;
     this.key = key;
-    this.targets = key ? parseTargets(key, this.ownPort).targets : [];
+    this.targets = s?.on ? parseTargets(s.targets, ownPort).targets : [];
     this.stats.targets = this.targets.map((t) => `${t.host}:${t.port}`);
     if (this.targets.length && !this.socket) {
       this.socket = dgram.createSocket('udp4');

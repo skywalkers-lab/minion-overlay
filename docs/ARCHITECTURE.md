@@ -21,7 +21,7 @@ src/udp    src/parser  src/state  src/logic  src/viewmodel  renderer/
 
 ## 입력 경로
 
-- 라이브: UDP 20777 → 엔진
+- 라이브: UDP (설정 `network.udpPort`, 기본 20777) → 엔진. 설정을 저장하면 서버가 `engine.receiver.setPort`로 바로 바꾼다
 - 녹화: 라이브와 같으며 `.f1rec`에 같이 저장
 - 재생: `.f1rec` → 엔진 (원래 타이밍, 배속 지원)
 - Mock: `src/mock/scenario.ts`가 스펙 인코더(`src/mock/encode.ts`)로 실제 바이트를 만들어 엔진 또는 UDP로 보냄. 파서까지 같은 경로를 탐

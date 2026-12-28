@@ -1,6 +1,6 @@
 /**
  * 실행 진입점
- *   npm start                       게임 UDP 수신 (기본 포트 20777) + Debug Renderer (8080)
+ *   npm start                       게임 UDP 수신 (설정 창의 수신 포트, 기본 20777) + Debug Renderer (8080)
  *   npm start -- --record rec.f1rec 수신하면서 원본 패킷 녹화
  *   npm run mock [-- --speed 5]     Mock 레이스를 실시간(배속)으로 재생
  *   npm run mock -- --out m.f1rec   Mock 레이스를 녹화 파일로 저장만 한다
@@ -11,14 +11,14 @@
  *   npm run mock -- --from 670      670초 지점부터 재생 (특정 장면 확인)
  *   npm run replay -- rec.f1rec [--speed 2]
  *
- * 공통 옵션: --http-port 8080, --udp-port 20777, --assets <폴더> (기본 assets/local)
+ * 공통 옵션: --http-port 8080, --udp-port <포트> (주면 설정 창의 수신 포트보다 우선), --assets <폴더> (기본 assets/local)
  */
 import dgram from 'node:dgram';
 import { OverlayEngine } from './engine.ts';
 import { DEFAULT_ASSETS_DIR, startServer } from './server/server.ts';
-import { startUdpReceiver } from './udp/receiver.ts';
+import { DEFAULT_UDP_PORT, isUdpPort, UdpReceiver } from './udp/receiver.ts';
 import { UdpForwarder } from './udp/forward.ts';
-import { OVERLAY_OPTIONS } from './settings.ts';
+import { CURRENT_SETTINGS, OVERLAY_OPTIONS } from './settings.ts';
 import { generateMockRace } from './mock/scenario.ts';
 import { generateMockQualifying } from './mock/quali.ts';
 import { playRecording, readRecording, Recorder } from './replay/recording.ts';
@@ -32,7 +32,10 @@ const num = (name: string, def: number) => Number(arg(name) ?? def);
 
 const command = process.argv[2] ?? 'live';
 const httpPort = num('http-port', 8080);
-const udpPort = num('udp-port', 20777);
+/** --udp-port를 주면 설정 창의 수신 포트보다 우선한다 */
+const cliUdpPort = arg('udp-port') === undefined ? null : num('udp-port', DEFAULT_UDP_PORT);
+if (cliUdpPort !== null && !isUdpPort(cliUdpPort)) throw new Error('--udp-port는 1024~65535 사이 숫자');
+const udpPort = cliUdpPort ?? DEFAULT_UDP_PORT;
 const speed = num('speed', 1);
 
 function startEngine(): OverlayEngine {
@@ -54,14 +57,17 @@ async function main(): Promise<void> {
       const rec = recPath ? new Recorder(recPath) : null;
       if (rec) console.log(`[record] ${recPath}`);
       // 다른 프로그램으로 전달 (설정 > 일반 > UDP 전달). 설정은 서버가 읽어 OVERLAY_OPTIONS에 넣는다
-      const fwd = new UdpForwarder(udpPort);
+      const fwd = new UdpForwarder();
       engine.forwarder = fwd;
-      startUdpReceiver(udpPort, (buf) => {
+      // 수신 포트 (설정 > 일반 > 데이터 수신 포트). 실행 중에 바꾸면 서버가 receiver.setPort를 부른다
+      const receiver = new UdpReceiver((buf) => {
         rec?.write(buf);
-        fwd.configure(OVERLAY_OPTIONS.udpForward);
+        fwd.configure(OVERLAY_OPTIONS.udpForward, receiver.status().port);
         fwd.forward(buf);
         engine.ingest(buf);
-      });
+      }, cliUdpPort);
+      engine.receiver = receiver;
+      await receiver.setPort(CURRENT_SETTINGS.network.udpPort);
       process.on('SIGINT', () => {
         rec?.close();
         if (rec) console.log(`[record] ${rec.count} packets saved`);

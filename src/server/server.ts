@@ -169,7 +169,13 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       count++;
       if (path.relative(assetsRoot, dest) === 'settings.json') hasSettings = true;
     }
-    if (hasSettings) { settings = loadSettings(assetsRoot); applySettings(settings); broadcast({ type: 'settings', settings }); }
+    if (hasSettings) {
+      // 수신 포트는 이 PC의 게임 설정에 맞춘 값이라, 다른 PC에서 만든 묶음을 가져와도 바꾸지 않는다
+      settings = { ...loadSettings(assetsRoot), network: settings.network };
+      saveSettings(assetsRoot, settings);
+      applySettings(settings);
+      broadcast({ type: 'settings', settings });
+    }
     if (entries.some((e) => e.name.replace(/\\/g, '/').startsWith('circuits/'))) { engine.circuits.setDir(path.join(assetsRoot, 'circuits')); engine.touch(); }
     broadcast({ type: 'assetsChanged', slot: '*' });
     return { count, skipped, settings: hasSettings };
@@ -291,6 +297,8 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       for (const list of Object.values(os.networkInterfaces())) for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) addrs.push(a.address);
       return json(res, 200, { port, addrs });
     }
+    // 설정 창의 수신 포트 상태 줄. 목업·리플레이는 UDP를 받지 않으므로 null
+    if (route === 'udp' && req.method === 'GET') return json(res, 200, { udp: engine.receiver?.status() ?? null });
     if (route === 'championship/csv' && req.method === 'POST') {
       let text = '';
       try { text = (await readBody(req, 256 * 1024)).toString('utf8'); } catch { return json(res, 400, { error: '파일이 너무 큽니다' }); }
@@ -326,6 +334,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       settings = sanitizeSettings(raw);
       saveSettings(assetsRoot, settings);
       applySettings(settings);
+      await engine.receiver?.setPort(settings.network.udpPort);
       broadcast({ type: 'settings', settings });
       return json(res, 200, { settings });
     }

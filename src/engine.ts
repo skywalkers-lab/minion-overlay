@@ -1,3 +1,4 @@
+import type { UdpReceiver } from './udp/receiver.ts';
 import { EventEmitter } from 'node:events';
 import { parsePacket, PacketParseError } from './parser/packets.ts';
 import { applyPacket, createRaceState, type RaceState } from './state/raceState.ts';
@@ -99,6 +100,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   parseErrors = 0;
   /** UDP 전달 (main.ts 라이브 모드가 넣는다, 진단용) */
   forwarder: { stats: unknown } | null = null;
+  /** 게임 UDP 수신 (main.ts 라이브 모드가 넣는다). 서버가 설정의 수신 포트를 넘긴다. 목업·리플레이는 null */
+  receiver: UdpReceiver | null = null;
 
   constructor(private readonly maxHz = 30) {
     super();
@@ -153,7 +156,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   private lastPacketAt = 0;
 
   /** 진단용 (설정 창 '진단 정보') */
-  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; udpForward: unknown; gapRefresh: unknown; flashback: unknown; lapTimer: unknown; trackSituation: unknown } {
+  stats(): { packets: number; parseErrors: number; lastPacketAgoMs: number | null; session: unknown; battle: unknown; rundown: unknown; udp: unknown; udpForward: unknown; gapRefresh: unknown; flashback: unknown; lapTimer: unknown; trackSituation: unknown } {
     const s = this.state as unknown as Record<string, any>;
     return {
       packets: this.packets,
@@ -162,6 +165,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
       session: s.session ? { type: s.session.sessionType ?? null, trackId: s.session.trackId ?? null, totalLaps: s.session.totalLaps ?? null } : null,
       battle: this.race.diag,
       rundown: this.rundown.diag,
+      udp: this.receiver?.status() ?? null,
       udpForward: this.forwarder?.stats ?? null,
       gapRefresh: this.gapRefresh.stats,
       flashback: this.flashbackDiag,
