@@ -18,7 +18,14 @@ function bound(opts: { port?: number; host?: string; reuseAddr?: boolean } = {})
 }
 const portOf = (s: dgram.Socket) => (s.address() as AddressInfo).port;
 const closed = (s: dgram.Socket) => new Promise<void>((r) => s.close(() => r()));
-async function freePort(): Promise<number> { const s = await bound(); const p = portOf(s); await closed(s); return p; }
+/** 비어 있는 서로 다른 포트 n개 */
+async function freePorts(n: number): Promise<number[]> {
+  const all = await Promise.all(Array.from({ length: n }, () => bound()));
+  const ports = all.map(portOf);
+  await Promise.all(all.map(closed));
+  return ports;
+}
+const freePort = async () => (await freePorts(1))[0]!;
 async function until(ok: () => boolean, ms = 2000): Promise<void> {
   const end = Date.now() + ms;
   while (!ok()) { if (Date.now() > end) throw new Error('시간 초과'); await new Promise((r) => setTimeout(r, 10)); }
@@ -42,7 +49,7 @@ test('수신 포트 설정: 기본 20777, 범위 밖·숫자가 아닌 값은 �
 test('UdpReceiver: 포트를 바꾸면 새 포트로 받고 옛 포트는 놓는다', async () => {
   const got: number[] = [];
   const r = new UdpReceiver((b) => got.push(b[0]!));
-  const a = await freePort(), b = await freePort();
+  const [a, b] = await freePorts(2) as [number, number];
   try {
     await r.setPort(a);
     await sendTo(a, 1);
@@ -71,7 +78,7 @@ test('UdpReceiver: 다른 프로그램이 같은 포트를 같이 쓰면 inUse�
   } finally { r.close(); await closed(other); }
 });
 
-// Windows는 SO_REUSEADDR이면 이미 쓰는 포트도 열린다 (위의 inUse 경우)
+// Windows는 같이 쓰기로 열면 이미 쓰는 포트도 열릴 수 있어 (위의 inUse 경우) 실패를 만들 수 없다
 test('UdpReceiver: 새 포트를 열지 못하면 받던 포트로 계속 받고 오류를 알린다', { skip: process.platform === 'win32' }, async () => {
   const other = await bound();
   const got: number[] = [];
@@ -114,7 +121,7 @@ test('UdpForwarder: 수신 포트가 바뀌면 자기 자신으로 가는 고리
 test('설정 저장 API: 수신 포트를 바꾸면 다시 켜지 않아도 그 포트로 받고, 묶음을 가져와도 이 PC의 포트는 그대로', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'minion-udp-'));
   const engine = new OverlayEngine();
-  const a = await freePort(), b = await freePort();
+  const [a, b] = await freePorts(2) as [number, number];
   const r = new UdpReceiver(() => {});
   engine.receiver = r;
   const server = startServer(engine, 0, dir);

@@ -71,7 +71,7 @@ export class UdpReceiver {
     const err = await tryBind(next, port);
     if (err) {
       await closeSocket(next);
-      this.error = err.code ?? err.message;
+      this.error = inUse ? 'EADDRINUSE' : err.code ?? err.message; // Windows는 남이 쓰는 포트에 EACCES를 주기도 한다
       console.error(`[udp] ${port} 포트를 열지 못했습니다`, err.message);
       return;
     }
