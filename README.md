@@ -25,7 +25,7 @@ EA F1 25 (2026 Season Pack) 공식 UDP 텔레메트리로 구동하는 방송용
 | `npm run ingame` | 게임 화면 위에 투명하게 겹치는 인게임 오버레이 (플레이어용, 게임은 테두리 없는 창 모드) |
 | `npm test` / `npm run typecheck` | 테스트 / 타입 검사 |
 
-공통 옵션: `--http-port 8080`, `--udp-port 20777`.
+공통 옵션: `--http-port 8080`, `--udp-port 20777` (주면 설정 창의 데이터 수신 포트보다 우선).
 
 - `http://localhost:8080/broadcast/` : 방송용 렌더러 (1920x1080 기준, 배경 투명). OBS 브라우저 소스에 넣으세요. `?preview`를 붙이면 회색 배경으로 확인
 - `http://localhost:8080/debug/` : 디버그 렌더러(타워 + 모드 버튼 + 하이라이트 + VM JSON). 모드 전환과 강조는 여기서 조작하면 방송 화면에도 반영

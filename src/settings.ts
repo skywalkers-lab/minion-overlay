@@ -5,6 +5,7 @@ import { DEFAULT_CHAMPIONSHIP, sanitizeChampionship, type ChampionshipSetting } 
  * 에셋 폴더는 .gitignore 되어 있어 저장소에는 올라가지 않는다.
  */
 import type { UdpForwardSetting } from './udp/forward.ts';
+import { DEFAULT_UDP_PORT, isUdpPort } from './udp/receiver.ts';
 import { DEFAULT_RUNDOWN, sanitizeRundown, type RundownEntry } from './logic/rundown.ts';
 import { LAP_TIMER_FIELDS, LAP_TIMER_MODES, LAP_TIMER_POLICY, LAP_TIMER_PRESETS, type LapTimerExposure, type LapTimerMode } from './logic/lapTimerPolicy.ts';
 import { TRACK_STYLE, TRACK_STYLE_DEFAULT, sanitizeStyle, type TrackStyle } from './logic/trackStyle.ts';
@@ -49,6 +50,12 @@ export interface OverlaySettings {
   options: OverlayOptions;
   /** 그래픽별로 어느 세션에서 띄울지 (SESSION_GRAPHICS id → 연습·예선·레이스) */
   sessions: Record<string, SessionShow>;
+  network: NetworkSetting;
+}
+
+export interface NetworkSetting {
+  /** 게임 텔레메트리(UDP)를 받는 포트. 게임 설정의 UDP Port와 같아야 한다 (src/udp/receiver.ts) */
+  udpPort: number;
 }
 
 export type SessionKind = 'practice' | 'quali' | 'race';
@@ -162,7 +169,7 @@ export const LAYOUT_GROUPS: { id: string; label: string; sel: string[]; box: [nu
 
 /** 엔진이 읽는 모양 선택 (applySettings 가 바꾼다) */
 /** 엔진이 읽는 설정 일부 (applySettings가 바꾼다) */
-export const CURRENT_SETTINGS: { championship: ChampionshipSetting } = { championship: DEFAULT_CHAMPIONSHIP };
+export const CURRENT_SETTINGS: { championship: ChampionshipSetting; network: NetworkSetting } = { championship: DEFAULT_CHAMPIONSHIP, network: { udpPort: DEFAULT_UDP_PORT } };
 export const OVERLAY_OPTIONS: OverlayOptions = { practiceLapTimer: 'columns', onboardStyle: 'halo', duelStyle: 'battery', photoBust: 0.9, focusOnly: true, battleFrequency: 'normal', battleCustom: customOf(CUSTOM_DEFAULT), lapTimerMode: 'broadcast', lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' }, channelLogo: 'f1tv' };
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
@@ -175,6 +182,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   layout: Object.fromEntries(LAYOUT_GROUPS.map((g) => [g.id, { on: true, x: 0, y: 0, scale: 1 }])),
   options: { ...OVERLAY_OPTIONS, battleCustom: { ...OVERLAY_OPTIONS.battleCustom }, lapTimerPractice: { ...LAP_TIMER_PRESETS.practice }, lapTimerQuali: { ...LAP_TIMER_PRESETS.quali }, trackMapStyle: { ...TRACK_STYLE_DEFAULT }, rundown: DEFAULT_RUNDOWN.map((e) => ({ ...e })), udpForward: { on: false, targets: '127.0.0.1:20778' }, channelLogo: 'f1tv' },
   sessions: Object.fromEntries(SESSION_GRAPHICS.map((g) => [g.id, { ...g.def }])),
+  network: { udpPort: DEFAULT_UDP_PORT },
 };
 
 const DEFAULT_TEAM_COLORS: Record<string, string> = Object.fromEntries(Object.values(TEAMS).map((t) => [t.key, t.color]));
@@ -264,6 +272,7 @@ export function sanitizeSettings(raw: unknown): OverlaySettings {
       const it = ((r.sessions ?? {}) as Record<string, any>)[gr.id] ?? {};
       return [gr.id, { practice: bool(it.practice, gr.def.practice), quali: bool(it.quali, gr.def.quali), race: bool(it.race, gr.def.race) }];
     })),
+    network: { udpPort: isUdpPort(r.network?.udpPort) ? r.network.udpPort : d.network.udpPort },
   };
 }
 
@@ -293,6 +302,7 @@ export function applySettings(s: OverlaySettings): void {
   Object.assign(OVERLAY_OPTIONS, s.options);
   setDriverTable(s.drivers);
   CURRENT_SETTINGS.championship = s.championship;
+  CURRENT_SETTINGS.network = { ...s.network };
   Object.assign(BATTLE_POLICY, policyFor(s.options.battleFrequency, s.options.battleCustom));
   LAP_TIMER_POLICY.mode = s.options.lapTimerMode;
   LAP_TIMER_POLICY.practice = { ...s.options.lapTimerPractice };

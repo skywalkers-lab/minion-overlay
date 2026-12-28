@@ -24,11 +24,11 @@ test('UdpForwarder: 받은 패킷을 그대로 보낸다', async () => {
   await new Promise<void>((r) => sink.bind(0, '127.0.0.1', () => r()));
   const port = (sink.address() as { port: number }).port;
   const got = new Promise<Buffer>((r) => sink.once('message', (m) => r(m)));
-  const f = new UdpForwarder(20777);
-  f.configure({ on: true, targets: `127.0.0.1:${port}` });
+  const f = new UdpForwarder();
+  f.configure({ on: true, targets: `127.0.0.1:${port}` }, 20777);
   f.forward(Buffer.from([1, 2, 3, 4]));
   assert.deepEqual([...(await got)], [1, 2, 3, 4]);
-  f.configure({ on: false, targets: `127.0.0.1:${port}` });
+  f.configure({ on: false, targets: `127.0.0.1:${port}` }, 20777);
   assert.deepEqual(f.stats.targets, []);
   f.close(); sink.close();
 });

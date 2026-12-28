@@ -189,6 +189,46 @@ function updateBox() {
   return box;
 }
 
+// 게임 UDP 수신 포트. 저장하면 서버가 바로 새 포트를 연다 (src/udp/receiver.ts). onChange = 포트가 바뀐 뒤 (UDP 전달 칸의 고리 검사)
+function udpPortBox(onChange) {
+  const box = el('section', 'box');
+  const net = settings.network;
+  box.append(el('h3', null, '데이터 수신 포트 (게임 UDP)'), el('p', 'note', '게임의 텔레메트리 설정에 있는 UDP Port와 같은 번호여야 데이터가 들어옵니다. 바꾸면 바로 적용됩니다. 기본은 20777이고, 다른 프로그램이 그 포트를 쓰고 있을 때 바꾸세요. 에셋 묶음을 가져와도 이 값은 바뀌지 않습니다.'));
+  const st = el('span', 'status');
+  const inp = el('input'); inp.type = 'number'; inp.min = 1024; inp.max = 65535; inp.step = 1; inp.value = net.udpPort;
+  let pending = false; // 저장 요청이 아직 서버에 닿지 않음
+  const set = (v) => { pending = true; net.udpPort = v; inp.value = v; st.textContent = '적용하는 중…'; st.className = 'status'; saveSettings(); onChange(); };
+  inp.onchange = () => {
+    const v = Number(inp.value);
+    if (!Number.isInteger(v) || v < 1024 || v > 65535) { inp.value = net.udpPort; return toast('포트는 1024~65535 사이 숫자로 넣어 주세요', true); }
+    set(v);
+  };
+  const reset = el('button', 'btn', '기본값'); reset.onclick = () => set(20777);
+  const refresh = async () => {
+    const r = await fetch('/api/udp').then((x) => x.json()).catch(() => null);
+    if (!r) { st.textContent = '서버에 연결하지 못했습니다.'; st.className = 'status err'; return; }
+    const u = r.udp;
+    if (!u) { st.textContent = '지금은 게임 데이터를 받지 않는 모드입니다 (목업·리플레이)'; st.className = 'status'; return; }
+    inp.disabled = reset.disabled = u.fixed;
+    if (u.fixed || u.wanted === net.udpPort) pending = false;
+    else if (pending) return;
+    else { net.udpPort = u.wanted; if (document.activeElement !== inp) inp.value = u.wanted; onChange(); } // 다른 창에서 바꿨다: 옛 값으로 되돌려 저장하지 않게 맞춘다
+    const live = u.lastPacketAgoMs !== null && u.lastPacketAgoMs < 3000;
+    const parts = [];
+    if (u.error) parts.push(`${u.wanted}번 포트를 열지 못했습니다 (${u.error === 'EADDRINUSE' ? '다른 프로그램이 쓰는 중' : u.error})`);
+    if (u.port !== null) parts.push(live ? `${u.port}번으로 데이터 받는 중` : `${u.port}번에서 기다리는 중`);
+    if (u.inUse) parts.push('다른 프로그램도 이 포트를 쓰고 있어 데이터가 안 올 수 있습니다');
+    if (u.fixed) parts.push('실행 옵션 --udp-port로 고정됨');
+    st.textContent = parts.join(' · ');
+    st.className = `status${u.error || (u.inUse && !live) ? ' err' : live ? ' ok' : ''}`;
+  };
+  clearInterval(window._udpPoll); window._udpPoll = setInterval(() => { if (document.body.contains(st)) refresh(); else clearInterval(window._udpPoll); }, 1000);
+  refresh();
+  const row = field('UDP 포트', inp); row.append(reset, st);
+  box.append(row);
+  return box;
+}
+
 function layoutBox(ids, note) {
   const box = el('section', 'box');
   box.append(el('h3', null, '표시·위치·크기'), el('p', 'note', note ?? '끄면 이 그래픽은 오버레이에 나오지 않습니다. 위치는 1920×1080 화면 기준 픽셀만큼 옮기고, 크기는 배율입니다. "배치" 메뉴에서 끌어서 옮길 수도 있습니다.'));
@@ -296,9 +336,16 @@ const pages = {
     fwd.append(el('h3', null, 'UDP 전달 (다른 프로그램과 같이 쓰기)'), el('p', 'note', '게임은 텔레메트리를 한 곳으로만 보냅니다. 켜면 오버레이가 받은 패킷을 그대로 아래 주소로 다시 보냅니다 (예: SimHub는 게임 설정과 다른 포트 20778로 받게 하고 여기에 127.0.0.1:20778). 쉼표로 최대 4곳. 패킷은 바꾸지 않습니다.'));
     const fwdErr = el('span', 'status');
     const fwdIn = textInput(uf, 'targets'); fwdIn.style.width = '320px'; fwdIn.placeholder = '127.0.0.1:20778';
-    const checkFwd = () => { const bad = fwdIn.value.split(/[,\s;]+/).filter(Boolean).filter((t) => !/^(localhost|\d{1,3}(\.\d{1,3}){3}):\d{4,5}$/.test(t)); fwdErr.textContent = bad.length ? `형식 확인: ${bad.join(', ')}` : ''; };
+    const checkFwd = () => {
+      const list = fwdIn.value.split(/[,\s;]+/).filter(Boolean);
+      const bad = list.filter((t) => !/^(localhost|\d{1,3}(\.\d{1,3}){3}):\d{4,5}$/.test(t));
+      const loop = list.filter((t) => ['localhost', '127.0.0.1', '0.0.0.0'].some((h) => t === `${h}:${settings.network.udpPort}`));
+      fwdErr.textContent = bad.length ? `형식 확인: ${bad.join(', ')}` : loop.length ? `오버레이가 받는 포트라 보내지 않습니다: ${loop.join(', ')}` : '';
+    };
     fwdIn.addEventListener('input', checkFwd); checkFwd();
-    fwd.append(field('켜기', checkInput(uf, 'on')), field('보낼 주소', fwdIn, fwdErr));
+    out.push(udpPortBox(checkFwd));
+    const fwdRow = field('보낼 주소', fwdIn); fwdRow.append(fwdErr); // field의 세 번째 값은 글자만 받는다
+    fwd.append(field('켜기', checkInput(uf, 'on')), fwdRow);
     out.push(fwd);
     const keys = el('section', 'box');
     keys.append(el('h3', null, '단축키 (오버레이 창이 켜져 있을 때, 게임 중에도 동작)'));
