@@ -86,8 +86,8 @@ export interface TowerFeatureVM {
   photoName: string;
   raceNumber: number;
   teamColor: string;
-  /** highlight: 운영자 강조 / onboard: 온보드 스위치의 기준 차 / pole: 퀄리 마지막 단계가 끝났을 때 1위 / p1: 방금 랩으로 1위 / escape: Q1·Q2 탈락 직전 통과 */
-  reason: 'highlight' | 'onboard' | 'pole' | 'p1' | 'escape';
+  /** highlight: 운영자 강조 / pole: 퀄리 마지막 단계가 끝났을 때 1위 / p1: 방금 랩으로 1위 / escape: Q1·Q2 탈락 직전 통과 */
+  reason: 'highlight' | 'pole' | 'p1' | 'escape';
 }
 
 /** 순위표 자리 챔피언십 표 (championTower.ts, 2025 상파울루 P2 실측) */

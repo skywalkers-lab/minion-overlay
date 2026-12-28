@@ -5,7 +5,6 @@ import type { RowValue, StatusBandVM, TowerMode, TowerModeSetting, TowerFeatureV
 import { displaySurname, driverCode, formatDelta, formatGap, formatLapTime, formatLapped, tyreLabel, tyreLetter } from './format.ts';
 import { isTimedSession } from './lapTimer.ts';
 import { bestLapRanking, eliminationCutoff, formatClock, isPoleStage, qualiStage, sessionLabel } from './quali.ts';
-import { focusCarIndex } from './onboard.ts';
 import { DriverStatus } from '../state/lapTiming.ts';
 
 export interface TowerControls {
@@ -247,17 +246,14 @@ function qualifyingValue(state: RaceState, car: CarState): RowValue {
 }
 
 /**
- * 행 확장 카드의 대상 (중계 규칙, Qatar 퀄리·Las Vegas 레이스 스틸 확인):
+ * 행 확장 카드의 대상 (중계 규칙, Qatar 퀄리 스틸 확인):
  * 1. 운영자가 강조한 차 (화면에 비추는 드라이버)
- * 2. 온보드 스위치가 켜져 있으면 그 기준 차 (레이스 온보드 화면 → 타워 칸에 그 드라이버)
+ * 2. 방금 랩으로 1위·탈락 직전 통과 (FeatureEventTracker)
  * 3. 퀄리 마지막 단계(Q3·SQ3)나 단판 퀄리 시계가 0이 되면 1위 (Q3 0:00 RUSSELL 장면)
+ * 온보드 계기(헤일로·속도 상자)가 켜진 것만으로는 강조하지 않는다 (사용자 요청 2026-12-28, D12).
  */
 export function featuredCar(state: RaceState, controls: TowerControls, event: FeatureEvent | null = null): { carIndex: number; reason: TowerFeatureVM['reason'] } | null {
   if (controls.highlightCarIndex !== null) return { carIndex: controls.highlightCarIndex, reason: 'highlight' };
-  if (controls.onboard) {
-    const idx = focusCarIndex(state, null);
-    if (idx !== null) return { carIndex: idx, reason: 'onboard' };
-  }
   if (event) return event;
   const st = state.session?.sessionType;
   if (isPoleStage(st) && state.session && state.session.sessionTimeLeft <= 0) {
