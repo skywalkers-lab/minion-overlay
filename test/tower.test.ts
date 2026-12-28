@@ -203,15 +203,17 @@ test('에셋 분류: Team Logos 폴더 정리본 우선, F2 제외', async () =>
   assert.ok(classifyAsset('/h/Team Logos/Audi.png')!.score > classifyAsset('/x/2026audilogowhite.png')!.score);
 });
 
-test('행 확장 카드 규칙: 강조 > 온보드 기준 차 > Q3 종료 1위', async () => {
+test('행 확장 카드 규칙: 운영자 강조만, 온보드(헤일로)를 켜는 것만으로는 없음', async () => {
   const { featuredCar } = await import('../src/logic/tower.ts');
   const { createRaceState } = await import('../src/state/raceState.ts');
   const st = createRaceState();
   assert.equal(featuredCar(st, { mode: 'auto', highlightCarIndex: null }), null);
   assert.deepEqual(featuredCar(st, { mode: 'auto', highlightCarIndex: 4 }), { carIndex: 4, reason: 'highlight' });
   st.playerCarIndex = 7;
-  assert.deepEqual(featuredCar(st, { mode: 'auto', highlightCarIndex: null, onboard: true }), { carIndex: 7, reason: 'onboard' });
+  assert.deepEqual(featuredCar(st, { mode: 'auto', highlightCarIndex: null, onboard: true }), null);
   assert.deepEqual(featuredCar(st, { mode: 'auto', highlightCarIndex: 3, onboard: true }), { carIndex: 3, reason: 'highlight' });
+  // 온보드 중에도 랩 이벤트 카드는 그 차 그대로 (예전에는 온보드 기준 차가 가렸다)
+  assert.deepEqual(featuredCar(st, { mode: 'auto', highlightCarIndex: null, onboard: true }, { carIndex: 5, reason: 'p1' }), { carIndex: 5, reason: 'p1' });
 });
 
 test('퀄리·연습 오른쪽 탭: 피트·차고는 P, 시계 0 뒤 랩을 마치면 체커기', async () => {
