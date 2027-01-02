@@ -1833,3 +1833,37 @@ body.has-timing-sponsor .ll-tag { display: flex; }
 /* 방송사 로고: 위치·크기는 broadcast.js가 그림 비율에 맞춰 정한다 (F1 TV 실측 x 1603–1811, y 60–93) */
 .channel-logo { position: absolute; opacity: 0.9; pointer-events: none; z-index: 5; }
 .channel-logo[hidden] { display: none; }
+
+/* ───────── 수동·Studio 모드 전용 ─────────
+   모두 추정: REPLAY 표시와 장면 전환은 실제 중계를 아직 재지 못했다 (docs/studio/GRAPHICS.md).
+   사용자 글자·그림은 중계에 없는 것이라 기준이 없다. 글꼴과 판 색만 다른 그래픽과 맞춘다 */
+.rp-layer { position: absolute; left: 1603px; top: 100px; }
+.rp { position: relative; width: 208px; height: 44px; display: flex; align-items: center; overflow: hidden; background: rgba(34, 32, 44, .94); animation: flip-in 300ms var(--out) both; transform-origin: 50% 50%; }
+.rp-mark { align-self: stretch; width: 12px; background: var(--accent); }
+.rp b { flex: 1; text-align: center; font-weight: 700; font-size: 27px; letter-spacing: .08em; line-height: 1; white-space: nowrap; }
+.rp-led { position: absolute; inset: 0; pointer-events: none; background-color: color-mix(in srgb, var(--accent) 40%, transparent); background-image: radial-gradient(circle, rgba(0,0,0,.35) 38%, transparent 42%); background-size: 5px 5px; animation: led-cool 150ms linear both; animation-delay: 250ms; }
+.rp.leaving { animation: fade-out 200ms linear both; }
+
+.fr-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.fr { position: absolute; width: max-content; }
+.fr-in { position: relative; }
+.fr-text { white-space: pre; line-height: 1.16; }
+.fr-text.bold { font-weight: 700; } .fr-text.regular { font-weight: 400; }
+.fr-text.boxed { padding: .18em .42em .14em; }
+.fr-img { display: block; height: auto; }
+.fr-fade > .fr-in { animation: fade-in 250ms linear both; }
+.fr-wipe > .fr-in { animation: wipe-lr 250ms var(--out) both; }
+.fr-up > .fr-in { animation: fr-up 250ms var(--out) both; }
+@keyframes fr-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.fr.leaving > .fr-in { animation: fade-out 200ms linear both; }
+.fr-wipe.leaving > .fr-in { animation: fr-wipe-out 200ms var(--out) both; }
+@keyframes fr-wipe-out { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+.fr-none > .fr-in, .fr-none.leaving > .fr-in { animation: none; }
+
+/* 장면 전환: --p 0 → 1. 스스로 흐르지 않고 받은 진행률대로만 그린다 (0.5에서 화면이 가득 찬다) */
+.trn { position: absolute; inset: 0; overflow: hidden; pointer-events: none; --p: 0; --o: 0; }
+.trn[hidden] { display: none; }
+.trn.fade { background: #06070f; opacity: var(--o); }
+.trn.wipe::before, .trn.wipe::after { content: ''; position: absolute; top: 0; height: 1080px; width: 3400px; transform: skewX(-28deg); }
+.trn.wipe::before { left: calc(-3800px + var(--p) * 6120px); background: #14131b; }
+.trn.wipe::after { left: calc(-3860px + var(--p) * 6120px); width: 60px; background: var(--accent); box-shadow: 3460px 0 0 var(--accent); }

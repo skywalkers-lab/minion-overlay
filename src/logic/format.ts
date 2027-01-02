@@ -1,4 +1,5 @@
 import { codeFor } from './driverTable.ts';
+import { rosterName } from '../shared/drivers.ts';
 import { VisualCompound } from '../parser/constants.ts';
 import type { TyreLetter } from '../viewmodel/types.ts';
 
@@ -44,14 +45,14 @@ export function surname(name: string): string {
 
 /** 3글자 약칭 (계산 값): 성의 앞 세 글자 */
 export function driverCode(name: string): string {
-  const fixed = codeFor(name);
+  const fixed = rosterName(name)?.code ?? codeFor(name);
   if (fixed) return fixed;
   const letters = normalise(surname(name)).replace(/[^A-Z]/g, '');
   return letters.slice(0, 3) || '???';
 }
 
 export function displaySurname(name: string): string {
-  return normalise(surname(name));
+  return rosterName(name)?.last ?? normalise(surname(name));
 }
 
 /** 랩/섹터 시간: 58.980 / 1:24.934 (decimals=3), 달리는 시간은 11.9 / 1:04.6 (decimals=1, 내림) */

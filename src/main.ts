@@ -11,7 +11,8 @@
  *   npm run mock -- --from 670      670초 지점부터 재생 (특정 장면 확인)
  *   npm run replay -- rec.f1rec [--speed 2]
  *
- * 공통 옵션: --http-port 8080, --udp-port <포트> (주면 설정 창의 수신 포트보다 우선), --assets <폴더> (기본 assets/local)
+ * 공통 옵션: --http-port 8080, --udp-port <포트> (주면 설정 창의 수신 포트보다 우선), --assets <폴더> (기본 assets/local),
+ *           --studio-dir <폴더> (챔피언십·프로젝트. 기본은 에셋 폴더 옆의 studio)
  */
 import dgram from 'node:dgram';
 import { OverlayEngine } from './engine.ts';
@@ -44,7 +45,8 @@ function startEngine(): OverlayEngine {
     if (engine.parseErrors <= 5) console.warn('[parse]', e.message);
   });
   engine.start();
-  startServer(engine, httpPort, arg('assets') ?? DEFAULT_ASSETS_DIR);
+  // 마지막으로 쓴 운영 모드는 게임을 받는 실행에서만 이어 간다 (mock·replay는 늘 실시간 화면을 보려는 것)
+  startServer(engine, httpPort, arg('assets') ?? DEFAULT_ASSETS_DIR, { studioDir: arg('studio-dir'), remember: command === 'live' });
   return engine;
 }
 

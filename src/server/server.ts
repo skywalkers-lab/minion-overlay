@@ -17,6 +17,8 @@ import { createZip, readZip, type ZipEntry } from './zip.ts';
 import { circuitDetail, listCircuits, previewCircuit } from '../logic/circuitPreview.ts';
 import { CORNER_DIRS, parseCircuit, sanitizeUser, sanitizeTracker, emptyUser, type CircuitFile } from '../logic/circuits.ts';
 import { TRACK_STYLE_FIELDS, TRACK_MAP_MODES } from '../logic/trackStyle.ts';
+import { StudioHost } from '../studio/server/host.ts';
+import { isOwnSocket } from '../studio/server/http.ts';
 
 // 데스크톱 앱 배포판은 서버를 한 파일로 묶어 돌리므로 렌더러 폴더를 환경 변수로 알려 준다
 const RENDERER_DIR = process.env.MINION_RENDERER_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../renderer');
@@ -33,7 +35,11 @@ const MIME: Record<string, string> = {
   '.otf': 'font/otf',
   '.ttf': 'font/ttf',
   '.woff': 'font/woff',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.json': 'application/json; charset=utf-8',
 };
 
@@ -90,8 +96,8 @@ function json(res: http.ServerResponse, code: number, body: unknown): void {
 
 const MODES: ReadonlySet<string> = new Set(['auto', 'interval', 'leader', 'currentTyre', 'startingTyres', 'gainedLost', 'pitStops', 'names', 'qualifying']);
 
-/** 클라이언트가 보낸 제어 메시지를 검증한다. 모르는 형식은 버린다. */
-export function parseControl(raw: string): ControlMessage | null {
+/** 클라이언트가 보낸 제어 메시지를 검증한다. 모르는 형식은 버린다. cars = 고를 수 있는 차 수 (게임은 24칸, 수동 모드는 로스터만큼) */
+export function parseControl(raw: string, cars = 24): ControlMessage | null {
   let msg: unknown;
   try {
     msg = JSON.parse(raw);
@@ -114,21 +120,28 @@ export function parseControl(raw: string): ControlMessage | null {
   if (m.type === 'trackMap' && typeof m.on === 'boolean') return { type: 'trackMap', on: m.on };
   if (m.type === 'trackMapCorners' && (m.on === undefined || typeof m.on === 'boolean')) return { type: 'trackMapCorners', ...(typeof m.on === 'boolean' ? { on: m.on } : {}) };
   if (m.type === 'lapTimer' && (m.action === 'auto' || m.action === 'hide' || m.action === 'show')) return { type: 'lapTimer', action: m.action };
-  if (m.type === 'teamRadio' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
+  if (m.type === 'teamRadio' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < cars))) {
     const quote = typeof m.quote === 'string' ? m.quote.slice(0, 200) : null;
     return { type: 'teamRadio', carIndex: m.carIndex as number | null, quote };
   }
-  if (m.type === 'highlight' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < 24))) {
+  if (m.type === 'highlight' && (m.carIndex === null || (Number.isInteger(m.carIndex) && (m.carIndex as number) >= 0 && (m.carIndex as number) < cars))) {
     return { type: 'highlight', carIndex: m.carIndex as number | null };
   }
   return null;
+}
+
+export interface ServerOptions {
+  /** 챔피언십·프로젝트를 두는 폴더. 기본은 에셋 폴더 옆의 studio */
+  studioDir?: string;
+  /** 마지막으로 쓴 운영 모드를 기억하고 이어 간다 (npm start) */
+  remember?: boolean;
 }
 
 /**
  * Debug Renderer 정적 파일과 View Model WebSocket(/ws)을 같은 포트로 제공한다.
  * OBS 브라우저 소스에는 http://localhost:<port>/debug/ 를 넣는다.
  */
-export function startServer(engine: OverlayEngine, port: number, assetsDir: string = DEFAULT_ASSETS_DIR): http.Server {
+export function startServer(engine: OverlayEngine, port: number, assetsDir: string = DEFAULT_ASSETS_DIR, opts: ServerOptions = {}): http.Server {
   const assetsRoot = path.resolve(assetsDir);
   let settings: OverlaySettings = loadSettings(assetsRoot);
   applySettings(settings);
@@ -136,6 +149,8 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   engine.circuits.setDir(path.join(assetsRoot, 'circuits'));
   let broadcast: (msg: unknown) => void = () => {};
   let wssClients = () => 0;
+  // 운영 모드와 MINION Studio (src/studio/server). 자기 주소만 맡고 나머지는 아래가 예전처럼 처리한다
+  const studio = new StudioHost({ engine, dir: path.resolve(opts.studioDir ?? path.join(path.dirname(assetsRoot), 'studio')), broadcast: (m) => broadcast(m), remember: opts.remember ?? false });
 
   /** 코너 번호 켜기·끄기 (단축키·운영 화면). 다음 실행에도 남게 설정에 저장하고, 지금 서킷에 따로 정한 값이 있으면 지워서 바로 보이게 한다 */
   function setTrackCorners(on?: boolean): void {
@@ -288,7 +303,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
     if (route === 'settings.js' && req.method === 'GET') {
       // 오버레이가 처음 읽을 때 바로 쓰도록 스크립트로도 준다 (모양 선택은 페이지를 처음 그릴 때 정해진다)
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(`window.MINION_SETTINGS=${JSON.stringify(settings).replace(/</g, '\\u003c')};window.MINION_LAYOUT=${JSON.stringify(LAYOUT_GROUPS)};`);
+      res.end(`window.MINION_SETTINGS=${JSON.stringify(settings).replace(/</g, '\\u003c')};window.MINION_LAYOUT=${JSON.stringify(LAYOUT_GROUPS)};${studio.bootScript()}`);
       return;
     }
     if (route === 'network' && req.method === 'GET') {
@@ -401,6 +416,7 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    if (studio.owns(url.pathname)) { void studio.handle(req, res, url); return; }
     if (url.pathname.startsWith('/api/')) {
       api(req, res, url).catch((e) => json(res, 500, { error: String(e?.message ?? e) }));
       return;
@@ -441,6 +457,9 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
   broadcast = (msg) => { const data = JSON.stringify(msg); for (const ws of wss.clients) send(ws, data); };
   // /tracker/ 페이지 연결: 'view' 인사를 보낸 연결에만 화면 px 지도(tracker)를 붙인다 (방송 화면에는 안 보냄)
   const trackerClients = new WeakSet<WebSocket>();
+  // 수동 모드 운영 창: 경기 데이터가 바뀔 때마다 전체 상태를 받는다
+  const manualClients = new Set<WebSocket>();
+  studio.subscribeManual((view) => { if (!manualClients.size) return; const data = JSON.stringify({ type: 'manual', view }); for (const ws of manualClients) send(ws, data); });
   engine.on('vm', (vm) => {
     const data = JSON.stringify({ type: 'vm', vm });
     let tdata: string | null = null;
@@ -451,21 +470,28 @@ export function startServer(engine: OverlayEngine, port: number, assetsDir: stri
       else send(ws, data);
     }
   });
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     send(ws, JSON.stringify({ type: 'settings', settings }));
     send(ws, JSON.stringify({ type: 'vm', vm: engine.viewModel() }));
+    ws.on('close', () => manualClients.delete(ws));
     ws.on('message', (raw) => {
       const text = raw.toString();
       if (text.length < 200 && /"type":"view"/.test(text)) {
-        try { const m = JSON.parse(text); if (m?.type === 'view' && m.view === 'tracker') { trackerClients.add(ws); send(ws, JSON.stringify({ type: 'vm', vm: { ...engine.viewModel(), tracker: engine.trackerVM() } })); } } catch { /* 무시 */ }
+        try {
+          const m = JSON.parse(text);
+          if (m?.type === 'view' && m.view === 'tracker') { trackerClients.add(ws); send(ws, JSON.stringify({ type: 'vm', vm: { ...engine.viewModel(), tracker: engine.trackerVM() } })); }
+          if (m?.type === 'view' && m.view === 'manual' && isOwnSocket(req)) { manualClients.add(ws); send(ws, JSON.stringify({ type: 'manual', view: studio.manualView() })); }
+        } catch { /* 무시 */ }
         return;
       }
-      const msg = parseControl(text);
-      if (msg?.type === 'trackMapCorners') setTrackCorners(msg.on);
+      const msg = parseControl(text, engine.mode === 'manual' ? 100 : 24);
+      if (msg?.type === 'trackMapCorners' && engine.mode === 'live') setTrackCorners(msg.on);
       else if (msg) engine.control(msg);
     });
   });
 
+  studio.start();
+  server.on('close', () => studio.dispose());
   server.listen(port, () => console.log(`[http] broadcast: http://localhost:${port}/broadcast/  debug: http://localhost:${port}/debug/`));
   return server;
 }

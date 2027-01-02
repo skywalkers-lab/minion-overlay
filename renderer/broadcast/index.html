@@ -57,6 +57,11 @@
     <div id="fastestSectors" class="fs-layer"></div>
     <!-- 오른쪽 위 방송사 로고 (F1 TV 중계 실측 자리) -->
     <canvas id="channelLogo" class="channel-logo" hidden></canvas>
+    <!-- 수동·Studio 모드 전용: 사용자 그림·글자, REPLAY 표시, 장면 전환 (실시간에서는 늘 비어 있다) -->
+    <div id="images" class="fr-layer"></div>
+    <div id="texts" class="fr-layer"></div>
+    <div id="replay" class="rp-layer"></div>
+    <div id="transition" class="trn" hidden></div>
   </div>
   <div id="conn" class="conn" hidden>연결 끊김</div>
   <script src="/api/settings.js"></script>

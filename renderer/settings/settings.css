@@ -128,3 +128,10 @@ table.sess td:nth-child(2), table.sess td:nth-child(3), table.sess td:nth-child(
 .ce-zone > label:first-child { min-width: 200px; }
 .ce-holder .tmx-badge { top: 10px; transform: translate(-50%, 0); }
 .ce-zone input[type=text] { width: 200px; }
+
+/* 운영 모드 */
+.modes { display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
+.modes .mode { all: unset; cursor: pointer; display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: baseline; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid transparent; border-radius: 6px; background: #161618; }
+.modes .mode:hover, .modes .mode:focus-visible { border-color: #5a5a62; }
+.modes .mode.on { border-left-color: var(--accent); background: #222226; }
+.modes .mode span { color: var(--muted); font-size: 13.5px; }

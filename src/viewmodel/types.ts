@@ -253,6 +253,8 @@ export interface CarGaugeVM {
   aero: 'straight' | 'corner' | null;
   /** 오버테이크 모드: active / available / none. 2026 규정 차가 아니면 null */
   overtake: 'active' | 'available' | 'none' | null;
+  /** 데이터가 없는 칸 (Manual·Studio). 렌더러는 0 대신 빈칸으로 둔다. 실시간 중계 VM에는 없다 */
+  missing?: ('speed' | 'throttle' | 'brake' | 'gear' | 'rpm')[];
 }
 
 /** 라이브 스피드 박스 (오른쪽 아래): 긴 직선에서 자동으로 뜬다 */
@@ -337,6 +339,8 @@ export type TopBannerVM =
       kind: 'leader';
       id: string;
       name: string;
+      /** 사진을 찾는 열쇠. 없으면 name (Manual·Studio에서 성이 같은 드라이버가 둘일 때만 다르다) */
+      photoName?: string;
       teamColor: string;
       raceNumber: number;
     }
@@ -621,6 +625,21 @@ export interface TrackerVM {
   calib: { x: number; y: number; scale: number; rot: number; mirror: boolean };
 }
 
+/** 그래픽을 원래 중계 자리에서 옮기거나 키운 값 (Studio·수동 모드 전용). ox·oy = 키울 때 안 움직이는 점 (1920×1080 좌표) */
+export interface PlaceVM { x: number; y: number; scale: number; opacity: number; ox: number; oy: number }
+/** 글자·그림의 자리: (x, y)에 anchor 쪽 점을 둔다 */
+export type AnchorVM = 'tl' | 't' | 'tr' | 'l' | 'c' | 'r' | 'bl' | 'b' | 'br';
+export interface SpotVM { x: number; y: number; scale: number; opacity: number; anchor: AnchorVM }
+
+/** REPLAY 표시 (Studio·수동 모드 전용). 모양은 추정 */
+export interface ReplayVM { id: string; text: string }
+/** 장면 전환 (Studio 리플레이 앞뒤). p = 진행률 0–1, 0.5에서 화면을 가득 덮는다. 모양은 추정 */
+export interface TransitionVM { kind: 'wipe' | 'fade'; p: number }
+/** 사용자 글자 (Studio·수동 모드 전용) */
+export interface CustomTextVM { id: string; text: string; size: number; weight: 'bold' | 'regular'; color: string; bg: string | null; align: 'left' | 'center' | 'right'; anim: 'none' | 'fade' | 'wipe' | 'up'; spot: SpotVM }
+/** 사용자 그림 (Studio·수동 모드 전용). url = 이 서버의 그림 주소 */
+export interface CustomImageVM { id: string; url: string; width: number; anim: 'none' | 'fade' | 'wipe' | 'up'; spot: SpotVM }
+
 export interface OverlayVM {
   sessionTime: number;
   /** 관전 컨텍스트 (BUG-001). 렌더러는 같은 instance에서 version이 뒤로 간 VM을 버린다 */
@@ -654,4 +673,11 @@ export interface OverlayVM {
   pitStopTimer: PitStopTimerVM[] | null;
   scPitLoss: ScPitLossVM | null;
   fastestSectors: FastestSectorsVM | null;
+  /** 아래는 Manual·Studio에서만 온다 (실시간 VM에는 없음) */
+  replay?: ReplayVM | null;
+  texts?: CustomTextVM[];
+  images?: CustomImageVM[];
+  transition?: TransitionVM | null;
+  /** 렌더러 요소 id → 옮긴 자리. 안 옮긴 그래픽은 들어 있지 않다 */
+  layers?: Record<string, PlaceVM>;
 }

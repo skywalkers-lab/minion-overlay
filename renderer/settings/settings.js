@@ -20,6 +20,7 @@ let lapTimerFields = [];
 const PAGES = [
   '기본',
   ['general', '일반'],
+  ['mode', '운영 모드'],
   ['layout', '배치'],
   ['sessions', '세션별 그래픽'],
   ['rundown', '런다운 (진행표)'],
@@ -258,7 +259,38 @@ const RD_WHEN = [['start', '세션 시작 뒤 (초)'], ['lap', '선두 랩 (n랩
 const RD_MODES = [['currentTyre', 'CURRENT TYRE'], ['startingTyres', 'STARTING TYRES'], ['gainedLost', 'GAINED / LOST'], ['pitStops', 'PIT STOPS'], ['leader', 'LEADER'], ['interval', 'INTERVAL'], ['names', 'NAMES'], ['auto', 'AUTO']];
 const RD_DEFAULT = () => [10, 5, 3].map((m) => ({ id: `tn${m}`, on: true, graphic: 'timeNotice', when: 'remaining', value: m, durationSec: 8, practice: true, quali: true, race: false }));
 
+/** 운영 모드 (docs/studio/ARCHITECTURE.md). 고르지 않으면 늘 실시간이다 */
+const MODES = [
+  ['live', '실시간 (Live)', '게임이 보내는 데이터로 중계합니다. 지금까지 쓰던 그대로입니다.'],
+  ['manual', '수동 (Manual)', '게임 없이 직접 입력한 경기 데이터로 실시간 그래픽을 내보냅니다. 오버레이 주소와 단축키는 같습니다.'],
+  ['studio', '영상 편집 (Studio)', '녹화 영상을 불러와 타임라인에 데이터와 그래픽을 놓고 하이라이트를 만듭니다.'],
+];
+function modePage() {
+  const box = el('section', 'box');
+  box.append(el('h3', null, '운영 모드'), el('p', 'note', '바꾸면 이전 모드의 데이터와 그래픽은 화면에서 모두 내려갑니다. 마지막에 쓴 모드로 다시 시작합니다.'));
+  const list = el('div', 'modes');
+  const draw = (mode) => {
+    list.textContent = '';
+    for (const [id, name, note] of MODES) {
+      const b = el('button', `mode${id === mode ? ' on' : ''}`);
+      b.append(el('b', null, name), el('span', null, note));
+      b.onclick = async () => {
+        if (id === mode) return;
+        const r = await fetch('/api/mode', { method: 'PUT', headers: { ...W, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: id }) }).catch(() => null);
+        const j = r ? await r.json().catch(() => ({})) : {};
+        if (!r?.ok) return toast(j.error ?? '저장하지 못했습니다', true);
+        draw(j.mode); toast('모드를 바꿨습니다.');
+      };
+      list.append(b);
+    }
+  };
+  fetch('/api/mode').then((r) => r.json()).then((j) => draw(j.mode)).catch(() => {});
+  box.append(list);
+  return [box];
+}
+
 const pages = {
+  mode: modePage,
   rundown() {
     const box = el('section', 'box');
     box.append(el('h3', null, '런다운 (방송 진행표)'), el('p', 'note', '정해진 때에 그래픽을 자동으로 띄웁니다. 각 항목은 세션마다 한 번, 그 순간을 지날 때만 나옵니다 (중간에 켜면 이미 지난 항목은 건너뜁니다). 운영자가 최근 1분 안에 손으로 켜거나 끈 그래픽은 런다운이 건드리지 않습니다. 남은 시간 알림(N MINUTES TO GO)은 실제 중계 실측이 없어 LAPS TO GO 모양을 빌린 것입니다.'));
