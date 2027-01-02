@@ -12,7 +12,7 @@
     "mock": "tsx src/main.ts mock",
     "record": "tsx src/main.ts record",
     "replay": "tsx src/main.ts replay",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ui.json",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "assets": "tsx scripts/import-assets.ts",
     "ingame": "electron desktop/ingame.cjs",

@@ -10,6 +10,7 @@ import { OverlayEngine } from '../src/engine.ts';
 import { generateMockRace } from '../src/mock/scenario.ts';
 import { generateMockQualifying } from '../src/mock/quali.ts';
 import { startServer } from '../src/server/server.ts';
+import { StudioCircuits } from '../src/studio/server/circuits.ts';
 import { CircuitRegistry } from '../src/logic/circuits.ts';
 import { teamInfo } from '../src/shared/teams.ts';
 import { ManualSession } from '../src/studio/server/manual.ts';
@@ -28,7 +29,7 @@ test('모드 전환: 이전 모드의 상태·그래픽·조작이 남지 않고
   used.control({ type: 'onboard', on: true }); used.control({ type: 'setTowerMode', mode: 'pitStops' }); used.control({ type: 'highlight', carIndex: 3 }); used.control({ type: 'teamRadio', carIndex: 2, quote: 'BOX BOX' });
   assert.ok(used.viewModel().teamRadio && used.viewModel().tower.rows.length > 10);
 
-  const session = new ManualSession({ file: null, circuits: used.circuits, onChange: () => {} });
+  const session = new ManualSession({ file: null, circuits: new StudioCircuits(used.circuits, null), onChange: () => {} });
   used.setMode('manual', session);
   assert.equal(used.mode, 'manual');
   let vm = used.viewModel();
@@ -52,7 +53,7 @@ test('모드 전환: 이전 모드의 상태·그래픽·조작이 남지 않고
 test('모드 전환: 팀·이름 표가 모드마다 따로다', () => {
   const e = new OverlayEngine();
   const before = JSON.stringify([0, 1, 2, 3].map(teamInfo));
-  const s = new ManualSession({ file: null, circuits: new CircuitRegistry(), onChange: () => {} });
+  const s = new ManualSession({ file: null, circuits: new StudioCircuits(new CircuitRegistry(), null), onChange: () => {} });
   s.configure({ roster: roster(4) });
   assert.equal(JSON.stringify([0, 1, 2, 3].map(teamInfo)), before, '켜기 전에는 실시간 표를 건드리지 않는다');
   e.setMode('manual', s);
@@ -77,7 +78,7 @@ test('편집 모드에서는 방송 화면으로 아무것도 나가지 않는�
 // ───────── 수동 모드 ─────────
 
 const manual = (n = 6) => {
-  const s = new ManualSession({ file: null, circuits: new CircuitRegistry(), onChange: () => {} });
+  const s = new ManualSession({ file: null, circuits: new StudioCircuits(new CircuitRegistry(), null), onChange: () => {} });
   const r = roster(n);
   s.configure({ roster: r });
   s.activate();
@@ -148,7 +149,7 @@ test('수동 모드: 기존 단축키 메시지가 같은 그래픽을 켜고 �
 
 test('수동 모드: 프로그램이 꺼졌다 켜져도 데이터와 켜 둔 그래픽을 이어 간다', () => {
   const dir = tmp(), file = path.join(dir, 'manual.json');
-  const a = new ManualSession({ file, circuits: new CircuitRegistry(), onChange: () => {} });
+  const a = new ManualSession({ file, circuits: new StudioCircuits(new CircuitRegistry(), null), onChange: () => {} });
   const r = roster(6), e = entryIds(r);
   a.configure({ roster: r, event: { round: '3', event: '가상 그랑프리' } });
   assert.equal(a.write([{ e: null, k: 'currentLap', v: 7 }, { e: e[3]!, k: 'tyre', v: 'S' }]), null);
@@ -156,7 +157,7 @@ test('수동 모드: 프로그램이 꺼졌다 켜져도 데이터와 켜 둔 �
   a.take({ graphic: 'timingTower' });
   a.setRunning(true);
   a.dispose();
-  const b = new ManualSession({ file, circuits: new CircuitRegistry(), onChange: () => {} });
+  const b = new ManualSession({ file, circuits: new StudioCircuits(new CircuitRegistry(), null), onChange: () => {} });
   b.activate();
   const v = b.view();
   assert.equal(v.state.session.currentLap!.v, 7);
@@ -167,7 +168,7 @@ test('수동 모드: 프로그램이 꺼졌다 켜져도 데이터와 켜 둔 �
   assert.equal(v.running, false, '꺼져 있던 동안의 시간은 모르므로 시계는 멈춘 채로');
   assert.equal(b.viewModel().tower.rows[0]!.code, 'FER');
   fs.writeFileSync(file, '{깨진');
-  assert.equal(new ManualSession({ file, circuits: new CircuitRegistry(), onChange: () => {} }).view().roster.entries.length, 0, '깨진 파일이면 빈 상태로 시작');
+  assert.equal(new ManualSession({ file, circuits: new StudioCircuits(new CircuitRegistry(), null), onChange: () => {} }).view().roster.entries.length, 0, '깨진 파일이면 빈 상태로 시작');
 });
 
 // ───────── 챔피언십 보관 ─────────

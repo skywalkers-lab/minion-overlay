@@ -10,7 +10,9 @@
  *   POST     /api/live/override/op         실시간 덮어쓰기 조작
  *   /api/championships…                    챔피언십
  *   POST     /api/studio/images            그림 올리기 → 참조
+ *   /api/studio/circuits…                  서킷 목록과 사용자 서킷
  *   GET      /studio/assets/<이름>          가져온 그림
+ *   GET      /studio/<이름>.js              편집 화면 코드 (화면의 HTML·CSS는 renderer/studio 폴더)
  *
  * 저장하는 곳: <studio 폴더>. 기본은 에셋 폴더의 옆 폴더 studio (개발: assets/studio, 앱: %APPDATA%\MINION Overlay\studio).
  */
@@ -25,6 +27,8 @@ import { entriesFrom, readRoster, snapshotRoster, type Entry, type RosterIssue, 
 import { checkValue, isFieldKey, sessionFieldDef } from '../../race/fields.ts';
 import type { Scalar } from '../../race/values.ts';
 import { OverlayBuilder } from '../../race/vm.ts';
+import { studioScript } from './bundle.ts';
+import { StudioCircuits, type CircuitInput } from './circuits.ts';
 import { DelayedWriter, readJson, writeAtomic } from './files.ts';
 import { bad, HttpError, isOwn, json, notFound, readBody, readObject, requireOwn } from './http.ts';
 import { Library, MAX_IMAGE } from './library.ts';
@@ -45,6 +49,7 @@ const IMAGE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg'
 
 export class StudioHost {
   readonly library: Library;
+  readonly circuits: StudioCircuits;
   private readonly o: HostOptions;
   private manual: ManualSession | null = null;
   /** 수동 모드 화면에 새 상태를 보낼 때 모아서 한 번 (한 번에 여러 칸을 고치면 여러 번 바뀐다) */
@@ -56,6 +61,7 @@ export class StudioHost {
   constructor(o: HostOptions) {
     this.o = o;
     this.library = new Library(o.dir);
+    this.circuits = new StudioCircuits(o.engine.circuits, path.join(o.dir, 'circuits'));
     const live = readJson(path.join(o.dir, 'live.json')) as Record<string, unknown> | null;
     if (live && o.remember) {
       const roster = live.roster ? readRoster(live.roster, []) : null;
@@ -77,7 +83,7 @@ export class StudioHost {
   private enter(mode: OperatingMode): void {
     // 이전 수동 세션은 엔진이 dispose 한다
     this.push.cancel();
-    this.manual = mode === 'manual' ? new ManualSession({ file: path.join(this.o.dir, 'manual.json'), circuits: this.o.engine.circuits, onChange: () => this.manualChanged() }) : null;
+    this.manual = mode === 'manual' ? new ManualSession({ file: path.join(this.o.dir, 'manual.json'), circuits: this.circuits, onChange: () => this.manualChanged() }) : null;
     this.o.engine.setMode(mode, this.manual);
     this.lastAssets = JSON.stringify(this.assets());
   }
@@ -126,7 +132,8 @@ export class StudioHost {
     if (under('/api/live/override')) return this.liveApi;
     if (under('/api/championships')) return this.championshipApi;
     if (under('/api/studio')) return this.studioApi;
-    return p.startsWith(ASSET_ROUTE) ? this.imageApi : null;
+    if (p.startsWith(ASSET_ROUTE)) return this.imageApi;
+    return /^\/studio\/[a-z]+\.js$/.test(p) ? this.scriptApi : null;
   }
   /** 여기서 맡는 주소인지 */
   owns(pathname: string): boolean { return this.route(pathname) !== null; }
@@ -149,6 +156,13 @@ export class StudioHost {
     json(res, 200, { mode: this.mode, modes: OPERATING_MODES, own: isOwn(req) });
   }
 
+  /** 편집 화면 코드. 묶다가 생긴 오류는 화면의 콘솔에서 바로 보이게 한다 */
+  private async scriptApi(_req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+    const code = (await studioScript(path.basename(url.pathname, '.js'))) ?? notFound();
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(code);
+  }
+
   // ── 그림
 
   private async imageApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
@@ -167,7 +181,19 @@ export class StudioHost {
       if (!ref) throw new HttpError(415, 'PNG·JPG·WebP·SVG 그림만 넣을 수 있습니다');
       return json(res, 200, { ref, url: `${ASSET_ROUTE}${ref.slice(6)}` });
     }
+    if (route === 'circuits' || route.startsWith('circuits/')) return this.circuitApi(req, res, route.split('/')[1]);
     notFound();
+  }
+
+  /** 수동·Studio가 고르는 서킷. 0–127은 읽기만, 사용자 서킷(1000부터)은 만들고 고친다 */
+  private async circuitApi(req: http.IncomingMessage, res: http.ServerResponse, key: string | undefined): Promise<void> {
+    const cs = this.circuits, id = key ? Number(key) : null;
+    if (req.method === 'GET') return json(res, 200, id === null ? { circuits: cs.list() } : { circuit: cs.file(id) ?? notFound('서킷이 없습니다'), info: cs.info(id), custom: cs.get(id) });
+    if (req.method === 'DELETE') { if (id === null || !cs.remove(id)) notFound('서킷이 없습니다'); return json(res, 200, { ok: true, circuits: cs.list() }); }
+    if (req.method !== (id === null ? 'POST' : 'PUT')) throw new HttpError(405, '쓸 수 없는 요청입니다');
+    const r = cs.save(id, (await readObject(req)) as unknown as CircuitInput);
+    if (typeof r === 'string') bad(r);
+    else json(res, 200, { circuit: r, circuits: cs.list() });
   }
 
   // ── 챔피언십

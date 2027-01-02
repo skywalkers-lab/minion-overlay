@@ -10,7 +10,7 @@ const LAST = ['Aster', 'Birch', 'Cedar', 'Dahlia', 'Elm', 'Fern', 'Ginger', 'Haz
 export function league(n = 6): Championship {
   const c = newChampionship('league', '테스트 리그', '2027-01-02');
   c.series = 'MINION LEAGUE'; c.season = '2027';
-  for (let i = 0; i < Math.ceil(n / 2); i++) c.teams.push(newTeam({ id: `t${i + 1}`, name: `Team ${i + 1}`, color: `#${((0x203040 + i * 0x151515) % 0x1000000).toString(16).padStart(6, '0')}` }));
+  for (let i = 0; i < Math.ceil(n / 2); i++) c.teams.push(newTeam({ id: `t${i + 1}`, name: `Team ${i + 1}`, color: `#${((0x203040 + i * 0x151515) % 0x1000000).toString(16).padStart(6, '0').toUpperCase()}` }));
   for (let i = 0; i < n; i++) c.drivers.push({ ...newDriver({ id: `d${i + 1}`, firstName: 'Test', lastName: LAST[i % LAST.length]!, number: i + 1, teamId: `t${Math.floor(i / 2) + 1}` }), record: { ...emptyRecord(), points: Math.max(0, 100 - i * 10) } });
   return c;
 }

@@ -26,6 +26,9 @@
 | --- | --- |
 | `src/race/` | 공통 경기 상태, 이벤트, 공급자, 그래픽 등록 목록, VM 만들기. Node 없이 브라우저에서도 돈다 |
 | `src/studio/server/` | 모드·수동·챔피언십·프로젝트 API |
+| `src/studio/ui/` | 편집 창의 화면 (TypeScript, 틀 없이 DOM). `npm run typecheck`가 `tsconfig.ui.json`으로 따로 검사한다 |
+| `renderer/studio/` | 편집 창의 HTML·CSS |
+| `scripts/studio-bundle.mjs` | 화면 코드를 브라우저용 파일로 묶는 곳. 개발 서버와 `npm run build:server`가 같이 쓴다 |
 | `renderer/broadcast/` | 기존 방송 렌더러. Studio용 고리(`window.MINION_STUDIO`)는 없으면 아무 일도 하지 않는다 |
 
 저장 폴더(`--studio-dir`, 기본은 에셋 폴더 옆의 `studio`): `state.json`, `manual.json`(수동 모드 경기), `live.json`(실시간 덮어쓰기), `championships/`, `assets/`(가져온 그림), `trash/`. 개인 에셋 폴더와 나눈 이유는 설정 창의 '에셋 묶음 내보내기'에 리그 자료가 섞이지 않게 하려는 것이다.

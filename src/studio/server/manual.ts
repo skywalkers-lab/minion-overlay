@@ -5,11 +5,9 @@
  * 그래서 모드를 나가면(dispose) 남아서 도는 것이 없다.
  */
 import type { ControlMessage, VmSource } from '../../engine.ts';
-import type { CircuitFile, CircuitRegistry } from '../../logic/circuits.ts';
-import { trackInfo } from '../../shared/tracks.ts';
 import type { OverlayVM, TrackerVM } from '../../viewmodel/types.ts';
 import { assetMapOf, type AssetMap } from '../../race/assets.ts';
-import type { CircuitInfo, CommonRaceState, EventInfo } from '../../race/derive.ts';
+import type { CommonRaceState, EventInfo } from '../../race/derive.ts';
 import { checkEvent, effectOn, eventSpec, isEventType, newEvent, type EffectKey, type EventData, type RaceEvent } from '../../race/events.ts';
 import { isTimed } from '../../race/fields.ts';
 import { eventGraphics } from '../../race/graphics/eventGraphics.ts';
@@ -21,6 +19,7 @@ import type { GapBasis } from '../../race/store.ts';
 import { flicksToMs, flicksToSec, secToFlicks, type Flicks } from '../../race/time.ts';
 import { numOf, type Scalar } from '../../race/values.ts';
 import { OverlayBuilder, type GraphicInstance, type GraphicIssue } from '../../race/vm.ts';
+import type { StudioCircuits } from './circuits.ts';
 import { DelayedWriter, readJson, writeAtomic } from './files.ts';
 
 /** 지금 켜 둔 그래픽 하나 */
@@ -64,11 +63,6 @@ export interface ManualView {
 
 interface ManualFile { schema: 1; setup: ManualSetup; roster: RosterSnapshot; snapshot: ManualSnapshot; cues: Cue[] }
 
-export const circuitInfoOf = (c: CircuitFile): CircuitInfo => {
-  const t = trackInfo(c.trackId);
-  return { trackId: c.trackId, name: c.name || t?.city || '', city: t?.city ?? c.name ?? '', country: t?.country ?? '', length: c.trackLength, sector2: c.learned?.sector2 ?? 0, sector3: c.learned?.sector3 ?? 0 };
-};
-
 /** 저장 파일·API의 큐 검사 */
 function readCue(raw: unknown): Cue | null {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
@@ -80,7 +74,7 @@ function readCue(raw: unknown): Cue | null {
 export class ManualSession implements VmSource {
   readonly provider: ManualProvider;
   private readonly builder: OverlayBuilder;
-  private readonly circuits: CircuitRegistry;
+  private readonly circuits: StudioCircuits;
   private readonly file: string | null;
   private readonly onChange: () => void;
   private readonly writer: DelayedWriter;
@@ -94,7 +88,7 @@ export class ManualSession implements VmSource {
   private circuitKey = '';
 
   /** file = 경기 도중 꺼져도 이어 가도록 저장하는 곳 (null이면 저장하지 않음) */
-  constructor(o: { file: string | null; circuits: CircuitRegistry; onChange: () => void }) {
+  constructor(o: { file: string | null; circuits: StudioCircuits; onChange: () => void }) {
     this.file = o.file;
     this.circuits = o.circuits;
     this.onChange = o.onChange;
@@ -110,11 +104,11 @@ export class ManualSession implements VmSource {
 
   /** 서킷 편집기에서 고친 코너·구간을 따라간다 */
   private syncCircuit(): void {
-    const c = this.setup.circuitId === null ? null : this.circuits.get(this.setup.circuitId) ?? null;
+    const c = this.circuits.file(this.setup.circuitId);
     const key = c ? `${c.trackId}:${c.dataVersion}:${c.user.updatedAt}:${c.trackLength}` : '';
     if (key === this.circuitKey) return;
     this.circuitKey = key;
-    this.provider.setContext({ circuit: c ? circuitInfoOf(c) : null });
+    this.provider.setContext({ circuit: this.circuits.info(this.setup.circuitId) });
     this.builder.setCircuit(c);
   }
 
@@ -279,7 +273,7 @@ export class ManualSession implements VmSource {
       this.cues = this.cues.filter((c) => !gone(c.bind) && !gone(c.bind2));
     }
     if (p.circuitId !== undefined) {
-      const c = p.circuitId === null ? null : this.circuits.get(p.circuitId) ?? null;
+      const c = this.circuits.file(p.circuitId);
       this.setup = { ...this.setup, circuitId: c ? c.trackId : null };
       this.syncCircuit();
     }

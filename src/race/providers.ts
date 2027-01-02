@@ -86,7 +86,7 @@ export class LiveUdpProvider implements RaceDataProvider {
     } : {};
     for (const [f, v] of Object.entries(this.over.config.session)) session[f as SessionFieldKey] = cell(v, 'manual');
     const t = ss ? trackInfo(ss.trackId) : null;
-    const circuit: CircuitInfo | null = ss && t ? { trackId: ss.trackId, name: t.city ?? '', city: t.city ?? '', country: t.country ?? '', length: ss.trackLength, sector2: ss.sector2LapDistanceStart ?? 0, sector3: ss.sector3LapDistanceStart ?? 0 } : null;
+    const circuit: CircuitInfo | null = ss && t ? { trackId: ss.trackId, name: t.city ?? '', city: t.city ?? '', country: t.flag ?? '', length: ss.trackLength, sector2: ss.sector2LapDistanceStart ?? 0, sector3: ss.sector3LapDistanceStart ?? 0 } : null;
     return {
       schema: 1, provider: 'live', now: this.clock.now(), championship: eventInfoOf(roster), circuit, participants, teams, session: session as SessionCells,
       classification: rows.map((r) => r.e), driverStates, laps: {}, pitStops: [], penalties: [], overtakes: [], raceControl: [], marshalZones: [], incidents: [], focusedDriver: null, battleState: null, graphicVisibility: {},

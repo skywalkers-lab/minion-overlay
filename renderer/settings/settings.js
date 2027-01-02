@@ -284,9 +284,14 @@ function modePage() {
       list.append(b);
     }
   };
-  fetch('/api/mode').then((r) => r.json()).then((j) => draw(j.mode)).catch(() => {});
+  let now = 'live';
+  fetch('/api/mode').then((r) => r.json()).then((j) => { now = j.mode; draw(j.mode); }).catch(() => {});
   box.append(list);
-  return [box];
+  const studio = el('section', 'box');
+  const open = el('button', 'btn', 'MINION Studio 열기');
+  open.onclick = () => window.open(`/studio/#${now}`, 'minion-studio');
+  studio.append(el('h3', null, 'MINION Studio'), el('p', 'note', '챔피언십과 드라이버 등록, 수동 모드의 경기 데이터 입력, 실시간 값 덮어쓰기, 영상 편집을 하는 창입니다. 여는 것만으로는 중계가 바뀌지 않습니다.'), open);
+  return [box, studio];
 }
 
 const pages = {
