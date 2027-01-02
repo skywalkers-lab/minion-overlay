@@ -59,9 +59,11 @@
     return out;
   }
 
-  // 영상 원본: fetch → blob URL (서버가 Range 요청을 안 받아도 반복 재생이 끊기지 않게)
+  // 영상 원본: fetch → blob URL (서버가 Range 요청을 안 받아도 반복 재생이 끊기지 않게).
+  // Studio에서는 쓰지 않는다: 영상은 정한 시각의 그림을 바로 꺼낼 수 없어서, 같은 안무를 식으로 그린다 (같은 시각 = 같은 무늬)
+  const STUDIO = window.MINION_STUDIO ?? null;
   let video = null;
-  fetch('/assets/bg/background.mp4').then((r) => (r.ok ? r.blob() : null)).then((blob) => {
+  if (!STUDIO) fetch('/assets/bg/background.mp4').then((r) => (r.ok ? r.blob() : null)).then((blob) => {
     if (!blob || !blob.size) return;
     const v = document.createElement('video');
     v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
@@ -90,6 +92,7 @@
   }
   const start = () => {
     const root = document.getElementById('canvas') || document.body;
+    if (STUDIO) { const frame = (now) => { scan(document.getElementById('canvas')); tick(now); STUDIO.loop(frame, true); }; STUDIO.loop(frame, true); return; }
     scan(root);
     new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) scan(n); })
       .observe(root, { childList: true, subtree: true });
@@ -97,7 +100,7 @@
   };
 
   const RES = 0.5; // 흐린 무늬라 반 해상도로 그려 늘린다 (실제 중계도 부드러운 가장자리)
-  const t0 = performance.now();
+  const t0 = STUDIO ? STUDIO.zero : performance.now();
   function tick(now) {
     const sec = (now - t0) / 1000;
     let f = null; // 자체 생성 모드의 현재 프레임
@@ -149,7 +152,7 @@
         }
       }
     }
-    requestAnimationFrame(tick);
+    if (!STUDIO) requestAnimationFrame(tick);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.MotionBg = { stripesAt, HOSTS };

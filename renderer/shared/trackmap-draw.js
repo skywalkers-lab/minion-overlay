@@ -15,6 +15,8 @@
     if (parent) parent.append(n);
     return n;
   };
+  // Studio에서는 브라우저의 화면 갱신이 아니라 편집 시간이 한 칸 갈 때마다 그린다
+  const loop = (cb) => (window.MINION_STUDIO ? window.MINION_STUDIO.loop(cb) : requestAnimationFrame(cb));
   const NEUTRAL_TEXT = { SC: 'SAFETY CAR', VSC: 'VIRTUAL SAFETY CAR', RED: 'RED FLAG', FORMATION: 'FORMATION LAP' };
 
   function create(container, opt = {}) {
@@ -93,7 +95,7 @@
           if (d.leadOn) { d.lead.setAttribute('x1', q.x); d.lead.setAttribute('y1', q.y); d.lead.setAttribute('x2', lx); d.lead.setAttribute('y2', ly); }
         }
       }
-      st.raf = requestAnimationFrame(paint);
+      st.raf = loop(paint);
     }
 
     function setStyle(sty) {
@@ -289,7 +291,7 @@
           }
         }
       }
-      if (!st.raf) st.raf = requestAnimationFrame(paint);
+      if (!st.raf) st.raf = loop(paint);
       for (const [i, d] of st.cars) if (!seen.has(i)) { d.g.remove(); d.lbl.remove(); d.lead.remove(); st.cars.delete(i); }
     }
 

@@ -30,6 +30,7 @@ import { ChampionshipDirector } from './logic/championship.ts';
 import { ChampTowerDirector } from './logic/championTower.ts';
 
 import type { OverlayVM, TowerModeSetting, TrackerVM } from './viewmodel/types.ts';
+import { LiveOverrides } from './race/override.ts';
 import { TRACKER } from './logic/trackMap.ts';
 import { TRACK_ART } from './shared/tracks.ts';
 
@@ -54,47 +55,67 @@ export type ControlMessage =
   /** 하단 랩 타이머 운영자 조작: auto(점수대로) / hide(모두 숨김) / show(지금 비추는 차를 바로) */
   | { type: 'lapTimer'; action: 'auto' | 'hide' | 'show' };
 
+/** 운영 모드: 게임 실시간 / 직접 입력 / 영상 편집 (docs/studio/ARCHITECTURE.md) */
+export type OperatingMode = 'live' | 'manual' | 'studio';
+export const OPERATING_MODES: readonly OperatingMode[] = ['live', 'manual', 'studio'];
+
+/** 게임 실시간이 아닌 모드에서 화면 데이터를 만드는 쪽 (ManualSession, Studio). 모드를 나가면 dispose 한다 */
+export interface VmSource {
+  /** 이 모드가 켜질 때 한 번 (팀·이름 표를 자기 로스터로 바꾼다) */
+  activate(): void;
+  viewModel(): OverlayVM;
+  trackerVM(): TrackerVM | null;
+  control(msg: ControlMessage): void;
+  dispose(): void;
+}
+
 /**
  * 계층을 잇는 엔진: 바이트 → 파서 → 상태 → 로직 → View Model.
  * 'vm' 이벤트로 View Model을 내보낸다 (최대 maxHz 빈도).
  */
-export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [Error] }> {
-  readonly state: RaceState = createRaceState();
+export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [Error]; mode: [OperatingMode] }> {
+  state: RaceState = createRaceState();
+  /** 사용자가 고친 값 (Hybrid Override). 비어 있으면 아래 로직은 게임 상태를 그대로 읽는다 */
+  readonly overrides = new LiveOverrides();
+  /** 로직이 읽는 상태 = 게임 상태 + 덮어쓴 값. viewModel()을 부를 때마다 새로 정한다 */
+  private view: RaceState = this.state;
+  private opMode: OperatingMode = 'live';
+  private source: VmSource | null = null;
   controls: TowerControls = { ...defaultTowerControls };
   private lapTimers = new LapTimerDirector();
   private quali = new QualiGraphicsDirector();
-  private readonly onboard = new OnboardDirector();
+  private onboard = new OnboardDirector();
   private driverId = new DriverIdDirector();
   private onboardStyle: OnboardStyle | null = null;
-  private readonly radio = new TeamRadioDirector();
-  private readonly pitWindow = new PitWindowDirector();
+  private radio = new TeamRadioDirector();
+  private pitWindow = new PitWindowDirector();
   private pitStopTimer = new PitStopTimerDirector();
   private scPitLoss = new ScPitLossDirector();
   private warnings = new WarningTracker();
   private pitPhase = new PitPhaseTracker();
-  private readonly qualiCarry = new QualiCarryTracker();
+  private qualiCarry = new QualiCarryTracker();
   private featureEvents = new FeatureEventTracker();
-  private readonly speedTrap = new SpeedTrapDirector();
-  private readonly sessionInfo = new SessionInfoDirector();
-  private readonly trackMap = new TrackMapDirector();
+  private speedTrap = new SpeedTrapDirector();
+  private sessionInfo = new SessionInfoDirector();
+  private trackMap = new TrackMapDirector();
   /** 마샬 구간·중립화·사고 후보 (트랙맵·타워 황색기 띠 공통) */
-  private readonly situation = new TrackSituationEngine();
+  private situation = new TrackSituationEngine();
   private lastSituation: Situation | null = null;
   /** 순위표 황색기 띠를 마지막으로 본 sessionTime (해제 뒤 GREEN FLAG 띠용) */
   private yellowBandAt: number | null = null;
   private miniSectors = new MiniSectorTracker();
   gapRefresh = new GapRefresh();
-  private readonly sectors = new FastestSectorsDirector();
+  private sectors = new FastestSectorsDirector();
   private race = new RaceGraphicsDirector();
   /** 런다운 (방송 진행표): 정해진 때에 그래픽을 켜고 끈다. 운영자 조작이 이긴다 */
-  private readonly rundown = new RundownDirector();
+  private rundown = new RundownDirector();
   private lastLap = new LastLapDirector();
   private championship = new ChampionshipDirector();
   private champTower = new ChampTowerDirector();
   /** 관전 컨텍스트 (BUG-001): 기준 차가 바뀔 때마다 version이 오른다 */
   private spectator = new SpectatorContext();
   /** 서버 실행마다 다른 값: 렌더러가 다른 실행의 VM과 version을 섞어 비교하지 않게 */
-  private readonly instance = Math.random().toString(36).slice(2, 8);
+  private instance = Math.random().toString(36).slice(2, 8);
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
   parseErrors = 0;
@@ -140,15 +161,15 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
 
   /** 트랙 상황 (마샬 구간 깃발 등). VM을 만들 때마다 한 번 */
   private updateSituation(): Situation | null {
-    const s = this.state.session;
+    const s = this.view.session;
     if (!s) return (this.lastSituation = null);
     const circuit = this.trackMap.registry.get(s.trackId);
-    const corners = this.trackMap.circuitCorners(this.state).filter((c) => c.dir !== 'STRAIGHT');
-    const sit = this.situation.update(this.state, {
+    const corners = this.trackMap.circuitCorners(this.view).filter((c) => c.dir !== 'STRAIGHT');
+    const sit = this.situation.update(this.view, {
       corners, cornersVerified: this.trackMap.registry.cornersVerified(s.trackId), zoneNames: circuit?.user.zones ?? {},
-      disconnected: this.disconnected, sessionPacketAt: this.state.sessionPacketAt ?? this.state.sessionTime,
+      disconnected: this.disconnected, sessionPacketAt: this.view.sessionPacketAt ?? this.view.sessionTime,
     });
-    this.situation.prune(this.state.sessionTime, effectiveStyle(circuit?.user.style, TRACK_STYLE).incidentMarkerDurationMs);
+    this.situation.prune(this.view.sessionTime, effectiveStyle(circuit?.user.style, TRACK_STYLE).incidentMarkerDurationMs);
     return (this.lastSituation = sit);
   }
 
@@ -180,6 +201,7 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   ingest(buf: Buffer): void {
+    if (this.opMode !== 'live') return; // 수동·편집 모드에서는 게임 데이터가 화면을 건드리지 않는다
     this.packets++;
     this.lastPacketAt = Date.now();
     this.disconnectedShown = false;
@@ -228,6 +250,8 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   control(msg: ControlMessage): void {
+    if (this.source) { this.source.control(msg); return; }
+    if (this.opMode !== 'live') return;
     // 운영자 조작 기록: 런다운은 최근에 손댄 그래픽을 건드리지 않는다
     const manual: Partial<Record<ControlMessage['type'], RundownGraphic>> = { setTowerMode: 'towerMode', pitWindow: 'pitWindow', fastestSectors: 'fastestSectors', speedTrap: 'speedTrap', sessionInfo: 'sessionInfo', trackMap: 'trackMap' };
     const g = manual[msg.type];
@@ -254,15 +278,15 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
 
   /** 코너 표시기: 비추는 차가 트랙 위(피트 레인·차고 아님)에서 코너 근처일 때 */
   private cornerLabel(focus: number | null): { number: string } | null {
-    const lap = focus !== null ? this.state.cars[focus]?.lap : null;
+    const lap = focus !== null ? this.view.cars[focus]?.lap : null;
     if (!lap || lap.pitStatus !== 0 || lap.driverStatus === 0 || lap.resultStatus !== 2) return null;
-    const n = this.trackMap.cornerAt(this.state, lap.lapDistance);
+    const n = this.trackMap.cornerAt(this.view, lap.lapDistance);
     return n === null ? null : { number: n };
   }
 
   /** 런다운 한 틱: 할 일을 운영자 조작과 같은 길로 (기록은 남기지 않는다) */
   private runRundown(): void {
-    const acts = this.rundown.update(this.state, sessionKind(this.state.session?.sessionType), OVERLAY_OPTIONS.rundown ?? [], this.controls.mode ?? 'auto');
+    const acts = this.rundown.update(this.view, sessionKind(this.view.session?.sessionType), OVERLAY_OPTIONS.rundown ?? [], this.controls.mode ?? 'auto');
     for (const a of acts) {
       if (a.graphic === 'towerMode') this.apply({ type: 'setTowerMode', mode: a.mode });
       else this.apply({ type: a.graphic, on: a.on });
@@ -270,28 +294,30 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   viewModel(): OverlayVM {
+    if (this.source) return this.source.viewModel();
+    this.view = this.overrides.apply(this.state);
     this.checkFlashback();
     this.runRundown();
     const hl = this.controls.highlightCarIndex;
-    const focus = focusCarIndex(this.state, hl);
+    const focus = focusCarIndex(this.view, hl);
     // 비추는 차 위주 (사용자 2026-12-12: 관전·1인칭 모두 관련 없는 정보가 아래에 뜨면 정신없다)
     const only = OVERLAY_OPTIONS.focusOnly ? focus : null;
-    const ctx = this.spectator.update(focus, this.state.sessionTime, this.state.sessionUID);
-    const { battle, ...race } = this.race.build(this.state, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null, ctx);
-    this.miniSectors.update(this.state);
-    const tower = buildTower(this.state, this.controls, this.warnings.update(this.state), this.pitPhase.update(this.state), this.race.stewardsState(this.state.sessionTime), this.qualiCarry.update(this.state), this.featureEvents.update(this.state));
+    const ctx = this.spectator.update(focus, this.view.sessionTime, this.view.sessionUID);
+    const { battle, ...race } = this.race.build(this.view, focus, OVERLAY_OPTIONS.duelStyle !== 'classic', only !== null, ctx);
+    this.miniSectors.update(this.view);
+    const tower = buildTower(this.view, this.controls, this.warnings.update(this.view), this.pitPhase.update(this.view), this.race.stewardsState(this.view.sessionTime), this.qualiCarry.update(this.view), this.featureEvents.update(this.view));
     // 챔피언십 표 (포메이션 랩·세이프티카 자동, 운영자): 순위표 행 대신 그린다
-    tower.champ = this.champTower.build(this.state, CURRENT_SETTINGS.championship);
+    tower.champ = this.champTower.build(this.view, CURRENT_SETTINGS.championship);
     if (tower.champ) { tower.feature = null; tower.battle = null; }
     // 간격은 차마다 계측 구간을 지날 때만 새로 쓴다 (아부다비 실측: 줄마다 약 3–4초)
-    this.gapRefresh.apply(this.state, tower);
+    this.gapRefresh.apply(this.view, tower);
     const sit = this.updateSituation();
     // 황색기 띠의 위치 문구는 트랙 상황 엔진 것 (사용자 확정 코너가 있으면 'SECTOR 2 — TURN 7', 없으면 섹터). 판정(띠를 띄울지)은 그대로
     if (tower.status?.kind === 'yellowFlag' && sit?.message && !sit.stale) tower.status = { ...tower.status, label: sit.message.label, sublabel: sit.message.sublabel };
     // 중계 문구 선택 (2026 아부다비 실측: 아래 줄 'TRACK HAZARD')
     if (tower.status?.kind === 'yellowFlag' && TRACK_STYLE.towerYellowText === 'hazard') tower.status = { ...tower.status, sublabel: 'TRACK HAZARD' };
     // 황색기가 풀리면 잠깐 GREEN FLAG / TRACK CLEAR (2025 호주 실측 #2BA919). 유지 시간은 영상에서 못 잼 → 추정 4초
-    const now = this.state.sessionTime;
+    const now = this.view.sessionTime;
     if (tower.status?.kind === 'yellowFlag') this.yellowBandAt = now;
     else if (this.yellowBandAt !== null) {
       const dt = now - this.yellowBandAt;
@@ -309,47 +335,47 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
     // 소개가 떠 있는 동안에는 배틀 그래픽이 끝날 때까지 기다린다 (예전에는 소개가 1.5초 만에 배터리 카드로 잘렸다)
     // 드라이버 소개가 이미 떠 있으면 방송 연출 랩 타이머는 그게 끝난 뒤(+1초)에 들어온다 (같은 자리를 자르지 않게)
     const idBusy = this.driverId.endsAt();
-    const lapTimers = this.lapTimers.build(this.state, hl, only, OVERLAY_OPTIONS.focusOnly, idBusy === null ? -Infinity : idBusy + 1);
+    const lapTimers = this.lapTimers.build(this.view, hl, only, OVERLAY_OPTIONS.focusOnly, idBusy === null ? -Infinity : idBusy + 1);
     const bottomBusy = !!(race.battleCard || race.batteryDuel || race.battleForecast || lapTimers.slots.length > 0);
-    const driverId = this.driverId.build(this.state, focus, !!this.controls.onboard && style !== 'box', bottomBusy);
+    const driverId = this.driverId.build(this.view, focus, !!this.controls.onboard && style !== 'box', bottomBusy);
     const idEnd = this.driverId.endsAt();
     if (driverId && idEnd !== null) this.race.reserveBottom(idEnd + 1);
     // LAST LAP 비교 카드도 하단 가운데: 비어 있을 때만 뜨고, 떠 있는 동안(+1초) 배틀 그래픽은 기다린다
-    const lastLapVm = this.lastLap.build(this.state, focus, bottomBusy || !!driverId);
+    const lastLapVm = this.lastLap.build(this.view, focus, bottomBusy || !!driverId);
     const llEnd = this.lastLap.endsAt();
     if (lastLapVm && llEnd !== null) this.race.reserveBottom(llEnd + 1);
     // 리그 순위 카드도 하단 가운데 (운영자·런다운이 띄운다). 다른 하단 그래픽이 있으면 안 뜬다
-    const champ = this.championship.build(this.state, CURRENT_SETTINGS.championship, focus, bottomBusy || !!driverId || !!lastLapVm);
+    const champ = this.championship.build(this.view, CURRENT_SETTINGS.championship, focus, bottomBusy || !!driverId || !!lastLapVm);
     const chEnd = this.championship.endsAt();
     if (champ && chEnd !== null) this.race.reserveBottom(chEnd + 1);
     const vm: OverlayVM = {
-      sessionTime: this.state.sessionTime,
+      sessionTime: this.view.sessionTime,
       context: { instance: this.instance, version: ctx.version, focus: ctx.focus },
       tower,
       corner: this.cornerLabel(focus),
       lapTimers,
       driverId,
-      ...this.quali.build(this.state, hl ?? focus, only !== null),
-      ...this.onboard.build(this.state, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.state), (ci) => this.trackMap.haloTurn(this.state, ci), (i) => this.miniSectors.colors(i)),
+      ...this.quali.build(this.view, hl ?? focus, only !== null),
+      ...this.onboard.build(this.view, hl, this.controls.onboard ?? false, style, () => this.trackMap.outlinePath(this.view), (ci) => this.trackMap.haloTurn(this.view, ci), (i) => this.miniSectors.colors(i)),
       ...race,
       timeNotice: null,
       lastLap: lastLapVm,
       championship: champ,
-      teamRadio: this.radio.build(this.state),
-      pitWindow: this.pitWindow.build(this.state),
+      teamRadio: this.radio.build(this.view),
+      pitWindow: this.pitWindow.build(this.view),
       pitStopTimer: null,
       scPitLoss: null,
-      fastestSectors: this.sectors.build(this.state),
-      speedTrap: this.speedTrap.build(this.state),
-      sessionInfo: this.sessionInfo.build(this.state),
-      trackMap: this.trackMap.build(this.state, hl, sit, { disconnected: this.disconnected, battle: tower.battle?.carIndexes ?? [] }),
+      fastestSectors: this.sectors.build(this.view),
+      speedTrap: this.speedTrap.build(this.view),
+      sessionInfo: this.sessionInfo.build(this.view),
+      trackMap: this.trackMap.build(this.view, hl, sit, { disconnected: this.disconnected, battle: tower.battle?.carIndexes ?? [] }),
     };
-    vm.pitStopTimer = this.pitStopTimer.build(this.state, only);
-    vm.scPitLoss = this.scPitLoss.build(this.state, !!vm.pitStopTimer?.length);
+    vm.pitStopTimer = this.pitStopTimer.build(this.view, only);
+    vm.scPitLoss = this.scPitLoss.build(this.view, !!vm.pitStopTimer?.length);
     // 런다운 남은 시간 알림: LAPS TO GO·상단 배너가 없을 때만 같은 자리에
     if (!vm.lapsToGo && !vm.topBanner) vm.timeNotice = this.rundown.timeNotice();
     // 세션별 표시 설정 (설정 앱 '세션별 그래픽'): 꺼진 세션에서는 그 그래픽을 비운다
-    const kind = sessionKind(this.state.session?.sessionType);
+    const kind = sessionKind(this.view.session?.sessionType);
     if (kind) {
       const out = vm as unknown as Record<string, unknown>;
       for (const g of SESSION_GRAPHICS) {
@@ -366,12 +392,13 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   /** /tracker/ 전체 화면용 (서버가 그 페이지 연결에만 붙여 보낸다) */
-  trackerVM(): TrackerVM {
-    const s = this.state.session;
+  trackerVM(): TrackerVM | null {
+    if (this.source) return this.source.trackerVM();
+    const s = this.view.session;
     const c = s ? this.trackMap.registry.get(s.trackId) : null;
     const calib = c?.user.tracker ?? null;
     return {
-      map: this.trackMap.build(this.state, this.controls.highlightCarIndex, this.lastSituation, { tracker: true, disconnected: this.disconnected }),
+      map: this.trackMap.build(this.view, this.controls.highlightCarIndex, this.lastSituation, { tracker: true, disconnected: this.disconnected }),
       art: s ? TRACK_ART[s.trackId] ?? null : null,
       circuitId: c?.id ?? null,
       trackId: s?.trackId ?? null,
@@ -381,8 +408,71 @@ export class OverlayEngine extends EventEmitter<{ vm: [OverlayVM]; parseError: [
   }
 
   flush(): void {
-    if (!this.dirty) return;
+    if (this.source) {
+      // 수동 모드는 경기 시계가 스스로 흐르므로 매 틱 보낸다. 바뀐 것이 없어도 보낸다:
+      // 렌더러는 3초 동안 새 데이터가 없으면 연결이 끊긴 것으로 보고 그래픽을 내리고, 순위표 배틀·등장 단계는 다시 그려질 때 넘어간다
+      this.emit('vm', this.source.viewModel());
+      return;
+    }
+    if (this.opMode !== 'live' || !this.dirty) return;
     this.dirty = false;
     this.emit('vm', this.viewModel());
+  }
+
+  get mode(): OperatingMode { return this.opMode; }
+
+  /**
+   * 운영 모드를 바꾼다. 이전 모드가 쌓아 둔 것을 하나도 남기지 않는다:
+   * 상태·타이머·대기열·관전 차·배틀·벌점 기록·운영자 조작을 모두 새로 만들고, 이전 공급자는 dispose 한다.
+   * 배운 서킷(registry)과 UDP 소켓·UDP 전달은 그대로 둔다 (전달은 모드와 무관하게 이어져야 하고, 다시 실시간으로 돌아오면 바로 받는다).
+   */
+  setMode(mode: OperatingMode, source: VmSource | null = null): void {
+    this.source?.dispose();
+    this.opMode = mode;
+    this.source = mode === 'manual' ? source : null;
+    this.resetLive();
+    this.overrides.attach(mode === 'live'); // 팀·이름 표를 이 모드의 것으로
+    this.source?.activate();
+    this.emit('mode', mode);
+    this.touch();
+  }
+
+  /** 실시간 모드의 상태와 그래픽 로직을 처음 켰을 때처럼 만든다 */
+  private resetLive(): void {
+    const registry = this.trackMap.registry;
+    this.state = this.view = createRaceState();
+    this.controls = { ...defaultTowerControls };
+    this.lapTimers = new LapTimerDirector();
+    this.quali = new QualiGraphicsDirector();
+    this.onboard = new OnboardDirector();
+    this.driverId = new DriverIdDirector();
+    this.onboardStyle = null;
+    this.radio = new TeamRadioDirector();
+    this.pitWindow = new PitWindowDirector();
+    this.pitStopTimer = new PitStopTimerDirector();
+    this.scPitLoss = new ScPitLossDirector();
+    this.warnings = new WarningTracker();
+    this.pitPhase = new PitPhaseTracker();
+    this.qualiCarry = new QualiCarryTracker();
+    this.featureEvents = new FeatureEventTracker();
+    this.speedTrap = new SpeedTrapDirector();
+    this.sessionInfo = new SessionInfoDirector();
+    this.trackMap = new TrackMapDirector(registry);
+    this.situation = new TrackSituationEngine();
+    this.lastSituation = null;
+    this.yellowBandAt = null;
+    this.miniSectors = new MiniSectorTracker();
+    this.gapRefresh = new GapRefresh();
+    this.sectors = new FastestSectorsDirector();
+    this.race = new RaceGraphicsDirector();
+    this.rundown = new RundownDirector();
+    this.lastLap = new LastLapDirector();
+    this.championship = new ChampionshipDirector();
+    this.champTower = new ChampTowerDirector();
+    this.spectator = new SpectatorContext();
+    this.instance = Math.random().toString(36).slice(2, 8); // 이전 모드의 VM과 섞이지 않게
+    this.flashbacksSeen = 0;
+    this.lastPacketAt = 0;
+    this.disconnectedShown = false;
   }
 }

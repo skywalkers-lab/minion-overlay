@@ -21,7 +21,7 @@ import { CIRCUIT_BINS, CircuitRegistry, HaloCornerTracker, inRange, wrapD, ahead
 import { effectiveStyle, type TrackMapMode, type TrackStyle } from './trackStyle.ts';
 import type { Situation } from './trackSituation.ts';
 import { resolveCornerName } from './cornerNames.ts';
-import { DriverLabelPlacer, placeCornerLabels, type Box, type CornerLabelIn } from './trackLabels.ts';
+import { DriverLabelPlacer, placeCornerLabels, type Box, type CornerLabelIn, type LabelMemo } from './trackLabels.ts';
 
 export const TRACK_MAP = {
   bins: CIRCUIT_BINS,
@@ -115,6 +115,11 @@ export class TrackMapDirector {
 
   trigger(on: boolean): void { this.on = on; }
   get visible(): boolean { return this.on; }
+
+  /** 이름표 자리·헤일로 코너 기억. Studio는 시점마다 정해진 값으로 되돌려 같은 시각이면 늘 같은 그림이 나오게 한다 */
+  labelMemo(): LabelMemo { return this.labels.map.save(); }
+  setLabelMemo(m: LabelMemo | null): void { this.labels.map.load(m); }
+  resetHalo(): void { this.halo.reset(); }
 
   /** Motion 패킷마다: 달리는 차의 (랩 거리, 월드 좌표)를 칸에 모은다. 피트레인 차는 피트 칸에 */
   learn(state: RaceState): void {
@@ -366,12 +371,12 @@ export class TrackMapDirector {
     return m.mode;
   }
 
-  build(state: RaceState, highlight: number | null, sit: Situation | null = null, opt: { disconnected?: boolean; battle?: number[]; force?: boolean; tracker?: boolean } = {}): TrackMapVM | null {
+  build(state: RaceState, highlight: number | null, sit: Situation | null = null, opt: { disconnected?: boolean; battle?: number[]; force?: boolean; tracker?: boolean; /** 이번에만 바꿔 쓰는 모양 (Studio 클립 속성) */ style?: Partial<TrackStyle> } = {}): TrackMapVM | null {
     if (!this.on && !opt.force && !opt.tracker) return null;
     const s = state.session;
     if (!s) return null;
     const circuit = this.registry.get(s.trackId);
-    const style = effectiveStyle(circuit?.user.style);
+    const style = effectiveStyle(opt.style ? { ...circuit?.user.style, ...opt.style } : circuit?.user.style);
     let g = this.geometry(state, style);
     if (!g) return null;
     // /tracker/ 전체 화면: 지도 좌표를 화면 px(1920×1080)로 옮긴다 (사용자 맞춤 값 또는 기본 배치). 크기 토큰은 TRACKER.zoom 배

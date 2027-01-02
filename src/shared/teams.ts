@@ -40,7 +40,13 @@ const BY_ID: Record<number, TeamInfo> = {
 
 const UNKNOWN: TeamInfo = { key: 'unknown', name: 'Unknown', color: '#888888' };
 
+/** 사용자 로스터의 팀 번호는 여기서부터 (게임 팀 번호와 겹치지 않게) */
+export const CUSTOM_TEAM_BASE = 10_000;
+/** Manual·Studio·실시간 덮어쓰기에서 쓰는 사용자 팀. 로스터를 안 쓰는 실시간 중계에서는 늘 비어 있다 */
+let custom: ReadonlyMap<number, TeamInfo> = new Map();
+export function setCustomTeams(teams: ReadonlyMap<number, TeamInfo>): void { custom = teams; }
+
 export function teamInfo(teamId: number | undefined): TeamInfo {
   if (teamId === undefined) return UNKNOWN;
-  return BY_ID[teamId] ?? UNKNOWN;
+  return BY_ID[teamId] ?? custom.get(teamId) ?? UNKNOWN;
 }

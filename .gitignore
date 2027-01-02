@@ -10,3 +10,5 @@ app-dist/
 dist/
 .trackmaps-work/
 __pycache__/
+# MINION Studio: 챔피언십·프로젝트·가져온 그림 (개인 자료)
+assets/studio/

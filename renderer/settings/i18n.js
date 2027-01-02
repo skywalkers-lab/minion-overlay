@@ -5,6 +5,11 @@
   const saved = localStorage.getItem(KEY);
   const lang = saved === 'en' || saved === 'ko' ? saved : (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en';
   const EN = {
+    '운영 모드': 'Operating mode', '실시간 (Live)': 'Live', '수동 (Manual)': 'Manual', '영상 편집 (Studio)': 'Studio (video editing)', '모드를 바꿨습니다.': 'Mode changed.', 'MINION Studio 열기': 'Open MINION Studio', '챔피언십과 드라이버 등록, 수동 모드의 경기 데이터 입력, 실시간 값 덮어쓰기, 영상 편집을 하는 창입니다. 여는 것만으로는 중계가 바뀌지 않습니다.': 'The window for championships and drivers, manual race data, live value overrides and video editing. Opening it does not change the broadcast.',
+    '게임이 보내는 데이터로 중계합니다. 지금까지 쓰던 그대로입니다.': 'Broadcast from the data the game sends. Works exactly as before.',
+    '게임 없이 직접 입력한 경기 데이터로 실시간 그래픽을 내보냅니다. 오버레이 주소와 단축키는 같습니다.': 'Show live graphics from race data you type in, without the game. Overlay address and shortcuts stay the same.',
+    '녹화 영상을 불러와 타임라인에 데이터와 그래픽을 놓고 하이라이트를 만듭니다.': 'Load recorded video, place data and graphics on a timeline and make highlights.',
+    '바꾸면 이전 모드의 데이터와 그래픽은 화면에서 모두 내려갑니다. 마지막에 쓴 모드로 다시 시작합니다.': 'Switching clears everything the previous mode was showing. The app starts again in the last mode you used.',
     'MINION Overlay 설정': 'MINION Overlay Settings',
     '로고·사진·글꼴과 그래픽 동작을 정합니다. 바꾸는 즉시 저장되고, 실행 중인 오버레이에 바로 반영됩니다.': 'Set logos, photos, fonts and how the graphics behave. Changes are saved immediately and applied to the running overlay.',
     '기본': 'Basics', '일반': 'General', '배치': 'Layout', '세션별 그래픽': 'Graphics per session', '그래픽': 'Graphics',

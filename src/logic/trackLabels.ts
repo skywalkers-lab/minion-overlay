@@ -116,12 +116,20 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -
 const GAPS = [4, 15, 28] as const;
 const GAP_COST = 6;
 
+export interface LabelMemo { memo: Map<number, Memo>; lastT: number; view: string }
 interface Memo { dir: number; gap: number; movedAt: number; betterSince: number | null; shown: boolean; since: number | null }
 
 export class DriverLabelPlacer {
   private memo = new Map<number, Memo>();
   private lastT = -Infinity;
   private view = '';
+
+  /** 자리 기억을 꺼내고 되돌린다 (Studio: 어느 시점으로 건너뛰어도 그 시점까지 재생한 것과 같은 자리) */
+  save(): LabelMemo { return { memo: new Map([...this.memo].map(([k, m]) => [k, { ...m }])), lastT: this.lastT, view: this.view }; }
+  load(s: LabelMemo | null): void {
+    this.memo = new Map([...(s?.memo ?? [])].map(([k, m]) => [k, { ...m }]));
+    this.lastT = s?.lastT ?? -Infinity; this.view = s?.view ?? '';
+  }
 
   /** cars의 label을 채우고, 이름표에 가려진 번호 id를 돌려준다 (반쯤 잘려 보이지 않게 렌더러가 숨긴다). view가 바뀌면(서킷·회전·크기) 기억을 버린다 */
   place(cars: TrackMapCarVM[], st: TrackStyle, mode: string, upp: number, t: number, road: { pts: Pt[]; at: (d: number) => Pt; L: number }, obstacles: { id: string; box: Box }[], bounds: Box, view: string): string[] {

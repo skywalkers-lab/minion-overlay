@@ -270,13 +270,13 @@ function sanitizeLearned(raw: unknown): LearnedTrack | null {
   };
 }
 
-/** 파일·가져오기 JSON → 서킷. 틀리면 이유와 함께 null */
-export function parseCircuit(raw: unknown): { circuit: CircuitFile | null; issues: Issue[] } {
+/** 파일·가져오기 JSON → 서킷. 틀리면 이유와 함께 null. maxId = 받을 트랙 번호의 끝 (게임 명세는 127까지, Studio의 사용자 서킷은 1000부터) */
+export function parseCircuit(raw: unknown, maxId = 127): { circuit: CircuitFile | null; issues: Issue[] } {
   const r = raw as Record<string, unknown> | null;
   if (!r || typeof r !== 'object' || r.schema !== 1) return { circuit: null, issues: [{ level: 'error', message: '서킷 파일 형식(schema 1)이 아님' }] };
   const trackId = r.trackId;
   const L = r.trackLength;
-  if (typeof trackId !== 'number' || !Number.isInteger(trackId) || trackId < 0 || trackId > 127) return { circuit: null, issues: [{ level: 'error', message: 'trackId가 없음' }] };
+  if (typeof trackId !== 'number' || !Number.isInteger(trackId) || trackId < 0 || trackId > maxId) return { circuit: null, issues: [{ level: 'error', message: 'trackId가 없음' }] };
   if (typeof L !== 'number' || !(L > 500 && L < 20000)) return { circuit: null, issues: [{ level: 'error', message: '트랙 길이가 잘못됨' }] };
   const base = newCircuit(trackId, L);
   const san = sanitizeUser(r.user, L);

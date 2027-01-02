@@ -8,6 +8,18 @@ if (params.has('preview')) document.body.classList.add('preview');
 const BOOT_SETTINGS = window.MINION_SETTINGS ?? null;
 const OPTS = BOOT_SETTINGS?.options ?? {};
 const LAYOUT_GROUPS = window.MINION_LAYOUT ?? [];
+// Studio 미리보기·내보내기(studio-clock.js가 켜졌을 때)에서만 있다. 실시간 화면에서는 null이고 아래 셋은 아무 일도 하지 않는다
+const STUDIO = window.MINION_STUDIO ?? null;
+/** 지난 시간으로 모양이 바뀌는 곳이 '이때 다시 그려 달라'고 알린다 (실시간은 새 데이터가 초당 30번 오므로 필요 없다) */
+const wakeAt = STUDIO ? STUDIO.wakeAt : () => {};
+/** 이 안에서 만든 타이머·애니메이션은 그 그래픽의 애니메이션 속도를 따른다 */
+const layer = STUDIO ? STUDIO.layer : (id, fn) => fn();
+/** 로스터의 로고·사진 (Manual·Studio, 또는 실시간에서 로스터를 연결했을 때). 없으면 예전처럼 에셋 폴더에서 이름으로 찾는다 */
+const ASSETS = window.MINION_ASSETS ?? null;
+const NO_IMAGE = 'data:,'; // 읽기에 실패하는 주소: 그림이 없을 때의 대체 모양(팀 색 칩·번호)이 나온다
+const pick = (table, key, folder) => (ASSETS && key in ASSETS[table] ? ASSETS[table][key] ?? NO_IMAGE : ASSETS && !ASSETS.partial ? NO_IMAGE : `/assets/${folder}/${encodeURIComponent(key)}.png`);
+const teamLogoUrl = (key) => pick('teams', key, 'teams');
+const driverPhotoUrl = (name) => pick('drivers', name, 'drivers');
 
 // 창 크기에 맞춰 1920x1080 캔버스를 확대/축소 (OBS에서 1280x720 소스로 넣어도 동작).
 // 16:9가 아닌 화면(울트라와이드 모니터 위 인게임 오버레이 등)에서는 가운데에 둔다
@@ -43,9 +55,12 @@ addEventListener('resize', fit); fit();
 
 // 설정 창의 글자·팀 색 (src/settings.ts). 팀 색이 바뀌면 이미 그린 칸까지 다시 칠하도록 새로 고침
 let lastTeamColors = null;
+const placed = new Map(); // 옮긴 요소 id → 마지막 값 (renderPlaces)
 /** 배치: 그래픽 묶음별 숨기기·옮기기·크기 (1920×1080 기준) */
+let layoutNow = null;
 function applyLayout(layout) {
   if (!layout) return;
+  layoutNow = layout; placed.clear();
   for (const g of LAYOUT_GROUPS) {
     const it = layout[g.id] ?? { on: true, x: 0, y: 0, scale: 1 };
     for (const id of g.sel) {
@@ -63,6 +78,32 @@ function applyLayout(layout) {
 }
 
 applyLayout(BOOT_SETTINGS?.layout);
+
+/** Manual·Studio에서 그래픽 하나를 원래 중계 자리에서 옮기거나 키운다 (vm.layers). 설정 창의 배치 위에 얹는다 */
+function renderPlaces(layers) {
+  for (const id of [...placed.keys()]) if (!layers?.[id]) { placed.delete(id); placeOne(id, null); }
+  for (const [id, p] of Object.entries(layers ?? {})) {
+    const key = `${p.x}|${p.y}|${p.scale}|${p.opacity}|${p.ox}|${p.oy}`;
+    if (placed.get(id) === key) continue;
+    placed.set(id, key);
+    placeOne(id, p);
+  }
+}
+function placeOne(id, p) {
+  const n = $(id);
+  if (!n) return;
+  const g = LAYOUT_GROUPS.find((q) => q.sel.includes(id)), it = (g && layoutNow?.[g.id]) || { x: 0, y: 0, scale: 1 };
+  // 설정 창의 배치: q → s1·q + L. 그 위에 Studio의 (크기 s2, 기준점 o, 이동 t): q → s2·(q − o') + o' + t, o' = 배치를 거친 기준점
+  const s1 = it.scale || 1, L = g ? [g.box[0] * (1 - s1) + it.x, g.box[1] * (1 - s1) + it.y] : [0, 0];
+  const s2 = p ? p.scale : 1, tx = L[0] + (p ? p.x + s1 * (1 - s2) * p.ox : 0), ty = L[1] + (p ? p.y + s1 * (1 - s2) * p.oy : 0);
+  // 기준점 = 화면 왼쪽 위. 숨어 있는 요소는 offsetLeft가 0이라 스타일에서 읽는다
+  const cs = n.offsetParent ? null : getComputedStyle(n), left = cs ? parseFloat(cs.left) || 0 : n.offsetLeft, top = cs ? parseFloat(cs.top) || 0 : n.offsetTop;
+  n.style.transformOrigin = s1 * s2 === 1 ? '' : `${-left}px ${-top}px`;
+  n.style.scale = s1 * s2 === 1 ? '' : String(s1 * s2);
+  n.style.translate = tx || ty ? `${tx}px ${ty}px` : '';
+  n.style.filter = p && p.opacity < 1 ? `opacity(${p.opacity})` : '';
+  if (id === 'tower' && ctEl) followTower(ctEl);
+}
 
 function applyOverlaySettings(st) {
   if (!st) return;
@@ -109,10 +150,12 @@ fiaSrc.onload = () => {
   }
   g.putImageData(px, 0, 0);
   $('fiaLogo').src = fiaWhite = c.toDataURL();
+  STUDIO?.shared('brand').set('fia', fiaWhite);
   lastStatusKey = null; // 이미 그린 SC 띠가 있으면 로고로 다시 그린다
   document.body.classList.add('has-fia-logo');
 };
-fiaSrc.src = '/assets/brand/fia.png';
+if (STUDIO?.shared('brand').has('fia')) $('fiaLogo').src = fiaWhite = STUDIO.shared('brand').get('fia');
+else fiaSrc.src = '/assets/brand/fia.png';
 
 // ───── 방송사 로고 (오른쪽 위) ─────
 // F1 TV 중계 실측 (아부다비 1920×1080): 흰 로고 x 1603–1811, y 60–93, 살짝 비침(0.9).
@@ -125,7 +168,7 @@ const CHANNEL_BOX = { right: 1811, cy: 77, w: 208, h: 33, maxH: 70 };
 const F1TV_PARTS = [[1601, 59.5, 1731, 94], [1742.5, 59.5, 1811.5, 94]];
 (function channelLogo() {
   const key = OPTS.channelLogo ?? 'f1tv';
-  if (key === 'off' || params.has('tracker')) return;
+  if (key === 'off' || params.has('tracker') || STUDIO?.rerun) return;
   const cv = $('channelLogo');
   // 알파가 있는 열 구간들 (투명 열로 나뉜 덩어리)
   const runsOf = (d, w, h) => {
@@ -178,7 +221,7 @@ const F1TV_PARTS = [[1601, 59.5, 1731, 94], [1742.5, 59.5, 1811.5, 94]];
   custom.onerror = () => { builtIn.src = `/broadcast/channel/${key}.png`; };
   custom.src = '/assets/brand/channel-logo.png';
 })();
-const teamLogoOk = new Map(); // teamKey → true/false (한 번만 확인)
+const teamLogoOk = STUDIO?.shared('teamLogo') ?? new Map(); // teamKey → true/false (한 번만 확인)
 const logoWait = new Map(); // teamKey → 확인 중에 만든 그래픽이 로고를 붙일 콜백 (확인 중인 키만 들어 있음)
 function probeTeamLogo(key) {
   if (!key || teamLogoOk.has(key)) return;
@@ -187,7 +230,7 @@ function probeTeamLogo(key) {
   const img = new Image();
   img.onload = () => { teamLogoOk.set(key, true); for (const r of rowEls.values()) if (r.teamKey === key) r.setLogo(true); if (haloLast) renderHalo(haloLast); const w = logoWait.get(key); logoWait.delete(key); if (w) for (const fn of w) fn(); };
   img.onerror = () => logoWait.delete(key);
-  img.src = `/assets/teams/${key}.png`;
+  img.src = teamLogoUrl(key);
 }
 // 로고가 있으면 바로, 아직 확인 중이면 확인이 끝나는 대로 붙인다 (첫 VM에서 만든 배너가 로고를 영영 놓치던 문제)
 function whenLogo(key, fn) {
@@ -214,7 +257,8 @@ function connect() {
     }
     else if (m.type === 'settings') applyOverlaySettings(m.settings);
     // 설정 창에서 그림·글꼴을 바꾸면 다시 읽는다 (로고 유무·글꼴은 처음 읽을 때 정해지므로 새로 고침)
-    else if (m.type === 'assetsChanged') setTimeout(() => location.reload(), 150);
+    // 운영 모드가 바뀌어도 새로 고친다: 이전 모드의 타이머·애니메이션·로스터 그림이 남지 않게
+    else if (m.type === 'assetsChanged' || m.type === 'mode') setTimeout(() => location.reload(), 150);
   };
 }
 
@@ -287,7 +331,7 @@ class Row {
       this.teamKey = r.teamKey;
       this.chip.style.background = r.teamColor;
       this.li.style.setProperty('--team', r.teamColor);
-      this.logo.src = `/assets/teams/${r.teamKey}.png`;
+      this.logo.src = teamLogoUrl(r.teamKey);
       probeTeamLogo(r.teamKey);
     }
     const now = performance.now();
@@ -295,13 +339,13 @@ class Row {
     // 배틀 행에서는 순위 숫자를 그대로 둔다. 풀네임(Names) 모드도 화살표를 보인다 (사용자 2026-12-12 요청)
     if (this.prevPos !== null && this.prevPos !== r.position && !r.out && !r.noTime && towerFxOk && battle !== true) {
       this.fxClass = r.position < this.prevPos ? 'gain' : 'lose';
-      this.fxUntil = now + 3000; // ▲▼ 약 3초 유지 (06_tower_swap)
+      this.fxUntil = now + 3000; wakeAt(this.fxUntil); // ▲▼ 약 3초 유지 (06_tower_swap)
     }
     this.prevPos = r.position;
     const fx = this.fxUntil > now && battle !== true ? ` ${this.fxClass}` : '';
     if (this.mode !== t.mode) {
       // 모드 전환: 값·이름·타이어가 0.4초에 걸쳐 새로 떠오른다 (VymaxCore inertia 250/s, 처음 그릴 때는 생략)
-      if (this.mode !== undefined) { this.li.classList.remove('mswap'); void this.li.offsetWidth; this.mswapUntil = now + 400; }
+      if (this.mode !== undefined) { this.li.classList.remove('mswap'); void this.li.offsetWidth; this.mswapUntil = now + 400; wakeAt(this.mswapUntil); }
       this.mode = t.mode;
     }
     const mswap = this.mswapUntil > now ? ' mswap' : '';
@@ -423,7 +467,7 @@ function towerIntro(tower, rowCount) {
   // 레이스 첫 등장 (사용자 AE 'Tower Preview 4', 2026-12-20): 로고 → 헤더 칸 → 빨간 하프톤이 식음 → RACE → LAP → 약 3초 뒤 목록
   const race = fromLogo && !q;
   tower.classList.toggle('r-intro', race);
-  if (race) raceLabelUntil = performance.now() + RACE_LABEL_MS;
+  if (race) { raceLabelUntil = performance.now() + RACE_LABEL_MS; wakeAt(raceLabelUntil); }
   // 패널 높이: 빨간 띠가 끝까지 내려가는 거리, 행 내용이 아래에서 올라오는 거리
   const h = tower.querySelector('.rows')?.offsetHeight || rowCount * 39;
   tower.style.setProperty('--rows-h', `${h}px`);
@@ -455,7 +499,7 @@ function setTowerVisible(on, rowCount) {
   } else {
     // 04 exit: 행이 위로 빠짐 → 빈 패널이 말려 올라감 (f0068–0128 ≈ 1.0s) → 헤더 칸이 250ms에 사라지고 F1 로고만 남음
     tower.classList.add('outro');
-    towerGoneAt = performance.now() + 1250;
+    towerGoneAt = performance.now() + 1250; wakeAt(towerGoneAt);
     towerTimer = setTimeout(() => { tower.classList.remove('outro'); if (!towerShown) tower.classList.add('head-only'); }, 1250);
   }
 }
@@ -494,7 +538,7 @@ function fillChampRows(ol, c) {
     li.style.top = `${i * rowH}px`; li.style.height = `${rowH}px`; li.style.setProperty('--i', i);
     const team = el('span', 'team');
     if (r.teamKey) probeTeamLogo(r.teamKey);
-    if (r.teamKey && teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; team.append(im); }
+    if (r.teamKey && teamLogoOk.get(r.teamKey)) { const im = el('img'); im.src = teamLogoUrl(r.teamKey); team.append(im); }
     else if (r.teamColor) { const ch = el('i', 'chip'); ch.style.background = r.teamColor; team.append(ch); }
     const code = el('span', 'code');
     setCtName(code, r.name, c.kind === 'constructors');
@@ -521,11 +565,15 @@ function buildChampTower(c) {
   sec.append(brand, title, ol);
   sec.style.setProperty('--rows-h', `${CT_H}px`);
   sec.style.setProperty('--n', c.rows.length);
-  // 배치 설정(옮기기·크기)은 순위표와 같게
-  const tw = $('tower'); sec.style.translate = tw.style.translate; sec.style.scale = tw.style.scale; sec.style.transformOrigin = tw.style.transformOrigin;
-  sec.classList.toggle('layout-off', tw.classList.contains('layout-off'));
-  tw.after(sec);
+  followTower(sec);
+  $('tower').after(sec);
   return sec;
+}
+/** 배치 설정(옮기기·크기)은 순위표와 같게 */
+function followTower(sec) {
+  const tw = $('tower');
+  for (const k of ['translate', 'scale', 'transformOrigin', 'filter']) sec.style[k] = tw.style[k];
+  sec.classList.toggle('layout-off', tw.classList.contains('layout-off'));
 }
 /** 이번 프레임에 보통 순위표를 내려야 하는지 */
 function champTowerStep(c, now) {
@@ -534,11 +582,11 @@ function champTowerStep(c, now) {
     const old = ctEl; ctEl = null; ctKind = '';
     old.classList.remove('intro'); old.classList.add('ct-out');
     setTimeout(() => old.remove(), CT_FADE + 30);
-    ctClearAt = now + CT_FADE;
+    ctClearAt = now + CT_FADE; wakeAt(ctClearAt);
   }
   if (want && !ctEl && now >= ctClearAt && now >= towerGoneAt && !towerShown) {
     ctEl = buildChampTower(want); ctKind = want.kind; ctKey = champRowsKey(want);
-    const e = ctEl; setTimeout(() => e.classList.remove('intro'), 2200);
+    const e = ctEl; setTimeout(() => e.classList.remove('intro'), 2200); wakeAt(now + 2200);
   } else if (want && ctEl) {
     const k = champRowsKey(want);
     // 등장 중에는 다시 그리지 않는다 (새 행은 애니메이션을 처음부터 다시 돈다). 로고가 늦게 붙으면 등장 뒤에 바꾼다
@@ -556,12 +604,12 @@ function battlePhase(bt, now) {
   // 다른 배틀로 바뀌면(몬자 게임 녹화 204s: 14TH → 3RD) 옛 배틀을 먼저 끝까지 해제하고 나서 새 배틀을 연다. 바로 바꾸면 두 배틀 칸이 0.3초 겹쳤다
   if (bt && lastBattle && battleKey(bt) !== battleKey(lastBattle)) bt = null;
   if (bt) {
-    if (!lastBattle || battleEndedAt) { battleSince = now; battleEndedAt = 0; }
+    if (!lastBattle || battleEndedAt) { battleSince = now; battleEndedAt = 0; wakeAt(now + BATTLE_OPEN_AFTER); }
     lastBattle = bt;
     return { bt, open: now - battleSince >= BATTLE_OPEN_AFTER, rowsState: true };
   }
   if (!lastBattle) return { bt: null, open: false, rowsState: false };
-  if (!battleEndedAt) battleEndedAt = now;
+  if (!battleEndedAt) { battleEndedAt = now; wakeAt(now + BATTLE_UNWIPE_AT); wakeAt(now + BATTLE_DONE_AT); }
   const dt = now - battleEndedAt;
   if (dt >= BATTLE_DONE_AT) { lastBattle = null; battleEndedAt = 0; return { bt: null, open: false, rowsState: false }; }
   return { bt: lastBattle, open: false, rowsState: dt >= BATTLE_UNWIPE_AT ? 'unwipe' : true };
@@ -571,7 +619,7 @@ function battlePhase(bt, now) {
 // LIVE SPEED가 20초 멈춰 있음). 3초 동안 새 데이터가 없으면 순간 그래픽은 내리고 순위표만 남긴다.
 let lastVm = null, lastVmAt = 0, staleShown = false;
 const STALE_MS = 3000;
-setInterval(() => {
+if (!STUDIO) setInterval(() => {
   if (!lastVm || staleShown || performance.now() - lastVmAt < STALE_MS) return;
   staleShown = true;
   const v = { ...lastVm, lapTimers: { ...lastVm.lapTimers, slots: [] } };
@@ -583,6 +631,7 @@ const SC_NAMES_DELAY_MS = 270;
 const scHold = { prevMode: null, prevRows: [], since: 0, swapFast: 0 };
 function render(vm) {
   window.MinionTracker?.update(vm);
+  renderPlaces(vm.layers);
   let t = vm.tower;
   const bp = battlePhase(t.battle, performance.now());
   // 옛 배틀을 해제하는 동안 새 배틀은 아직 없는 것처럼 그린다 (선두 배틀이면 제목 줄도)
@@ -593,11 +642,11 @@ function render(vm) {
     const now = performance.now();
     const scNames = t.mode === 'names' && /^safetyCar/.test(t.status?.kind ?? '');
     if (!scNames) scHold.since = 0;
-    else if (!scHold.since && scHold.prevMode && scHold.prevMode !== 'names') scHold.since = now;
+    else if (!scHold.since && scHold.prevMode && scHold.prevMode !== 'names') { scHold.since = now; wakeAt(now + SC_NAMES_DELAY_MS); }
     const hold = scHold.since && now - scHold.since < SC_NAMES_DELAY_MS;
     if (hold) t = { ...t, mode: scHold.prevMode, rows: scHold.prevRows };
     else {
-      if (scHold.since && scHold.prevMode !== 'names') scHold.swapFast = now + 400; // 지금 막 풀네임으로 바뀜
+      if (scHold.since && scHold.prevMode !== 'names') { scHold.swapFast = now + 400; wakeAt(now + 400); } // 지금 막 풀네임으로 바뀜
       scHold.prevMode = t.mode; scHold.prevRows = t.rows;
     }
   }
@@ -626,7 +675,7 @@ function render(vm) {
   lap.classList.toggle('clock', !!t.clock);
   if (t.clock) { setText($('lapLabel'), t.clock.label); setText($('lapCur'), t.clock.text); $('lapCur').classList.toggle('zero', /^0:00$/.test(t.clock.text)); setText($('lapTotal'), ''); }
   else if (t.lap && raceLabelUntil > performance.now()) { setText($('lapLabel'), 'RACE'); setText($('lapCur'), ''); setText($('lapTotal'), ''); }
-  else if (t.lap) { setText($('lapLabel'), 'LAP'); setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), ` / ${t.lap.total}`); }
+  else if (t.lap) { setText($('lapLabel'), 'LAP'); setText($('lapCur'), String(t.lap.current)); setText($('lapTotal'), t.lap.total ? ` / ${t.lap.total}` : ''); }
   lap.classList.toggle('race-lbl', !t.clock && !!t.lap && raceLabelUntil > performance.now());
 
   // SC 동안 LAP 줄은 SC 스폰서 로고로 바뀐다 (라스베이거스 2369.8s: 띠가 커질 때 LAP이 흐려지고 AMG가 나타남)
@@ -750,10 +799,11 @@ function towerFeature(f, rowsEl, now) {
     const num = el('b', 'num', String(f.raceNumber));
     const shot = el('div', 'shot');
     card.append(ghost, shot, num);
-    driverPhoto(f.photoName, () => { const crop = el('div', 'crop'); shot.append(crop); bustCrop(crop, `/assets/drivers/${f.photoName}.png`); card.classList.add('has-photo'); });
+    driverPhoto(f.photoName, () => { const crop = el('div', 'crop'); shot.append(crop); bustCrop(crop, driverPhotoUrl(f.photoName)); card.classList.add('has-photo'); });
     rowsEl.append(card);
     featCur = { carIndex: f.carIndex, el: card, since: now, open: false, y: null,
       place(y) { if (this.y !== y) { this.y = y; this.el.style.transform = `translate3d(0, ${y}px, 0)`; } } };
+    wakeAt(now + FEAT_DELAY);
   }
   const open = now - featCur.since >= FEAT_DELAY;
   if (open !== featCur.open) { featCur.open = open; featCur.el.classList.toggle('open', open); }
@@ -761,34 +811,39 @@ function towerFeature(f, rowsEl, now) {
 }
 
 function renderOthers(vm) {
-  if (vm.lapTimers) renderLapTimers(vm.lapTimers);
-  renderCorner(vm.corner ?? null);
-  renderSectorFlag(vm.sectorFlag ?? null);
-  renderResultCard(vm.resultCard ?? null);
-  renderLiveSpeed(vm.liveSpeed ?? null);
-  renderHalo(vm.halo ?? null);
-  renderTopBanner(vm.topBanner ?? null);
-  renderLapsToGo(vm.lapsToGo ?? vm.timeNotice ?? null);
+  if (vm.lapTimers) layer('lapTimers', () => renderLapTimers(vm.lapTimers));
+  layer('cornerLabel', () => renderCorner(vm.corner ?? null));
+  layer('sectorFlag', () => renderSectorFlag(vm.sectorFlag ?? null));
+  layer('resultCard', () => renderResultCard(vm.resultCard ?? null));
+  layer('liveSpeed', () => renderLiveSpeed(vm.liveSpeed ?? null));
+  layer('halo', () => renderHalo(vm.halo ?? null));
+  layer('topBanner', () => renderTopBanner(vm.topBanner ?? null));
+  layer('lapsToGo', () => renderLapsToGo(vm.lapsToGo ?? vm.timeNotice ?? null));
   // 배터리 배틀 카드(중국 GP)가 있으면 그것을, 없으면 Las Vegas식 두 장 카드. ?duel=classic이면 예전 카드만
   const duel = params.get('duel') ?? OPTS.duelStyle;
   const classicDuel = duel === 'classic';
   // 배터리 배틀: 기본은 사용자 참고 디자인의 BATTERY POWER 바, ?duel=china면 중국 GP 실측 카드
   const chinaDuel = duel === 'china';
-  renderBatteryDuel(classicDuel || !chinaDuel ? null : vm.batteryDuel ?? null);
-  renderBatteryBar(classicDuel || chinaDuel ? null : vm.batteryDuel ?? null);
-  renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null);
-  renderBattleForecast(vm.battleForecast ?? null);
-  renderSpeedTrap(vm.speedTrap ?? null);
-  renderSessionInfo(vm.sessionInfo ?? null);
-  renderTrackMap(vm.trackMap ?? null);
-  renderLastLap(vm.lastLap ?? null);
-  renderChampionship(vm.championship ?? null);
-  renderTeamRadio(vm.teamRadio ?? null);
-  renderPitWindow(vm.pitWindow ?? null);
-  renderPitStopTimer(vm.pitStopTimer ?? null);
-  renderScPitLoss(vm.scPitLoss ?? null);
-  renderDriverId(vm.driverId ?? null);
-  renderFastestSectors(vm.fastestSectors ?? null);
+  layer('batteryDuel', () => renderBatteryDuel(classicDuel || !chinaDuel ? null : vm.batteryDuel ?? null));
+  layer('batteryBar', () => renderBatteryBar(classicDuel || chinaDuel ? null : vm.batteryDuel ?? null));
+  layer('battleCard', () => renderBattleCard(!classicDuel && vm.batteryDuel ? null : vm.battleCard ?? null));
+  layer('battleForecast', () => renderBattleForecast(vm.battleForecast ?? null));
+  layer('speedTrap', () => renderSpeedTrap(vm.speedTrap ?? null));
+  layer('sessionInfo', () => renderSessionInfo(vm.sessionInfo ?? null));
+  layer('trackMap', () => renderTrackMap(vm.trackMap ?? null));
+  layer('lastLap', () => renderLastLap(vm.lastLap ?? null));
+  layer('championship', () => renderChampionship(vm.championship ?? null));
+  layer('teamRadio', () => renderTeamRadio(vm.teamRadio ?? null));
+  layer('pitWindow', () => renderPitWindow(vm.pitWindow ?? null));
+  layer('pitStopTimer', () => renderPitStopTimer(vm.pitStopTimer ?? null));
+  layer('scPitLoss', () => renderScPitLoss(vm.scPitLoss ?? null));
+  layer('driverId', () => renderDriverId(vm.driverId ?? null));
+  layer('fastestSectors', () => renderFastestSectors(vm.fastestSectors ?? null));
+  // 아래는 Manual·Studio의 VM에만 있다
+  if (vm.replay !== undefined) layer('replay', () => renderReplay(vm.replay));
+  if (vm.texts) renderFree('texts', vm.texts, textMake, textUpdate);
+  if (vm.images) renderFree('images', vm.images, imageMake, imageUpdate);
+  if (vm.transition !== undefined) renderTransition(vm.transition);
 }
 
 
@@ -850,7 +905,7 @@ function ltCreate(s, enterDelay) {
   const team = el_('div', 'lt-team');
   const chip = el_('span', 'chip'); chip.style.background = s.teamColor;
   team.append(chip);
-  whenLogo(s.teamKey, () => { chip.remove(); const img = el_('img'); img.src = `/assets/teams/${s.teamKey}.png`; team.append(img); });
+  whenLogo(s.teamKey, () => { chip.remove(); const img = el_('img'); img.src = teamLogoUrl(s.teamKey); team.append(img); });
   const name = el_('div', 'lt-name', s.name);
   const tyre = el_('div', 'lt-tyre');
   head.append(pos, team, name, tyre);
@@ -1019,7 +1074,7 @@ function renderResultCard(c) {
     const team = el('div', 'tm');
     const teamName = el('span', null, c.teamName);
     team.append(teamName);
-    whenLogo(c.teamKey, () => { const img = el('img'); img.src = `/assets/teams/${c.teamKey}.png`; team.append(img); });
+    whenLogo(c.teamKey, () => { const img = el('img'); img.src = teamLogoUrl(c.teamKey); team.append(img); });
     who.append(first, last, team);
     const mid = el('div', 'rc-mid');
     const gap = el('div', 'g');
@@ -1051,6 +1106,8 @@ function renderResultCard(c) {
 // ───────── 라이브 스피드 (중계 1-6) ─────────
 // 깊은 각도 플립인(거의 선 하나에서 시작) + 빨간 하프톤 → 차콜. 숫자는 LED 점 무늬로 가린다.
 let lsCur = null;
+/** 속도 글자. 데이터가 없으면 0이 아니라 빈칸 (missing은 Manual·Studio에서만 온다) */
+const gaugeText = (g, k) => (g.missing?.includes('speed') ? '' : String(g[k]));
 const speedSponsor = new Image();
 speedSponsor.onload = () => document.body.classList.add('has-speed-sponsor');
 speedSponsor.src = '/assets/brand/speed-sponsor.png';
@@ -1086,8 +1143,8 @@ function renderLiveSpeed(v) {
     requestAnimationFrame(fitHn); document.fonts?.ready.then(() => requestAnimationFrame(fitHn)); setTimeout(fitHn, 400); setTimeout(fitHn, 1500);
   }
   lsCur.hn.style.color = v.gauge.teamColor;
-  setText(lsCur.kv, String(v.gauge.speedKmh));
-  setText(lsCur.mv, String(v.gauge.speedMph));
+  setText(lsCur.kv, gaugeText(v.gauge, 'speedKmh'));
+  setText(lsCur.mv, gaugeText(v.gauge, 'speedMph'));
 }
 
 // ───────── 헤일로 HUD (중계 2장, 2026 온보드) ─────────
@@ -1106,7 +1163,8 @@ function slats(cls) {
 // 사용자 디자인 그림이 있으면 그 그림에서 뽑은 배경판·조각으로 그린다 (halo-kit.js). 없으면 아래 CSS 헤일로
 let haloKit; // undefined = 만드는 중, null = 그림 없음
 let haloLast = null;
-if (window.HaloKit && params.get('halokit') !== '0') window.HaloKit.get().then((k) => { haloKit = k; if (haloLast) renderHalo(haloLast); });
+if (STUDIO) haloKit = STUDIO.haloKit;
+else if (window.HaloKit && params.get('halokit') !== '0') window.HaloKit.get().then((k) => { haloKit = k; if (haloLast) renderHalo(haloLast); });
 else haloKit = null;
 function hkImg(s, cls) { const i = el('img', cls); i.src = s.url; i.style.cssText = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`; return i; }
 function hkMasked(s, cls) {
@@ -1290,8 +1348,8 @@ function updateHaloKit(h, c) {
   if (c.accent !== h.gauge.teamColor) { c.accent = h.gauge.teamColor; c.el.style.setProperty('--accent', h.gauge.teamColor); } // RPM 막대 = 팀 색 (사용자 2026-12-12)
   if (c.low) { updateHaloLower(c.low, h.lower ?? null); c.el.classList.toggle('low', !!h.lower); }
   const g = h.gauge;
-  setText(c.spd, String(g.speedKmh));
-  setText(c.mph, String(g.speedMph));
+  setText(c.spd, gaugeText(g, 'speedKmh'));
+  setText(c.mph, gaugeText(g, 'speedMph'));
   const fill = (list, v, key) => {
     const n = Math.round(v * list.length);
     if (c.lit[key] === n) return; c.lit[key] = n;
@@ -1306,14 +1364,14 @@ function updateHaloKit(h, c) {
   c.rpm.style.setProperty('--a', `${(19 + 19.7 * Math.max(0, Math.min(1, (g.rpm ?? 0) / 15000))).toFixed(2)}deg`);
   c.boost.classList.toggle('on', g.throttle > 0.9 && g.overtake !== 'active' && (g.ers ?? 0) > 0.05);
   setClass(c.ot, `hk-ot ${g.overtake ?? 'none'}`);
-  if (c.gear !== g.gear) { c.gear = g.gear; c.gears.forEach((n, i) => n.classList.toggle('sel', i === Math.max(0, g.gear))); }
+  if (c.gear !== g.gear) { c.gear = g.gear; c.gears.forEach((n, i) => n.classList.toggle('sel', !g.missing?.includes('gear') && i === Math.max(0, g.gear))); }
   const fillPair = (row, d) => {
     row.r.style.visibility = d ? '' : 'hidden'; if (!d) return;
     probeTeamLogo(d.teamKey);
     const key = `${d.position}|${d.code}|${d.teamKey}|${teamLogoOk.get(d.teamKey)}`; if (row.key === key) return; row.key = key;
     setText(row.p, String(d.position)); setText(row.cd, d.code);
     row.lg.textContent = '';
-    if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
+    if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = teamLogoUrl(d.teamKey); row.lg.append(im); }
     else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
   };
   if (h.pair) fillPairs(c, h.pair, fillPair);
@@ -1393,8 +1451,8 @@ function renderHalo(h) {
   }
   const g = h.gauge; const c = haloCur;
   updateHaloTurn(c, h.turn ?? null); // 예전 CSS 헤일로도 같은 서킷 코너
-  setText(c.spd, String(g.speedKmh));
-  setText(c.mph, String(g.speedMph));
+  setText(c.spd, gaugeText(g, 'speedKmh'));
+  setText(c.mph, gaugeText(g, 'speedMph'));
   const fill = (list, v, key) => {
     const n = Math.round(v * list.length);
     if (c.lit[key] === n) return; c.lit[key] = n;
@@ -1414,29 +1472,29 @@ function renderHalo(h) {
     const key = `${d.position}|${d.code}|${d.teamKey}|${teamLogoOk.get(d.teamKey)}`; if (row.key === key) return; row.key = key;
     setText(row.p, String(d.position)); setText(row.cd, d.code);
     row.lg.textContent = '';
-    if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; row.lg.append(im); }
+    if (teamLogoOk.get(d.teamKey)) { const im = el('img'); im.src = teamLogoUrl(d.teamKey); row.lg.append(im); }
     else { const ch = el('i'); ch.style.background = d.teamColor; row.lg.append(ch); }
   };
   if (h.pair) fillPairs(c, h.pair, fillPair);
-  if (c.gear !== g.gear) { c.gear = g.gear; c.gList.forEach((n, i) => n.classList.toggle('on', i === Math.max(0, g.gear))); }
+  if (c.gear !== g.gear) { c.gear = g.gear; c.gList.forEach((n, i) => n.classList.toggle('on', !g.missing?.includes('gear') && i === Math.max(0, g.gear))); }
   c.rpm.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, (g.rpm ?? 0) / 15000)));
 }
 
 
 // ───────── 상단 배너: NEW RACE LEADER (4-2) / FIA 페널티 (4-5) ─────────
-const driverPhotoOk = new Map();
+const driverPhotoOk = STUDIO?.shared('driverPhoto') ?? new Map();
 function driverPhoto(name, onOk) {
   if (driverPhotoOk.get(name) === true) return onOk();
   if (driverPhotoOk.has(name)) return;
   driverPhotoOk.set(name, false);
   const img = new Image();
   img.onload = () => { driverPhotoOk.set(name, true); onOk(); };
-  img.src = `/assets/drivers/${name}.png`;
+  img.src = driverPhotoUrl(name);
 }
 // 흉상 크롭: 투명 배경 사진에서 사람 영역(알파 경계)을 찾아 머리 위~어깨까지만 틀에 채운다.
 // 비율은 ?bust=0.9 (틀 높이 = 사람 폭 × 값, 작을수록 더 확대)로 조정할 수 있다.
 const BUST_RATIO = Number(params.get('bust')) || OPTS.photoBust || 0.9;
-const bustBox = new Map();
+const bustBox = STUDIO?.shared('bust') ?? new Map();
 function alphaBox(img) {
   const w = img.naturalWidth, h = img.naturalHeight;
   const k = Math.min(1, 400 / Math.max(w, h));
@@ -1486,7 +1544,7 @@ function renderTopBanner(b) {
       const who = el('div', 'fl-who');
       const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
       who.append(el('span', null, b.firstName), ln);
-      whenLogo(b.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); });
+      whenLogo(b.teamKey, () => { const im = el('img'); im.src = teamLogoUrl(b.teamKey); who.append(im); });
       root.append(el('div', 'fl-tag', 'FASTEST LAP'), who, el('div', 'fl-time', b.time), el('i', 'fl-sweep'), el('i', 'tb-led'));
     } else if (b.kind === 'leader') {
       const box = el('div', 'tb-box');
@@ -1495,7 +1553,8 @@ function renderTopBanner(b) {
       const shot = el('div', 'tb-shot');
       shot.style.setProperty('--accent', b.teamColor);
       shot.append(el('span', 'num', String(b.raceNumber)));
-      driverPhoto(b.name, () => { shot.textContent = ''; const crop = el('div', 'crop'); shot.append(el('b', 'ghost', String(b.raceNumber)), crop); bustCrop(crop, `/assets/drivers/${b.name}.png`, BUST_RATIO * 0.68); shot.classList.add('photo'); }); // 실측: 얼굴이 크게(머리~옷깃)
+      const photo = b.photoName ?? b.name;
+      driverPhoto(photo, () => { shot.textContent = ''; const crop = el('div', 'crop'); shot.append(el('b', 'ghost', String(b.raceNumber)), crop); bustCrop(crop, driverPhotoUrl(photo), BUST_RATIO * 0.68); shot.classList.add('photo'); }); // 실측: 얼굴이 크게(머리~옷깃)
       root.append(box, shot);
     } else if (b.kind === 'raceControl') {
       // 레이스 컨트롤 (Las Vegas): 남색 띠 + FIA 로고, 'RACE CONTROL: 제목' 굵게 / 둘째 줄 보통, 필요하면 오른쪽 탭
@@ -1517,7 +1576,7 @@ function renderTopBanner(b) {
       const who = el('div', 'al-who');
       const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
       who.append(el('span', null, b.firstName), ln);
-      whenLogo(b.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); });
+      whenLogo(b.teamKey, () => { const im = el('img'); im.src = teamLogoUrl(b.teamKey); who.append(im); });
       root.append(haz, who);
     } else {
       const fia = el('div', 'tb-fia');
@@ -1530,7 +1589,7 @@ function renderTopBanner(b) {
       const who = el('div', 'tb-who');
       const ln = el('b', null, b.lastName); ln.style.color = b.teamColor;
       who.append(el('span', null, b.firstName), ln);
-      whenLogo(b.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${b.teamKey}.png`; who.append(im); });
+      whenLogo(b.teamKey, () => { const im = el('img'); im.src = teamLogoUrl(b.teamKey); who.append(im); });
       const long = el('div', 'tb-long');
       long.append(el('div', 'l1', b.line1), el('div', 'l2', b.line2));
       const bang = el('div', 'tb-bang', '!');
@@ -1570,7 +1629,7 @@ function bcCard(d, side) {
   const who = el('div', 'bc-who');
   const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
   const tm = el('div', 'tm'); tm.append(el('span', null, d.teamName));
-  whenLogo(d.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; tm.append(im); });
+  whenLogo(d.teamKey, () => { const im = el('img'); im.src = teamLogoUrl(d.teamKey); tm.append(im); });
   who.append(el('div', 'f', d.firstName), last, tm);
   const num = el('div', 'bc-num', String(d.raceNumber)); num.dataset.n = String(d.raceNumber);
   body.append(pos, who, num, el('i', 'bc-led'));
@@ -1582,7 +1641,7 @@ function bsWho(d, side) {
   const who = el('div', `bs-who ${side}`);
   const last = el('div', 'l', d.lastName); last.style.color = d.teamColor;
   const tm = el('div', 'tm');
-  const logo = teamLogoOk.get(d.teamKey) ? (() => { const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; return im; })() : null;
+  const logo = teamLogoOk.get(d.teamKey) ? (() => { const im = el('img'); im.src = teamLogoUrl(d.teamKey); return im; })() : null;
   if (side === 'b' && logo) tm.append(logo);
   tm.append(el('span', null, d.teamName));
   if (side === 'a' && logo) tm.append(logo);
@@ -1648,7 +1707,7 @@ function duelSide(d, side) {
   const name = el('span', 'nm', d.lastName);
   const logo = el('span', 'lg');
   logo.style.background = d.teamColor;
-  whenLogo(d.teamKey, () => { logo.style.background = ''; const im = el('img'); im.src = `/assets/teams/${d.teamKey}.png`; logo.append(im); });
+  whenLogo(d.teamKey, () => { logo.style.background = ''; const im = el('img'); im.src = teamLogoUrl(d.teamKey); logo.append(im); });
   if (side === 'a') head.append(pos, logo, name); else head.append(name, logo, pos);
   const pills = el('div', `du-pills ${side}`);
   const boost = el('i', 'pill', 'BOOST'); const ot = el('i', 'pill', 'OVERTAKE');
@@ -1670,7 +1729,7 @@ function bbSide(d, side) {
   const tm = el('div', 'tm');
   const nm = el('span', null, d.teamName);
   // 팀 로고 (참고 디자인: 왼쪽은 이름 앞, 오른쪽은 뒤). 파일이 없으면 지운다
-  const im = el('img'); im.onerror = () => im.remove(); im.src = `/assets/teams/${d.teamKey}.png`;
+  const im = el('img'); im.onerror = () => im.remove(); im.src = teamLogoUrl(d.teamKey);
   if (side === 'a') tm.append(im, nm); else tm.append(nm, im);
   who.append(el('div', 'f', d.firstName.toUpperCase()), last, tm);
   const pos = el('b', 'bb-pos', String(d.position));
@@ -1805,7 +1864,7 @@ function renderSpeedTrap(t) {
     const row = el('div', 'st-row');
     const logo = el('span', 'lg');
     logo.classList.add('chip'); logo.style.background = r.teamColor;
-    whenLogo(r.teamKey, () => { logo.classList.remove('chip'); logo.style.background = ''; const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); });
+    whenLogo(r.teamKey, () => { logo.classList.remove('chip'); logo.style.background = ''; const im = el('img'); im.src = teamLogoUrl(r.teamKey); logo.append(im); });
     row.append(el('span', 'rk', String(r.rank)), logo, el('span', 'nm', r.lastName), el('span', 'v', r.kph), el('span', 'v', r.mph));
     return row;
   }));
@@ -1872,7 +1931,7 @@ function renderLastLap(v) {
     row.append(el('span', 'll-pos', String(r.position)));
     // 로고가 없으면 팀 색 막대 (확인 전이어도 일단 그림을 넣고, 못 읽으면 막대로 바꾼다)
     const chip = el('i', 'll-chip'); chip.style.background = r.teamColor;
-    { const im = el('img', 'll-logo'); im.onerror = () => im.replaceWith(chip); im.src = `/assets/teams/${r.teamKey}.png`; row.append(im); }
+    { const im = el('img', 'll-logo'); im.onerror = () => im.replaceWith(chip); im.src = teamLogoUrl(r.teamKey); row.append(im); }
     row.append(el('span', 'll-name', r.lastName));
     r.cells.forEach((c, i) => row.append(el('span', `ll-c c${i} ${c.kind}`, c.text)));
     if (r.tyre) row.append(el('span', `ll-tyre t${r.tyre}`, r.tyre));
@@ -1898,14 +1957,14 @@ function renderChampionship(v) {
     const row = el('div', `ch-row${r.focus ? ' focus' : ''}`); row.style.top = `${37 + i * 34}px`;
     const logo = el('span', 'ch-logo');
     if (r.focus && r.teamColor) logo.style.background = r.teamColor;
-    if (r.teamKey) { const im = el('img'); im.onerror = () => im.remove(); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); }
+    if (r.teamKey) { const im = el('img'); im.onerror = () => im.remove(); im.src = teamLogoUrl(r.teamKey); logo.append(im); }
     const name = el('span', 'ch-name', r.lastName); squeeze(name, 250, '0 50%');
     row.append(el('span', 'ch-pos', String(r.position)), logo, name, el('span', 'ch-gain', r.gain), el('span', 'ch-total', r.total));
     root.append(row);
   });
   const ph = el('div', 'ch-photo'); ph.style.setProperty('--team', v.focus.teamColor);
   if (v.focus.number !== null) ph.append(el('span', 'ch-num', String(v.focus.number)));
-  { const im = el('img'); im.onerror = () => im.remove(); im.src = `/assets/drivers/${encodeURIComponent(v.focus.photoName)}.png`; ph.append(im); }
+  { const im = el('img'); im.onerror = () => im.remove(); im.src = driverPhotoUrl(v.focus.photoName); ph.append(im); }
   const side = el('div', 'ch-side');
   // 아부다비 5273s 실측: AS IT STANDS는 +16f부터 4.4f에 한 글자, 노란 문장은 +54f부터 2.5f에 한 글자 (줄바꿈도 한 글자), 새 글자는 3f에 걸쳐 밝아짐
   const type = (into, text, startF, perF, n0 = 0) => { [...text].forEach((ch, i) => { const c = el('i', 'ch-c', ch); c.style.animationDelay = `${((startF + (n0 + i) * perF) * 1000 / 60).toFixed(0)}ms`; into.append(c); }); return n0 + text.length + 1; };
@@ -1941,7 +2000,7 @@ function renderTeamRadio(r) {
       wave.append(b);
     }
     const logo = el('div', 'tr-logo');
-    whenLogo(r.teamKey, () => { const im = el('img'); im.src = `/assets/teams/${r.teamKey}.png`; logo.append(im); });
+    whenLogo(r.teamKey, () => { const im = el('img'); im.src = teamLogoUrl(r.teamKey); logo.append(im); });
     head.append(name, el('div', 'tr-radio', 'RADIO'), el('div', 'tr-num', String(r.raceNumber)), wave, logo);
     const quote = el('div', 'tr-quote'); const p = el('p'); quote.append(p);
     body.append(head, quote, el('i', 'tr-led'));
@@ -1964,10 +2023,12 @@ function renderTeamRadio(r) {
   }
 }
 
-connect();
+if (!STUDIO) connect();
 
 // 사용자가 준 아이콘·로고를 캔버스로 다시 칠한다: 흰 부분만 남기고(map으로 색 지정) 나머지는 투명
 function recolorImage(src, rgb, done) {
+  const ready = STUDIO?.shared('brand').get(src);
+  if (ready) { done(ready); return; }
   const im = new Image();
   im.onload = () => {
     const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
@@ -1979,7 +2040,10 @@ function recolorImage(src, rgb, done) {
       const [r, gg, b] = rgb ?? [255, 255, 255];
       px[i] = r; px[i + 1] = gg; px[i + 2] = b; px[i + 3] = a;
     }
-    g.putImageData(d, 0, 0); done(c.toDataURL());
+    g.putImageData(d, 0, 0);
+    const url = c.toDataURL();
+    STUDIO?.shared('brand').set(src, url);
+    done(url);
   };
   im.src = src;
 }
@@ -2022,7 +2086,7 @@ function pstMake(p) {
   root.style.setProperty('--team', p.teamColor);
   const head = el('div', 'pst-head');
   const logo = el('span', 'pst-logo');
-  { const chip = el('i', 'chip'); logo.append(chip); whenLogo(p.teamKey, () => { chip.remove(); const im = el('img'); im.src = `/assets/teams/${p.teamKey}.png`; logo.append(im); }); }
+  { const chip = el('i', 'chip'); logo.append(chip); whenLogo(p.teamKey, () => { chip.remove(); const im = el('img'); im.src = teamLogoUrl(p.teamKey); logo.append(im); }); }
   const nm = el('span', 'pst-name', p.lastName); head.append(el('b', 'pst-pos', String(p.position)), logo, nm); squeeze(nm, 170);
   const body = el('div', 'pst-body');
   body.append(el('span', 'pst-label', p.label), el('b', 'pst-time', p.time));
@@ -2116,7 +2180,7 @@ function didInfo(info) {
 function gbSide(d, side) {
   const s = el('div', `gb-side ${side}`); s.style.setProperty('--team', d.teamColor);
   const team = el('div', 'did-team', d.teamName);
-  { const img = el('img'); img.onerror = () => img.remove(); img.src = `/assets/teams/${d.teamKey}.png`; if (side === 'b') team.prepend(img); else team.append(img); }
+  { const img = el('img'); img.onerror = () => img.remove(); img.src = teamLogoUrl(d.teamKey); if (side === 'b') team.prepend(img); else team.append(img); }
   const last = el('div', 'did-last', d.lastName); const txt = el('div', 'did-txt'); txt.append(el('div', 'did-first', d.firstName.toUpperCase()), last, team);
   last.style.whiteSpace = 'nowrap'; last.style.width = 'max-content'; if (side === 'b') last.style.marginLeft = 'auto'; squeeze(last, 236, side === 'b' ? '100% 50%' : '0 50%');
   const pos = el('div', `did-pos${d.position === 1 ? ' red' : ''}`, String(d.position));
@@ -2177,7 +2241,7 @@ function renderDriverId(v) {
     root.append(hd);
   }
   const team = el('div', 'did-team', v.teamName);
-  { const img = el('img'); img.onerror = () => img.remove(); img.src = `/assets/teams/${v.teamKey}.png`; team.append(img); }
+  { const img = el('img'); img.onerror = () => img.remove(); img.src = teamLogoUrl(v.teamKey); team.append(img); }
   const txt = el('div', 'did-txt');
   txt.append(el('div', 'did-first', v.firstName), el('div', 'did-last', v.lastName), team);
   const plate = el('div', 'did-plate'); plate.append(el('div', 'did-pos', String(v.position)), txt);
@@ -2245,3 +2309,65 @@ function renderFastestSectors(v) {
     if (r.teamColor) d.who.style.setProperty('--team', r.teamColor);
   });
 }
+
+// ───────── Manual·Studio 전용: REPLAY 표시, 글자, 그림, 장면 전환, 그래픽 옮기기 ─────────
+// 모양은 모두 추정: REPLAY 표시와 전환은 실제 중계를 아직 재지 못했다 (docs/studio/GRAPHICS.md)
+let rpCur = null;
+function renderReplay(v) {
+  if (rpCur && (!v || v.id !== rpCur.id)) { const old = rpCur.el; old.classList.add('leaving'); setTimeout(() => old.remove(), 240); rpCur = null; }
+  if (!v) return;
+  if (!rpCur) { const root = el('div', 'rp'); const t = el('b'); root.append(el('i', 'rp-mark'), t, el('i', 'rp-led')); $('replay').append(root); rpCur = { id: v.id, el: root, t }; }
+  setText(rpCur.t, v.text);
+}
+
+// 글자·그림: 여러 개가 함께 뜰 수 있고 저마다 자리가 있다
+const freeCur = { texts: new Map(), images: new Map() };
+const FREE_OUT_MS = 200;
+function renderFree(kind, list, make, update) {
+  const cur = freeCur[kind], ids = new Set(list.map((v) => v.id));
+  for (const [id, n] of cur) {
+    if (ids.has(id)) continue;
+    cur.delete(id);
+    layer(id, () => { n.box.classList.add('leaving'); setTimeout(() => n.box.remove(), n.anim === 'none' ? 0 : FREE_OUT_MS); });
+  }
+  for (const v of list) layer(v.id, () => {
+    let n = cur.get(v.id);
+    if (!n) { const box = el('div', `fr fr-${v.anim}`); box.dataset.layer = v.id; const inner = el('div', 'fr-in'); box.append(inner); n = { box, inner, anim: v.anim, key: '', place: '', ...make(v, inner) }; cur.set(v.id, n); $(kind).append(box); }
+    const p = v.spot, a = p.anchor, ax = /l$/.test(a) ? 0 : /r$/.test(a) ? 1 : 0.5, ay = a[0] === 't' ? 0 : a[0] === 'b' ? 1 : 0.5;
+    const place = `${p.x}|${p.y}|${p.scale}|${p.opacity}|${a}`;
+    if (n.place !== place) { n.place = place; Object.assign(n.box.style, { left: `${p.x}px`, top: `${p.y}px`, translate: `${-ax * 100}% ${-ay * 100}%`, scale: String(p.scale), transformOrigin: `${ax * 100}% ${ay * 100}%`, opacity: String(p.opacity) }); }
+    update(v, n);
+  });
+}
+function textMake() { return {}; }
+function textUpdate(v, n) {
+  const key = `${v.text}|${v.size}|${v.weight}|${v.color}|${v.bg}|${v.align}`;
+  if (n.key === key) return;
+  n.key = key;
+  n.inner.className = `fr-in fr-text${v.bg ? ' boxed' : ''} ${v.weight}`;
+  Object.assign(n.inner.style, { fontSize: `${v.size}px`, color: v.color, background: v.bg ?? '', textAlign: v.align });
+  n.inner.textContent = v.text;
+}
+function imageMake(v, inner) { const im = el('img', 'fr-img'); im.alt = ''; inner.append(im); return { im }; }
+function imageUpdate(v, n) {
+  const key = `${v.url}|${v.width}`;
+  if (n.key === key) return;
+  n.key = key;
+  n.im.style.width = `${v.width}px`;
+  n.im.src = v.url;
+}
+
+// 리플레이 앞뒤의 장면 전환: 진행률만 받아 그린다 (스스로 흐르는 애니메이션이 없다)
+let trnKey = '';
+function renderTransition(t) {
+  const n = $('transition'), key = t ? `${t.kind}|${t.p.toFixed(4)}` : '';
+  if (trnKey === key) return;
+  trnKey = key;
+  n.hidden = !t;
+  if (!t) return;
+  n.className = `trn ${t.kind}`;
+  n.style.setProperty('--p', String(t.p));
+  n.style.setProperty('--o', String(1 - Math.abs(t.p * 2 - 1)));
+}
+
+if (STUDIO) STUDIO.attach({ render: (vm) => layer('tower', () => render(vm)) });
